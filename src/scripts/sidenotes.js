@@ -18,28 +18,24 @@ function isWordWrapBlocked(node) {
   return Boolean(node.closest("pre, code, kbd, samp, script, style, textarea, .katex, .astro-code"));
 }
 
-function estimateLineChars(element, cache) {
+function getWrapMetrics(element, cache) {
   const cached = cache.get(element);
   if (cached) {
     return cached;
   }
 
   const computed = window.getComputedStyle(element);
-  const width = Math.max(1, element.getBoundingClientRect().width);
-  const sampleSize = parseFloat(computed.fontSize) || 16;
-
-  let avgCharWidth = sampleSize * 0.55;
+  const lineWidth = Math.max(1, element.getBoundingClientRect().width);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
+  const font = `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`;
   if (context) {
-    context.font = `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`;
-    const sample = "abcdefghijklmnopqrstuvwxyz";
-    avgCharWidth = Math.max(4, context.measureText(sample).width / sample.length);
+    context.font = font;
   }
 
-  const charsPerLine = Math.max(18, Math.floor(width / avgCharWidth));
-  cache.set(element, charsPerLine);
-  return charsPerLine;
+  const metrics = { lineWidth, context, font };
+  cache.set(element, metrics);
+  return metrics;
 }
 
 function splitLongToken(token, maxChunkSize) {
@@ -56,6 +52,15 @@ function splitLongToken(token, maxChunkSize) {
     }
   }
   return output;
+}
+
+function measureTokenWidth(token, wrapMetrics) {
+  const { context, font } = wrapMetrics;
+  if (context) {
+    context.font = font;
+    return context.measureText(token).width;
+  }
+  return token.length * 8;
 }
 
 function wrapLongWordsInElement(root) {
@@ -86,9 +91,8 @@ function wrapLongWordsInElement(root) {
       return;
     }
 
-    const charsPerLine = estimateLineChars(parent, wrapConfigCache);
-    const halfLineThreshold = Math.max(MIN_LONG_TOKEN_CHARS, Math.floor(charsPerLine * 0.5));
-    const maxChunkSize = Math.max(8, charsPerLine - 2);
+    const wrapMetrics = getWrapMetrics(parent, wrapConfigCache);
+    const { lineWidth } = wrapMetrics;
     const tokens = original.split(/(\s+)/);
     let changed = false;
 
@@ -97,9 +101,24 @@ function wrapLongWordsInElement(root) {
         if (!token || /^\s+$/.test(token)) {
           return token;
         }
-        if (token.length <= halfLineThreshold || token.length <= charsPerLine) {
+        if (token.includes(SOFT_HYPHEN) || token.length < MIN_LONG_TOKEN_CHARS) {
           return token;
         }
+
+        const tokenWidth = measureTokenWidth(token, wrapMetrics);
+        if (tokenWidth <= lineWidth) {
+          return token;
+        }
+
+        const avgCharWidth = Math.max(4, tokenWidth / Math.max(1, token.length));
+        const maxChunkSize = Math.max(
+          MIN_LONG_TOKEN_CHARS,
+          Math.floor((lineWidth * 0.94) / avgCharWidth),
+        );
+        if (maxChunkSize >= token.length) {
+          return token;
+        }
+
         const next = splitLongToken(token, maxChunkSize);
         if (next !== token) {
           changed = true;
@@ -250,24 +269,39 @@ function initSidenotes(layoutRoot) {
     });
   }
 
-  function isExpanded(itemIndex) {
-    return hoverIndex === itemIndex || expandedByClick.has(itemIndex);
+  function isExpanded(item) {
+    return item.isTruncated && (hoverIndex === item.index || expandedByClick.has(item.index));
   }
 
   function syncExpandedStates() {
     items.forEach((item) => {
-      const expanded = isExpanded(item.index);
-      const expandedByUser = expandedByClick.has(item.index);
+      const truncated = item.isTruncated;
+      const expanded = isExpanded(item);
+      const expandedByUser = truncated && expandedByClick.has(item.index);
       item.ref.classList.toggle("is-pinned-note", expandedByUser);
       item.card.classList.toggle("is-pinned-note", expandedByUser);
       item.footnote.classList.toggle("is-pinned-note", expandedByUser);
       item.card.classList.toggle("is-expanded-by-click", expandedByUser);
+      item.card.classList.toggle("is-actionable-note", truncated);
+
+      if (truncated) {
+        item.card.setAttribute("role", "button");
+        item.card.setAttribute("tabindex", "0");
+      } else {
+        item.card.removeAttribute("role");
+        item.card.setAttribute("tabindex", "-1");
+      }
       item.card.setAttribute("aria-expanded", expanded ? "true" : "false");
     });
   }
 
   function toggleExpandedByClick(index) {
     clearCollapseTimer();
+    const item = items[index];
+    if (!item?.isTruncated) {
+      return;
+    }
+
     if (expandedByClick.has(index)) {
       expandedByClick.delete(index);
     } else {
@@ -317,6 +351,9 @@ function initSidenotes(layoutRoot) {
       item.card.classList.add("is-collapsed");
       item.isTruncated = item.fullHeight - item.collapsedHeight > 8;
       item.card.classList.toggle("is-truncated", item.isTruncated);
+      if (!item.isTruncated) {
+        expandedByClick.delete(item.index);
+      }
     });
   }
 
@@ -343,13 +380,13 @@ function initSidenotes(layoutRoot) {
 
     let cursor = 0;
     items.forEach((item) => {
-      const shouldExpand = isExpanded(item.index);
+      const shouldExpand = isExpanded(item);
       const useFullHeight = shouldExpand || !item.isTruncated;
       const height = useFullHeight ? item.fullHeight : item.collapsedHeight;
       const top = Math.max(item.idealTop, cursor);
 
-      item.card.classList.toggle("is-expanded", useFullHeight);
-      item.card.classList.toggle("is-collapsed", !useFullHeight);
+      item.card.classList.toggle("is-expanded", shouldExpand);
+      item.card.classList.toggle("is-collapsed", item.isTruncated && !shouldExpand);
       item.card.style.transform = `translateY(${top}px)`;
 
       cursor = top + height + NOTE_GAP;
@@ -400,7 +437,9 @@ function initSidenotes(layoutRoot) {
         return;
       }
       clearCollapseTimer();
-      hoverIndex = item.index;
+      if (item.isTruncated) {
+        hoverIndex = item.index;
+      }
       setActive(item.index);
       syncExpandedStates();
       scheduleLayout();
@@ -419,6 +458,9 @@ function initSidenotes(layoutRoot) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
       }
+      if (!item.isTruncated) {
+        return;
+      }
       event.preventDefault();
       toggleExpandedByClick(item.index);
     });
@@ -433,10 +475,16 @@ function initSidenotes(layoutRoot) {
       if (!media.matches) {
         return;
       }
+      if (!item.isTruncated) {
+        return;
+      }
       toggleExpandedByClick(item.index);
     });
     item.card.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") {
+        return;
+      }
+      if (!item.isTruncated) {
         return;
       }
       event.preventDefault();

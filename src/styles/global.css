@@ -306,9 +306,9 @@ a:hover {
 .post-body section.footnotes,
 .post-body section[data-footnotes] li,
 .post-body section.footnotes li {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   word-break: normal;
-  hyphens: auto;
+  hyphens: manual;
 }
 
 .post-body ul,
@@ -640,6 +640,10 @@ a:hover {
       border-color 180ms ease,
       background-color 180ms ease,
       box-shadow 180ms ease;
+    cursor: default;
+  }
+
+  .sidenote-card.is-actionable-note {
     cursor: pointer;
   }
 
@@ -668,6 +672,10 @@ a:hover {
   }
 
   .sidenote-index::before {
+    content: "";
+  }
+
+  .sidenote-card.is-actionable-note .sidenote-index::before {
     content: "[+] ";
     color: color-mix(in srgb, var(--note-ui) 78%, var(--ink-muted));
     font-weight: 700;
@@ -693,14 +701,17 @@ a:hover {
   .sidenote-content,
   .sidenote-content p,
   .sidenote-content li {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
-    hyphens: auto;
+    hyphens: manual;
+  }
+
+  .sidenote-card.is-collapsed .sidenote-content {
+    max-height: min(28vh, 9.5rem);
+    overflow: hidden;
   }
 
   .sidenote-card.is-collapsed.is-truncated .sidenote-content {
-    max-height: min(28vh, 9.5rem);
-    overflow: hidden;
     mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
   }
 
@@ -709,7 +720,7 @@ a:hover {
     opacity: 0.9;
   }
 
-  .sidenote-card.is-expanded .sidenote-index::before {
+  .sidenote-card.is-actionable-note.is-expanded .sidenote-index::before {
     content: "[-] ";
     color: color-mix(in srgb, var(--note-ui) 90%, black);
   }
