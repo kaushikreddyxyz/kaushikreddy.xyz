@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640" role="img" aria-label="Flowing data ribbon">
+  <defs>
+    <linearGradient id="rbg" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#fefefe"/>
+      <stop offset="100%" stop-color="#eef4fb"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="640" fill="url(#rbg)"/>
+  <path d="M80 130 C220 20, 420 40, 730 210" fill="none" stroke="#7da6d5" stroke-width="26" stroke-linecap="round"/>
+  <path d="M70 260 C240 130, 470 150, 740 320" fill="none" stroke="#4f86c4" stroke-width="22" stroke-linecap="round"/>
+  <path d="M65 390 C250 280, 480 300, 760 470" fill="none" stroke="#2f629d" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#2f629d">
+    <circle cx="120" cy="130" r="7"/>
+    <circle cx="260" cy="192" r="7"/>
+    <circle cx="410" cy="247" r="7"/>
+    <circle cx="550" cy="300" r="7"/>
+    <circle cx="700" cy="365" r="7"/>
+  </g>
+  <text x="400" y="580" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="30" fill="#3a5f88">Signal Flow Across Hidden Layers</text>
+</svg>

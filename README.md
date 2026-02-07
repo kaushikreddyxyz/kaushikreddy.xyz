@@ -1,46 +1,53 @@
-# Academic Blog Scaffold (Astro)
+# KaushikReddy.xyz
 
-This project is a static, Markdown-first blog scaffold designed for:
+Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading experience.
 
-- inline and display LaTeX
-- syntax-highlighted code blocks + inline code
-- LessWrong-style sidenotes that also remain standard footnotes
+## Included Features
 
-## Run locally
+- Inline/display LaTeX via KaTeX (`$...$` and `$$...$$`)
+- Native inline code + syntax-highlighted fenced code blocks (Shiki)
+- Dual footnote + sidenote rendering
+- Hover-expand long sidenotes (desktop) with mobile footnote fallback
+- Left sticky outline rail with active section highlighting and next-heading progress
+- Figure utilities with captions, alignment, and easy size control
+
+## Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Build output:
+Then open `http://localhost:4321/`.
+
+Build:
 
 ```bash
 npm run build
 ```
 
-## Authoring workflow
+## Authoring Workflow
 
-1. Add a Markdown file to `src/content/blog`.
+1. Add a Markdown file in `src/content/blog`.
 2. Include frontmatter:
 
 ```md
 ---
 title: "Post title"
-description: "Optional short description"
+description: "Optional summary"
 pubDate: 2026-02-07
 tags: ["example"]
 ---
 ```
 
-3. Write content in standard Markdown.
+3. Write normal Markdown.
 
-## Formatting rules
+## Formatting Rules
 
 - Inline math: `$...$`
 - Display math: `$$...$$`
 - Inline code: `` `code` ``
-- Code block:
+- Code blocks:
 
 ````md
 ```python
@@ -48,15 +55,27 @@ print("hello")
 ```
 ````
 
-- Sidenotes/footnotes:
+### Sidenotes / Footnotes
 
 ```md
 Sentence with a note.[^my-note]
 
-[^my-note]: Footnote text goes here.
+[^my-note]: Footnote text.
 ```
 
-The runtime reads regular footnotes and renders them as margin sidenotes on desktop, while
-retaining the footnote section for mobile/accessibility.
+The desktop renderer maps these to margin sidenotes while preserving the canonical footnote section.
 
-# KaushikReddy.xyz
+### Figures with Caption + Alignment + Dimensions
+
+Use this block directly in Markdown:
+
+```html
+<figure class="post-figure align-right" style="--figure-width: 18rem; --figure-height: 12rem;">
+  <img src="/images/example.svg" alt="description" />
+  <figcaption>Caption text.</figcaption>
+</figure>
+```
+
+- Alignment classes: `align-left`, `align-center`, `align-right`
+- Width control: `--figure-width`
+- Optional height control: `--figure-height`

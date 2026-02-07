@@ -1,6 +1,6 @@
 ---
-title: "A First Post with Math, Code, and Dense Sidenotes"
-description: "Demonstrates inline LaTeX, code formatting, and LessWrong-style stacked sidenotes."
+title: "A LessWrong-Style Demo Post (Math, Code, Images, and Hover Sidenotes)"
+description: "Demonstrates a LessWrong-like reading layout with a left outline rail, inline math, code, and expandable sidenotes."
 pubDate: 2026-02-07
 tags:
   - demo
@@ -8,57 +8,107 @@ tags:
   - notes
 ---
 
-This starter post is intentionally dense so you can validate the reading experience quickly.
-Inline math works as expected, so expressions like $f(x)=\int_0^\infty e^{-xt}g(t)\,dt$ can stay in
-flow without formatting hacks.[^math-style]
+## Human Data
 
-The same is true for technical prose. You can reference implementation details with inline code,
-for example `torch.compile(model)` or `jax.jit(loss_fn)`, and switch to a full code block only
-when it helps legibility.[^code-inline][^code-block][^workflow-note]
+This starter post is tuned for dense technical writing. Inline math such as
+$\mu_n=\frac{\mu_0/\sigma_0^2 + n\bar{x}/\sigma^2}{1/\sigma_0^2 + n/\sigma^2}$ can stay inside
+normal prose without forcing a separate block.[^math-rendering]
+
+The left side now tracks document structure while you scroll, including the active heading and
+an estimate of how far the next section is.[^toc-note]
+
+### A practical Bayesian update
+
+Inline code and full code blocks are both first-class. For short references, use
+`jax.grad(loss_fn)` or `torch.compile(model)`.[^code-note]
 
 ```python
-from math import sqrt
+from dataclasses import dataclass
 
-def posterior_mean(mu0: float, sigma0: float, xbar: float, sigma: float, n: int) -> float:
-    precision_prior = 1.0 / (sigma0 ** 2)
-    precision_data = n / (sigma ** 2)
-    return (precision_prior * mu0 + precision_data * xbar) / (precision_prior + precision_data)
+@dataclass
+class GaussianPosterior:
+    mean: float
+    variance: float
 
-print(round(posterior_mean(0.0, 1.0, 0.24, 0.6, 40), 4))
+
+def posterior(mu0: float, sigma0: float, xbar: float, sigma: float, n: int) -> GaussianPosterior:
+    prior_precision = 1.0 / (sigma0 ** 2)
+    data_precision = n / (sigma ** 2)
+    mean = (prior_precision * mu0 + data_precision * xbar) / (prior_precision + data_precision)
+    variance = 1.0 / (prior_precision + data_precision)
+    return GaussianPosterior(mean=mean, variance=variance)
+
+
+print(posterior(0.0, 1.0, 0.18, 0.55, 60))
 ```
 
-When multiple notes appear in the same vertical neighborhood, the desktop layout auto-detects
-overlap, compresses them into a stack, and expands the stack on hover or focus.[^stack-1][^stack-2][^stack-3][^stack-4]
-The mobile layout still uses normal footnotes, so readability degrades gracefully instead of
-depending on a fragile interaction model.
+## Visual Intuition
 
-Display math is supported too:
+The image block format is intentionally simple HTML so the same markdown file stays portable.
+You can set alignment with classes and dimensions with CSS variables on `style`.[^figure-syntax]
+
+<figure class="post-figure align-center" style="--figure-width: 34rem;">
+  <img src="/images/brain-layers.svg" alt="Layered neural representation" />
+  <figcaption>Centered figure. Use <code>align-center</code> and set width with <code>--figure-width</code>.</figcaption>
+</figure>
+
+<figure class="post-figure align-right" style="--figure-width: 15rem; --figure-height: 11rem;">
+  <img src="/images/data-ribbon.svg" alt="Data ribbon visualization" />
+  <figcaption>Right-aligned figure with explicit height.</figcaption>
+</figure>
+
+This paragraph wraps naturally around a right-aligned figure on desktop. On smaller screens,
+all figure alignments gracefully collapse to centered blocks.
+
+<figure class="post-figure align-left" style="--figure-width: 16rem; --figure-height: 10rem;">
+  <img src="/images/equation-grid.svg" alt="Equation grid sketch" />
+  <figcaption>Left-aligned figure for in-flow side illustrations.</figcaption>
+</figure>
+
+Left alignment works the same way and is useful for diagrams that support the nearby paragraph.
+
+## Long Sidenote Behavior
+
+The sidenote system is now non-stacked and hover-driven. A long note remains compressed until the
+reader hovers or focuses the marker.[^very-long-hover-note]
+
+Display math still works as expected:
 
 $$
-\mu_n=\frac{\frac{1}{\sigma_0^2}\mu_0+\frac{n}{\sigma^2}\bar{x}}{\frac{1}{\sigma_0^2}+\frac{n}{\sigma^2}}.
+\log p(\theta \mid D) = \log p(\theta) + \sum_{i=1}^n \log p(x_i \mid \theta) - \log p(D).
 $$
 
-[^math-style]: You can write inline equations with `$...$` and display equations with `$$...$$`.
-    KaTeX renders these at build time from Markdown.
+## Notes on Authoring
 
-[^code-inline]: Inline code snippets are styled independently from prose and remain readable even
-    in long paragraphs.
+Use normal Markdown plus standard footnote syntax.[^workflow-note] The renderer keeps footnotes in
+place for mobile/accessibility and adds a desktop sidenote rail automatically.
 
-[^code-block]: Fenced code blocks use Shiki syntax highlighting through Astro's Markdown pipeline.
-    Language fences such as ` ```python ` or ` ```ts ` are supported by default.
+[^math-rendering]: Write inline equations with `$...$` and display equations with `$$...$$`. KaTeX
+    renders at build time.
 
-[^workflow-note]: Authoring flow: add a `.md` file under `src/content/blog`, commit, and deploy.
-    No hand-tuning of HTML should be required for normal posts.
+[^toc-note]: The left rail uses your `h2`, `h3`, and `h4` headings. It highlights the current
+    section and shows progress toward the next heading.
 
-[^stack-1]: This intentionally long note exists to force spatial pressure in the sidenote rail.
-    It should collapse into a stack when neighboring notes occupy the same region.
+[^code-note]: Fenced code blocks get syntax highlighting from Shiki, while inline code is styled
+    separately for high-contrast technical prose.
 
-[^stack-2]: In compressed mode, the first note in the stack gets an explicit "Expand" control.
-    Hovering the marker or the note also expands that cluster.
+[^figure-syntax]: Figure pattern:
+    
+    <figure class="post-figure align-right" style="--figure-width: 18rem; --figure-height: 12rem;">
+      <img src="/images/example.svg" alt="description" />
+      <figcaption>Caption text here.</figcaption>
+    </figure>
 
-[^stack-3]: Marker hover highlights the sidenote and the corresponding footnote entry below.
-    The reverse interaction is also wired, so note hover highlights the marker.
+[^very-long-hover-note]: This note is deliberately long to validate hover-only expansion behavior.
+    In the collapsed state, the note is truncated so it does not dominate the right rail. On hover,
+    the full content expands and the note column reflows around that expanded height.
 
-[^stack-4]: Footnotes remain in the document as the canonical fallback for accessibility and
-    narrow screens; the sidenotes are a rendering enhancement, not a separate source format.
+    The intended behavior mirrors LessWrong's reading ergonomics: references remain compact while
+    still allowing deep side commentary when needed. This pattern is especially helpful in academic
+    writing where annotations can include assumptions, caveats, or alternate derivations.
 
+    In practice, this avoids forcing the reader to jump to the page bottom for every substantial
+    annotation while still preserving ordinary footnotes as the canonical fallback representation.
+
+[^workflow-note]: Authoring workflow remains simple: add markdown in `src/content/blog`, commit,
+    and deploy. No manual HTML tweaking is required for math, code, or standard notes.

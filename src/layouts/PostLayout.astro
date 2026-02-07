@@ -8,6 +8,7 @@ interface Props {
   pubDate: Date;
   updatedDate?: Date;
   tags?: string[];
+  headings?: { depth: number; slug: string; text: string }[];
 }
 
 const {
@@ -16,43 +17,76 @@ const {
   pubDate,
   updatedDate,
   tags = [],
+  headings = [],
 } = Astro.props;
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+const outlineHeadings = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 4);
 ---
 
 <BaseLayout title={`${title} | Kaushik Reddy`} description={description}>
   <main class="page-shell">
     <a class="back-link" href="/">All posts</a>
-    <article class="post-article">
-      <header class="post-header">
-        <h1>{title}</h1>
-        <p class="post-meta">
-          <time datetime={pubDate.toISOString()}>{dateFormatter.format(pubDate)}</time>
-          {updatedDate && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>
-                Updated <time datetime={updatedDate.toISOString()}>{dateFormatter.format(updatedDate)}</time>
-              </span>
-            </>
-          )}
-        </p>
-        {description && <p class="post-description">{description}</p>}
-        {tags.length > 0 && (
-          <ul class="tag-row" aria-label="Tags">
-            {tags.map((tag) => <li>{tag}</li>)}
-          </ul>
-        )}
-      </header>
+    <div class="post-grid" data-post-layout>
+      <aside
+        class="outline-column"
+        data-outline-column
+        hidden={outlineHeadings.length === 0}
+        aria-label="Post outline"
+      >
+        <div class="outline-scroller">
+          <div class="outline-card">
+            <p class="outline-label">Contents</p>
+            <ol class="outline-list">
+              <li class="depth-1">
+                <a href="#" data-outline-link="top">Top</a>
+              </li>
+              {outlineHeadings.map((heading) => (
+                <li class={`depth-${heading.depth}`}>
+                  <a href={`#${heading.slug}`} data-outline-link={heading.slug}>
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+            <div class="outline-progress" aria-live="polite">
+              <div class="outline-progress-track">
+                <span data-outline-progress-fill></span>
+              </div>
+              <p class="outline-progress-current" data-outline-current>Top</p>
+              <p class="outline-progress-next" data-outline-next-distance>Scroll to begin</p>
+            </div>
+          </div>
+        </div>
+      </aside>
 
-      <div class="post-grid" data-sidenote-layout>
+      <article class="post-main-column post-article">
+        <header class="post-header">
+          <h1>{title}</h1>
+          <p class="post-meta">
+            <time datetime={pubDate.toISOString()}>{dateFormatter.format(pubDate)}</time>
+            {updatedDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Updated <time datetime={updatedDate.toISOString()}>{dateFormatter.format(updatedDate)}</time>
+                </span>
+              </>
+            )}
+          </p>
+          {description && <p class="post-description">{description}</p>}
+          {tags.length > 0 && (
+            <ul class="tag-row" aria-label="Tags">
+              {tags.map((tag) => <li>{tag}</li>)}
+            </ul>
+          )}
+        </header>
         <div class="post-body" data-post-content>
           <slot />
         </div>
-        <aside class="sidenote-column" data-sidenote-column hidden aria-label="Sidenotes"></aside>
-      </div>
-    </article>
+      </article>
+      <aside class="sidenote-column" data-sidenote-column hidden aria-label="Sidenotes"></aside>
+    </div>
   </main>
 
   <script is:inline type="module" src={sidenotesScript}></script>

@@ -1,19 +1,22 @@
-const DESKTOP_MEDIA_QUERY = "(min-width: 1180px)";
-const NOTE_GAP = 14;
-const STACK_OFFSET = 18;
-const CLUSTER_VIEWPORT_FRACTION = 0.58;
-const MIN_CLUSTER_BUDGET = 240;
-const COLLAPSE_DELAY_MS = 130;
+const DESKTOP_MEDIA_QUERY = "(min-width: 1240px)";
+const NOTE_GAP = 12;
+const NOTE_COLLAPSE_DELAY_MS = 110;
+const OUTLINE_MARK_FRACTION = 0.33;
 
-function initSidenoteLayout(layoutRoot) {
+function initPostLayout(layoutRoot) {
   if (!(layoutRoot instanceof HTMLElement)) {
     return;
   }
-  if (layoutRoot.dataset.sidenoteReady === "true") {
+  if (layoutRoot.dataset.enhanced === "true") {
     return;
   }
-  layoutRoot.dataset.sidenoteReady = "true";
+  layoutRoot.dataset.enhanced = "true";
 
+  initSidenotes(layoutRoot);
+  initOutline(layoutRoot);
+}
+
+function initSidenotes(layoutRoot) {
   const content = layoutRoot.querySelector("[data-post-content]");
   const column = layoutRoot.querySelector("[data-sidenote-column]");
   if (!(content instanceof HTMLElement) || !(column instanceof HTMLElement)) {
@@ -28,6 +31,7 @@ function initSidenoteLayout(layoutRoot) {
   const refs = Array.from(content.querySelectorAll("a[data-footnote-ref]")).filter(
     (node) => node instanceof HTMLAnchorElement,
   );
+
   const footnoteMap = new Map();
   Array.from(footnoteSection.querySelectorAll("li[id]")).forEach((node) => {
     if (node instanceof HTMLElement) {
@@ -38,15 +42,15 @@ function initSidenoteLayout(layoutRoot) {
   const items = [];
   const fragment = document.createDocumentFragment();
 
-  for (const ref of refs) {
+  refs.forEach((ref) => {
     const href = ref.getAttribute("href");
     if (!href) {
-      continue;
+      return;
     }
 
     const footnote = footnoteMap.get(href);
     if (!(footnote instanceof HTMLElement)) {
-      continue;
+      return;
     }
 
     const index = items.length;
@@ -54,25 +58,25 @@ function initSidenoteLayout(layoutRoot) {
       ref.id = `fnref-${index + 1}`;
     }
 
-    const noteNumber = ref.textContent?.trim() || `${index + 1}`;
+    const number = ref.textContent?.trim() || `${index + 1}`;
     const card = document.createElement("article");
-    card.className = "sidenote-card";
+    card.className = "sidenote-card is-collapsed";
     card.innerHTML = `
-      <div class="sidenote-index">${noteNumber}</div>
+      <div class="sidenote-index">${number}</div>
       <div class="sidenote-content"></div>
-      <button class="sidenote-expand-toggle" type="button" hidden></button>
-      <a class="sidenote-backlink" href="#${ref.id}" aria-label="Jump back to the reference">Back to text</a>
+      <p class="sidenote-expand-hint" aria-hidden="true">Hover to expand</p>
+      <a class="sidenote-backlink" href="#${ref.id}" aria-label="Jump back to reference ${number}">Back to text</a>
     `;
 
-    const contentSlot = card.querySelector(".sidenote-content");
-    if (!(contentSlot instanceof HTMLElement)) {
-      continue;
+    const slot = card.querySelector(".sidenote-content");
+    if (!(slot instanceof HTMLElement)) {
+      return;
     }
 
     const clone = footnote.cloneNode(true);
     if (clone instanceof HTMLElement) {
       clone.querySelectorAll("[data-footnote-backref]").forEach((node) => node.remove());
-      Array.from(clone.childNodes).forEach((node) => contentSlot.append(node));
+      Array.from(clone.childNodes).forEach((node) => slot.append(node));
     }
 
     fragment.append(card);
@@ -82,12 +86,11 @@ function initSidenoteLayout(layoutRoot) {
       footnote,
       card,
       idealTop: 0,
-      top: 0,
       fullHeight: 0,
       collapsedHeight: 0,
-      clusterId: -1,
+      isTruncated: false,
     });
-  }
+  });
 
   if (!items.length) {
     return;
@@ -96,43 +99,40 @@ function initSidenoteLayout(layoutRoot) {
   column.replaceChildren(fragment);
 
   const media = window.matchMedia(DESKTOP_MEDIA_QUERY);
-  const clusterLocks = new Set();
-  const clusterStarts = new Map();
-  const clusterById = new Map();
-  let hoverCluster = null;
   let activeIndex = -1;
+  let expandedIndex = -1;
   let collapseTimer = 0;
   let rafHandle = 0;
 
   function setActive(index) {
     activeIndex = index;
     items.forEach((item) => {
-      const isActive = item.index === index;
-      item.ref.classList.toggle("is-active-note", isActive);
-      item.card.classList.toggle("is-active-note", isActive);
-      item.footnote.classList.toggle("is-active-note", isActive);
+      const active = item.index === index;
+      item.ref.classList.toggle("is-active-note", active);
+      item.card.classList.toggle("is-active-note", active);
+      item.footnote.classList.toggle("is-active-note", active);
     });
   }
 
-  function clearActive() {
-    setActive(-1);
-  }
-
-  function hideToggle(item) {
-    const toggle = item.card.querySelector(".sidenote-expand-toggle");
-    if (toggle instanceof HTMLButtonElement) {
-      toggle.hidden = true;
-      toggle.textContent = "";
-    }
+  function setExpanded(index) {
+    expandedIndex = index;
+    scheduleLayout();
   }
 
   function measureHeights() {
     items.forEach((item) => {
-      item.card.classList.remove("is-collapsed");
-      item.fullHeight = item.card.getBoundingClientRect().height;
+      item.card.classList.remove("is-expanded");
       item.card.classList.add("is-collapsed");
       item.collapsedHeight = item.card.getBoundingClientRect().height;
+
       item.card.classList.remove("is-collapsed");
+      item.card.classList.add("is-expanded");
+      item.fullHeight = item.card.getBoundingClientRect().height;
+
+      item.card.classList.remove("is-expanded");
+      item.card.classList.add("is-collapsed");
+      item.isTruncated = item.fullHeight - item.collapsedHeight > 8;
+      item.card.classList.toggle("is-truncated", item.isTruncated);
     });
   }
 
@@ -144,74 +144,6 @@ function initSidenoteLayout(layoutRoot) {
     });
   }
 
-  function detectClusters() {
-    clusterStarts.clear();
-    clusterById.clear();
-
-    const rawGroups = [];
-    let currentGroup = [items[0]];
-
-    for (let idx = 1; idx < items.length; idx += 1) {
-      const previous = items[idx - 1];
-      const current = items[idx];
-      const previousIdealBottom = previous.idealTop + previous.fullHeight + NOTE_GAP;
-
-      if (current.idealTop <= previousIdealBottom) {
-        currentGroup.push(current);
-      } else {
-        if (currentGroup.length > 1) {
-          rawGroups.push(currentGroup);
-        }
-        currentGroup = [current];
-      }
-    }
-
-    if (currentGroup.length > 1) {
-      rawGroups.push(currentGroup);
-    }
-
-    rawGroups.forEach((group, groupIndex) => {
-      const startIndex = group[0].index;
-      const endIndex = group[group.length - 1].index;
-      const naturalHeight =
-        group.reduce((sum, item) => sum + item.fullHeight, 0) + NOTE_GAP * (group.length - 1);
-      const nextItem = items[endIndex + 1];
-      const localBudget = nextItem
-        ? Math.max(MIN_CLUSTER_BUDGET, nextItem.idealTop - group[0].idealTop - NOTE_GAP)
-        : Number.POSITIVE_INFINITY;
-      const viewportBudget = Math.max(
-        MIN_CLUSTER_BUDGET,
-        window.innerHeight * CLUSTER_VIEWPORT_FRACTION,
-      );
-      const compressed = naturalHeight > Math.min(localBudget, viewportBudget);
-      const cluster = {
-        id: groupIndex,
-        startIndex,
-        endIndex,
-        items: group,
-        compressed,
-      };
-
-      clusterStarts.set(startIndex, cluster);
-      clusterById.set(groupIndex, cluster);
-      group.forEach((item) => {
-        item.clusterId = groupIndex;
-      });
-    });
-  }
-
-  function placeItem(item, top, collapsed, clusterId) {
-    item.top = top;
-    item.clusterId = clusterId;
-    item.card.dataset.clusterId = `${clusterId}`;
-    item.card.classList.toggle("is-collapsed", collapsed);
-    item.card.style.transform = `translateY(${top}px)`;
-  }
-
-  function clusterIsExpanded(clusterId) {
-    return hoverCluster === clusterId || clusterLocks.has(clusterId);
-  }
-
   function layout() {
     rafHandle = 0;
 
@@ -219,77 +151,31 @@ function initSidenoteLayout(layoutRoot) {
       column.hidden = true;
       column.style.height = "0px";
       items.forEach((item) => {
-        item.card.classList.remove("is-collapsed");
         item.card.style.transform = "";
-        item.card.dataset.clusterId = "-1";
-        hideToggle(item);
+        item.card.classList.remove("is-active-note", "is-expanded", "is-collapsed");
       });
-      clearActive();
+      setActive(-1);
+      setExpanded(-1);
       return;
     }
 
     column.hidden = false;
-    items.forEach((item) => {
-      item.clusterId = -1;
-      hideToggle(item);
-    });
-
     measureHeights();
     computeIdealTops();
-    detectClusters();
 
     let cursor = 0;
-    for (let idx = 0; idx < items.length; idx += 1) {
-      const cluster = clusterStarts.get(idx);
-      if (cluster) {
-        const expanded = !cluster.compressed || clusterIsExpanded(cluster.id);
-        if (expanded) {
-          cluster.items.forEach((item, offset) => {
-            const top = Math.max(item.idealTop, cursor);
-            placeItem(item, top, false, cluster.id);
-            cursor = top + item.fullHeight + NOTE_GAP;
-
-            const toggle = item.card.querySelector(".sidenote-expand-toggle");
-            if (toggle instanceof HTMLButtonElement) {
-              if (offset === 0 && cluster.compressed && clusterLocks.has(cluster.id)) {
-                toggle.hidden = false;
-                toggle.textContent = "Collapse stacked notes";
-              } else {
-                toggle.hidden = true;
-              }
-            }
-          });
-        } else {
-          const stackTop = Math.max(cluster.items[0].idealTop, cursor);
-          cluster.items.forEach((item, offset) => {
-            const top = stackTop + offset * STACK_OFFSET;
-            placeItem(item, top, true, cluster.id);
-
-            const toggle = item.card.querySelector(".sidenote-expand-toggle");
-            if (toggle instanceof HTMLButtonElement) {
-              if (offset === 0) {
-                toggle.hidden = false;
-                toggle.textContent = `Expand ${cluster.items.length} stacked notes`;
-              } else {
-                toggle.hidden = true;
-              }
-            }
-          });
-
-          const collapsedHeight =
-            cluster.items[0].collapsedHeight + STACK_OFFSET * (cluster.items.length - 1);
-          cursor = stackTop + collapsedHeight + NOTE_GAP;
-        }
-
-        idx = cluster.endIndex;
-        continue;
-      }
-
-      const item = items[idx];
+    items.forEach((item) => {
+      const shouldExpand = item.index === expandedIndex;
+      const useFullHeight = shouldExpand || !item.isTruncated;
+      const height = useFullHeight ? item.fullHeight : item.collapsedHeight;
       const top = Math.max(item.idealTop, cursor);
-      placeItem(item, top, false, -1);
-      cursor = top + item.fullHeight + NOTE_GAP;
-    }
+
+      item.card.classList.toggle("is-expanded", useFullHeight);
+      item.card.classList.toggle("is-collapsed", !useFullHeight);
+      item.card.style.transform = `translateY(${top}px)`;
+
+      cursor = top + height + NOTE_GAP;
+    });
 
     column.style.height = `${Math.max(cursor, content.offsetHeight)}px`;
     if (activeIndex >= 0) {
@@ -304,56 +190,45 @@ function initSidenoteLayout(layoutRoot) {
     rafHandle = window.requestAnimationFrame(layout);
   }
 
-  function clearClusterHoverSoon() {
+  function queueCollapse() {
     window.clearTimeout(collapseTimer);
     collapseTimer = window.setTimeout(() => {
-      hoverCluster = null;
-      scheduleLayout();
-    }, COLLAPSE_DELAY_MS);
-  }
-
-  function toggleClusterLock(clusterId) {
-    if (clusterId < 0 || !clusterById.has(clusterId)) {
-      return;
-    }
-    if (clusterLocks.has(clusterId)) {
-      clusterLocks.delete(clusterId);
-    } else {
-      clusterLocks.add(clusterId);
-    }
-    scheduleLayout();
+      if (!column.matches(":hover")) {
+        setExpanded(-1);
+      }
+    }, NOTE_COLLAPSE_DELAY_MS);
   }
 
   items.forEach((item) => {
     const onEnter = () => {
       window.clearTimeout(collapseTimer);
       setActive(item.index);
-      if (item.clusterId >= 0 && clusterById.has(item.clusterId)) {
-        hoverCluster = item.clusterId;
-        scheduleLayout();
-      }
+      setExpanded(item.index);
     };
 
     const onLeave = () => {
-      clearClusterHoverSoon();
+      queueCollapse();
       window.setTimeout(() => {
-        if (!column.matches(":hover")) {
-          clearActive();
+        if (!column.matches(":hover") && !item.ref.matches(":hover")) {
+          setActive(-1);
         }
-      }, COLLAPSE_DELAY_MS);
+      }, NOTE_COLLAPSE_DELAY_MS);
     };
 
     item.ref.addEventListener("mouseenter", onEnter);
     item.ref.addEventListener("focus", onEnter);
     item.ref.addEventListener("mouseleave", onLeave);
-    item.ref.addEventListener("blur", clearActive);
+    item.ref.addEventListener("blur", () => {
+      setActive(-1);
+      queueCollapse();
+    });
 
     item.card.addEventListener("mouseenter", onEnter);
     item.card.addEventListener("focusin", onEnter);
     item.card.addEventListener("mouseleave", onLeave);
     item.card.addEventListener("focusout", () => {
       if (!item.card.contains(document.activeElement)) {
-        clearClusterHoverSoon();
+        queueCollapse();
       }
     });
 
@@ -362,18 +237,10 @@ function initSidenoteLayout(layoutRoot) {
     item.footnote.addEventListener("mouseleave", onLeave);
     item.footnote.addEventListener("focusout", () => {
       if (!item.footnote.contains(document.activeElement)) {
-        clearClusterHoverSoon();
-        clearActive();
+        setActive(-1);
+        queueCollapse();
       }
     });
-
-    const toggle = item.card.querySelector(".sidenote-expand-toggle");
-    if (toggle instanceof HTMLButtonElement) {
-      toggle.addEventListener("click", (event) => {
-        event.preventDefault();
-        toggleClusterLock(item.clusterId);
-      });
-    }
   });
 
   const resizeObserver = new ResizeObserver(() => scheduleLayout());
@@ -384,14 +251,129 @@ function initSidenoteLayout(layoutRoot) {
   scheduleLayout();
 }
 
-function initializeSidenotes() {
-  document.querySelectorAll("[data-sidenote-layout]").forEach((node) => initSidenoteLayout(node));
+function initOutline(layoutRoot) {
+  const content = layoutRoot.querySelector("[data-post-content]");
+  const outline = layoutRoot.querySelector("[data-outline-column]");
+  if (!(content instanceof HTMLElement) || !(outline instanceof HTMLElement)) {
+    return;
+  }
+
+  const headingNodes = Array.from(content.querySelectorAll("h2[id], h3[id], h4[id]")).filter(
+    (node) => node instanceof HTMLElement,
+  );
+
+  if (!headingNodes.length) {
+    outline.hidden = true;
+    return;
+  }
+
+  const links = Array.from(outline.querySelectorAll("a[data-outline-link]"));
+  const progressFill = outline.querySelector("[data-outline-progress-fill]");
+  const currentLabel = outline.querySelector("[data-outline-current]");
+  const nextDistance = outline.querySelector("[data-outline-next-distance]");
+  let rafHandle = 0;
+
+  function getAnchorY(node) {
+    return node.getBoundingClientRect().top + window.scrollY;
+  }
+
+  function setActive(anchor) {
+    links.forEach((link) => {
+      const key = link.getAttribute("data-outline-link") || "";
+      link.classList.toggle("is-active", key === anchor);
+    });
+  }
+
+  function updateOutline() {
+    rafHandle = 0;
+
+    const markerYViewport = window.innerHeight * OUTLINE_MARK_FRACTION;
+    const markerYDocument = window.scrollY + markerYViewport;
+
+    let currentIndex = -1;
+    for (let idx = 0; idx < headingNodes.length; idx += 1) {
+      const headingY = getAnchorY(headingNodes[idx]);
+      if (headingY <= markerYDocument) {
+        currentIndex = idx;
+      }
+    }
+
+    const currentAnchor = currentIndex >= 0 ? headingNodes[currentIndex].id : "top";
+    setActive(currentAnchor);
+
+    const currentNode = currentIndex >= 0 ? headingNodes[currentIndex] : null;
+    const nextNode = headingNodes[currentIndex + 1] || null;
+    const currentStart = currentNode ? getAnchorY(currentNode) : getAnchorY(content);
+    const nextStart = nextNode ? getAnchorY(nextNode) : getAnchorY(content) + content.offsetHeight;
+    const span = Math.max(1, nextStart - currentStart);
+    const progress = Math.max(0, Math.min(1, (markerYDocument - currentStart) / span));
+
+    if (progressFill instanceof HTMLElement) {
+      progressFill.style.transform = `scaleY(${progress})`;
+    }
+
+    if (currentLabel instanceof HTMLElement) {
+      currentLabel.textContent = currentNode ? currentNode.textContent || "Current section" : "Top";
+    }
+
+    if (nextDistance instanceof HTMLElement) {
+      if (!nextNode) {
+        nextDistance.textContent = "Final section";
+      } else {
+        const distancePx = Math.max(0, Math.round(nextStart - markerYDocument));
+        nextDistance.textContent = `${distancePx}px to ${nextNode.textContent || "next heading"}`;
+      }
+    }
+  }
+
+  function scheduleUpdate() {
+    if (rafHandle) {
+      return;
+    }
+    rafHandle = window.requestAnimationFrame(updateOutline);
+  }
+
+  links.forEach((link) => {
+    const anchor = link.getAttribute("data-outline-link") || "";
+    link.addEventListener("click", (event) => {
+      if (!anchor) {
+        return;
+      }
+
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+
+      event.preventDefault();
+      if (anchor === "top") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      const target = content.querySelector(`#${CSS.escape(anchor)}`);
+      if (!(target instanceof HTMLElement)) {
+        return;
+      }
+
+      const targetY = target.getBoundingClientRect().top + window.scrollY;
+      const destination = Math.max(0, targetY - window.innerHeight * OUTLINE_MARK_FRACTION + 1);
+      window.scrollTo({ top: destination, behavior: "smooth" });
+    });
+  });
+
+  window.addEventListener("scroll", scheduleUpdate, { passive: true });
+  window.addEventListener("resize", scheduleUpdate, { passive: true });
+  scheduleUpdate();
+}
+
+function initializePostEnhancements() {
+  document.querySelectorAll("[data-post-layout]").forEach((node) => initPostLayout(node));
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initializeSidenotes, { once: true });
+  document.addEventListener("DOMContentLoaded", initializePostEnhancements, { once: true });
 } else {
-  initializeSidenotes();
+  initializePostEnhancements();
 }
 
-document.addEventListener("astro:page-load", initializeSidenotes);
+document.addEventListener("astro:page-load", initializePostEnhancements);

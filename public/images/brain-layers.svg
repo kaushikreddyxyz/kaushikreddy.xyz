@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-label="Layered brain illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="100%" stop-color="#e8f0fb"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0%" stop-color="#4f8ecf"/>
+      <stop offset="100%" stop-color="#2e5f9a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="700" fill="url(#bg)"/>
+  <ellipse cx="600" cy="350" rx="420" ry="250" fill="#fefefe" stroke="#9eb6d2" stroke-width="4"/>
+  <path d="M260 320 C410 180, 790 170, 940 330" fill="none" stroke="url(#band)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M260 370 C430 250, 770 250, 940 380" fill="none" stroke="#7ca8d8" stroke-width="16" stroke-linecap="round"/>
+  <path d="M280 430 C430 320, 760 330, 920 450" fill="none" stroke="#9fc0e3" stroke-width="14" stroke-linecap="round"/>
+  <g fill="#2f5f97">
+    <circle cx="330" cy="330" r="8"/>
+    <circle cx="460" cy="270" r="8"/>
+    <circle cx="620" cy="250" r="8"/>
+    <circle cx="760" cy="280" r="8"/>
+    <circle cx="880" cy="335" r="8"/>
+  </g>
+  <text x="600" y="615" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="34" fill="#355f8f">Layered Representation of Learned Features</text>
+</svg>

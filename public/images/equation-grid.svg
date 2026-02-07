@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-label="Equation grid">
+  <rect width="900" height="560" fill="#fdfdfb"/>
+  <g stroke="#dde3ea" stroke-width="1">
+    <path d="M0 80 H900"/>
+    <path d="M0 160 H900"/>
+    <path d="M0 240 H900"/>
+    <path d="M0 320 H900"/>
+    <path d="M0 400 H900"/>
+    <path d="M0 480 H900"/>
+    <path d="M120 0 V560"/>
+    <path d="M240 0 V560"/>
+    <path d="M360 0 V560"/>
+    <path d="M480 0 V560"/>
+    <path d="M600 0 V560"/>
+    <path d="M720 0 V560"/>
+  </g>
+  <g font-family="IBM Plex Mono, Menlo, monospace" font-size="30" fill="#2f3c4a">
+    <text x="90" y="140">p(&theta;|D) &prop; p(&theta;) &prod; p(x_i|&theta;)</text>
+    <text x="90" y="240">L(&theta;) = &Sigma; log p(x_i|&theta;)</text>
+    <text x="90" y="340">&nabla;L(&theta;) = X^T(y - &sigma;(X&theta;))</text>
+    <text x="90" y="440">KL(q || p) = &int; q(z) log (q(z)/p(z)) dz</text>
+  </g>
+  <text x="450" y="515" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="28" fill="#4e5f70">Notebook-style Equation Grid</text>
+</svg>
