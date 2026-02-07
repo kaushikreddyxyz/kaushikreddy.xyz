@@ -59,3 +59,4 @@ Sentence with a note.[^my-note]
 The runtime reads regular footnotes and renders them as margin sidenotes on desktop, while
 retaining the footnote section for mobile/accessibility.
 
+# KaushikReddy.xyz
