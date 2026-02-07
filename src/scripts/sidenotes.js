@@ -2,6 +2,7 @@ const DESKTOP_MEDIA_QUERY = "(min-width: 1240px)";
 const NOTE_GAP = 12;
 const NOTE_COLLAPSE_DELAY_MS = 110;
 const OUTLINE_MARK_FRACTION = 0.33;
+const OUTLINE_LINK_SCROLL_PADDING = 36;
 
 function initPostLayout(layoutRoot) {
   if (!(layoutRoot instanceof HTMLElement)) {
@@ -60,11 +61,12 @@ function initSidenotes(layoutRoot) {
 
     const number = ref.textContent?.trim() || `${index + 1}`;
     const card = document.createElement("article");
+    card.dataset.noteIndex = `${index}`;
     card.className = "sidenote-card is-collapsed";
     card.innerHTML = `
       <div class="sidenote-index">${number}</div>
       <div class="sidenote-content"></div>
-      <p class="sidenote-expand-hint" aria-hidden="true">Hover to expand</p>
+      <p class="sidenote-expand-hint" aria-hidden="true">Hover or click to pin</p>
       <a class="sidenote-backlink" href="#${ref.id}" aria-label="Jump back to reference ${number}">Back to text</a>
     `;
 
@@ -101,10 +103,19 @@ function initSidenotes(layoutRoot) {
   const media = window.matchMedia(DESKTOP_MEDIA_QUERY);
   let activeIndex = -1;
   let expandedIndex = -1;
+  let pinnedIndex = -1;
   let collapseTimer = 0;
   let rafHandle = 0;
 
+  function clearCollapseTimer() {
+    window.clearTimeout(collapseTimer);
+    collapseTimer = 0;
+  }
+
   function setActive(index) {
+    if (activeIndex === index) {
+      return;
+    }
     activeIndex = index;
     items.forEach((item) => {
       const active = item.index === index;
@@ -115,8 +126,63 @@ function initSidenotes(layoutRoot) {
   }
 
   function setExpanded(index) {
+    if (expandedIndex === index) {
+      return;
+    }
     expandedIndex = index;
     scheduleLayout();
+  }
+
+  function setPinned(index) {
+    if (pinnedIndex === index) {
+      return;
+    }
+
+    pinnedIndex = index;
+    items.forEach((item) => {
+      const pinned = item.index === pinnedIndex;
+      item.ref.classList.toggle("is-pinned-note", pinned);
+      item.card.classList.toggle("is-pinned-note", pinned);
+      item.footnote.classList.toggle("is-pinned-note", pinned);
+    });
+
+    if (pinnedIndex >= 0) {
+      setActive(pinnedIndex);
+      setExpanded(pinnedIndex);
+      return;
+    }
+
+    if (!column.matches(":hover")) {
+      setExpanded(-1);
+    }
+  }
+
+  function togglePinned(index) {
+    clearCollapseTimer();
+    if (pinnedIndex === index) {
+      setPinned(-1);
+      if (!column.matches(":hover")) {
+        setActive(-1);
+      }
+      return;
+    }
+    setPinned(index);
+  }
+
+  function resetCompactState() {
+    column.hidden = true;
+    column.style.height = "0px";
+    clearCollapseTimer();
+    activeIndex = -1;
+    expandedIndex = -1;
+    pinnedIndex = -1;
+
+    items.forEach((item) => {
+      item.card.style.transform = "";
+      item.card.classList.remove("is-active-note", "is-expanded", "is-collapsed", "is-pinned-note", "is-truncated");
+      item.ref.classList.remove("is-active-note", "is-pinned-note");
+      item.footnote.classList.remove("is-active-note", "is-pinned-note");
+    });
   }
 
   function measureHeights() {
@@ -148,14 +214,7 @@ function initSidenotes(layoutRoot) {
     rafHandle = 0;
 
     if (!media.matches) {
-      column.hidden = true;
-      column.style.height = "0px";
-      items.forEach((item) => {
-        item.card.style.transform = "";
-        item.card.classList.remove("is-active-note", "is-expanded", "is-collapsed");
-      });
-      setActive(-1);
-      setExpanded(-1);
+      resetCompactState();
       return;
     }
 
@@ -165,7 +224,7 @@ function initSidenotes(layoutRoot) {
 
     let cursor = 0;
     items.forEach((item) => {
-      const shouldExpand = item.index === expandedIndex;
+      const shouldExpand = item.index === expandedIndex || item.index === pinnedIndex;
       const useFullHeight = shouldExpand || !item.isTruncated;
       const height = useFullHeight ? item.fullHeight : item.collapsedHeight;
       const top = Math.max(item.idealTop, cursor);
@@ -178,7 +237,9 @@ function initSidenotes(layoutRoot) {
     });
 
     column.style.height = `${Math.max(cursor, content.offsetHeight)}px`;
-    if (activeIndex >= 0) {
+    if (pinnedIndex >= 0) {
+      setActive(pinnedIndex);
+    } else if (activeIndex >= 0) {
       setActive(activeIndex);
     }
   }
@@ -191,43 +252,79 @@ function initSidenotes(layoutRoot) {
   }
 
   function queueCollapse() {
-    window.clearTimeout(collapseTimer);
+    clearCollapseTimer();
     collapseTimer = window.setTimeout(() => {
+      if (pinnedIndex >= 0) {
+        setExpanded(pinnedIndex);
+        setActive(pinnedIndex);
+        return;
+      }
       if (!column.matches(":hover")) {
         setExpanded(-1);
+        setActive(-1);
       }
     }, NOTE_COLLAPSE_DELAY_MS);
   }
 
   items.forEach((item) => {
     const onEnter = () => {
-      window.clearTimeout(collapseTimer);
+      clearCollapseTimer();
+      if (pinnedIndex >= 0 && pinnedIndex !== item.index) {
+        setActive(pinnedIndex);
+        return;
+      }
       setActive(item.index);
       setExpanded(item.index);
     };
 
     const onLeave = () => {
+      if (pinnedIndex >= 0) {
+        setActive(pinnedIndex);
+        setExpanded(pinnedIndex);
+        return;
+      }
       queueCollapse();
-      window.setTimeout(() => {
-        if (!column.matches(":hover") && !item.ref.matches(":hover")) {
-          setActive(-1);
-        }
-      }, NOTE_COLLAPSE_DELAY_MS);
     };
 
     item.ref.addEventListener("mouseenter", onEnter);
     item.ref.addEventListener("focus", onEnter);
+    item.ref.addEventListener("click", (event) => {
+      if (!media.matches) {
+        return;
+      }
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      togglePinned(item.index);
+    });
     item.ref.addEventListener("mouseleave", onLeave);
     item.ref.addEventListener("blur", () => {
-      setActive(-1);
+      if (pinnedIndex >= 0) {
+        setActive(pinnedIndex);
+        setExpanded(pinnedIndex);
+        return;
+      }
       queueCollapse();
     });
 
     item.card.addEventListener("mouseenter", onEnter);
     item.card.addEventListener("focusin", onEnter);
+    item.card.addEventListener("click", (event) => {
+      if (!media.matches) {
+        return;
+      }
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+      if (event.target.closest(".sidenote-backlink")) {
+        return;
+      }
+      togglePinned(item.index);
+    });
     item.card.addEventListener("mouseleave", onLeave);
     item.card.addEventListener("focusout", () => {
-      if (!item.card.contains(document.activeElement)) {
+      if (!item.card.contains(document.activeElement) && pinnedIndex < 0) {
         queueCollapse();
       }
     });
@@ -237,16 +334,48 @@ function initSidenotes(layoutRoot) {
     item.footnote.addEventListener("mouseleave", onLeave);
     item.footnote.addEventListener("focusout", () => {
       if (!item.footnote.contains(document.activeElement)) {
-        setActive(-1);
+        if (pinnedIndex >= 0) {
+          setActive(pinnedIndex);
+          setExpanded(pinnedIndex);
+          return;
+        }
         queueCollapse();
       }
     });
   });
 
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && pinnedIndex >= 0) {
+      setPinned(-1);
+      setActive(-1);
+    }
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (pinnedIndex < 0 || !media.matches) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Node)) {
+      return;
+    }
+    const clickedRef = items.some((item) => item.ref.contains(target));
+    if (clickedRef || column.contains(target)) {
+      return;
+    }
+    setPinned(-1);
+    setActive(-1);
+  });
+
   const resizeObserver = new ResizeObserver(() => scheduleLayout());
   resizeObserver.observe(content);
   window.addEventListener("resize", scheduleLayout, { passive: true });
-  media.addEventListener("change", scheduleLayout);
+  media.addEventListener("change", () => {
+    if (!media.matches) {
+      clearCollapseTimer();
+    }
+    scheduleLayout();
+  });
 
   scheduleLayout();
 }
@@ -268,20 +397,60 @@ function initOutline(layoutRoot) {
   }
 
   const links = Array.from(outline.querySelectorAll("a[data-outline-link]"));
+  const scroller = outline.querySelector(".outline-scroller");
   const progressFill = outline.querySelector("[data-outline-progress-fill]");
   const currentLabel = outline.querySelector("[data-outline-current]");
   const nextDistance = outline.querySelector("[data-outline-next-distance]");
   let rafHandle = 0;
+  let activeAnchor = "";
 
   function getAnchorY(node) {
     return node.getBoundingClientRect().top + window.scrollY;
   }
 
+  function summarizeHeadingDistance(distancePx, headingText) {
+    const label = headingText.length > 34 ? `${headingText.slice(0, 31)}...` : headingText;
+    if (distancePx < 96) {
+      return `Up next: ${label}`;
+    }
+
+    const viewportDistance = distancePx / Math.max(1, window.innerHeight);
+    if (viewportDistance < 1.1) {
+      const lineDistance = Math.max(1, Math.round(distancePx / 28));
+      return `${lineDistance} lines to ${label}`;
+    }
+
+    return `${viewportDistance.toFixed(1)} screens to ${label}`;
+  }
+
   function setActive(anchor) {
+    let activeLink = null;
     links.forEach((link) => {
       const key = link.getAttribute("data-outline-link") || "";
-      link.classList.toggle("is-active", key === anchor);
+      const active = key === anchor;
+      link.classList.toggle("is-active", active);
+      if (active) {
+        activeLink = link;
+      }
     });
+
+    if (activeAnchor === anchor) {
+      return;
+    }
+    activeAnchor = anchor;
+
+    if (!(activeLink instanceof HTMLElement) || !(scroller instanceof HTMLElement)) {
+      return;
+    }
+
+    const linkTop = activeLink.offsetTop;
+    const linkBottom = linkTop + activeLink.offsetHeight;
+    const visibleTop = scroller.scrollTop + OUTLINE_LINK_SCROLL_PADDING;
+    const visibleBottom = scroller.scrollTop + scroller.clientHeight - OUTLINE_LINK_SCROLL_PADDING;
+
+    if (linkTop < visibleTop || linkBottom > visibleBottom) {
+      activeLink.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    }
   }
 
   function updateOutline() {
@@ -320,8 +489,9 @@ function initOutline(layoutRoot) {
       if (!nextNode) {
         nextDistance.textContent = "Final section";
       } else {
-        const distancePx = Math.max(0, Math.round(nextStart - markerYDocument));
-        nextDistance.textContent = `${distancePx}px to ${nextNode.textContent || "next heading"}`;
+        const distancePx = Math.max(0, nextStart - markerYDocument);
+        const headingText = (nextNode.textContent || "next heading").trim();
+        nextDistance.textContent = summarizeHeadingDistance(distancePx, headingText);
       }
     }
   }

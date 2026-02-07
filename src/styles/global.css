@@ -1,21 +1,21 @@
 :root {
-  --page: #f4f5f2;
-  --paper: #fcfcfa;
-  --paper-alt: #f7f7f4;
-  --ink: #1f2328;
-  --ink-muted: #5c6269;
-  --line: #d9dde2;
-  --line-soft: #e8ecef;
-  --accent: #1e5b8c;
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  --max-shell: 96rem;
-  --body-width: 44rem;
-  --outline-width: 15.5rem;
-  --sidenote-width: 18.2rem;
+  --page: #f7f4ea;
+  --paper: #fbfaf4;
+  --paper-alt: #f1ede1;
+  --ink: #1f1d18;
+  --ink-muted: #69645a;
+  --line: #d8d1c0;
+  --line-soft: #e7dfce;
+  --accent: #2f637c;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --max-shell: 100rem;
+  --body-width: 43.5rem;
+  --outline-width: 13.2rem;
+  --sidenote-width: 18rem;
   --font-body:
     "Charter", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "URW Palladio L", "New York",
     serif;
-  --font-ui: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
+  --font-ui: "Lato", "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
   color-scheme: light;
 }
@@ -35,33 +35,32 @@ body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body);
-  line-height: 1.72;
-  background:
-    radial-gradient(circle at 8% 0%, #ffffff 0, transparent 34%),
-    radial-gradient(circle at 96% 18%, #eef2f7 0, transparent 32%),
-    var(--page);
+  line-height: 1.74;
+  background: var(--page);
 }
 
 a {
   color: var(--accent);
+  text-decoration-thickness: 0.07em;
   text-underline-offset: 0.14em;
-  text-decoration-thickness: 0.08em;
 }
 
 a:hover {
-  color: color-mix(in srgb, var(--accent) 78%, black);
+  color: color-mix(in srgb, var(--accent) 82%, black);
 }
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 92%, white);
-  backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--paper) 94%, white);
 }
 
 .site-header-inner {
   width: min(100%, var(--max-shell));
   margin: 0 auto;
-  padding: 1rem 1.4rem;
+  padding: 0.78rem 1.45rem;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -71,61 +70,65 @@ a:hover {
 .site-title {
   color: var(--ink);
   text-decoration: none;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.035em;
   font-family: var(--font-ui);
-  font-size: 0.94rem;
+  font-size: 0.86rem;
+  font-weight: 700;
 }
 
 .site-nav {
   display: flex;
   gap: 0.9rem;
   font-family: var(--font-ui);
-  font-size: 0.82rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
 }
 
 .site-nav a {
-  text-decoration: none;
   color: var(--ink-muted);
+  text-decoration: none;
 }
 
 .site-nav a:hover {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .site-footer {
   width: min(100%, var(--max-shell));
-  margin: 4rem auto 2.6rem;
-  padding: 0 1.4rem;
+  margin: 5rem auto 2.4rem;
+  padding: 0 1.45rem;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .page-shell {
   width: min(100%, var(--max-shell));
   margin: 0 auto;
-  padding: 1.6rem 1.4rem 0;
+  padding: 1.45rem 1.45rem 0;
 }
 
 .home-hero {
-  max-width: 50rem;
-  margin: 1.8rem 0 3rem;
+  max-width: 46rem;
+  margin: 1.6rem 0 2.65rem;
 }
 
 .eyebrow {
   margin: 0;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.11em;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.72rem;
+  font-size: 0.67rem;
 }
 
 .home-hero h1 {
-  margin: 0.42rem 0 0.8rem;
-  line-height: 1.18;
-  font-size: clamp(1.9rem, 5vw, 2.9rem);
+  margin: 0.48rem 0 0.72rem;
+  line-height: 1.15;
+  font-size: clamp(1.85rem, 4.7vw, 2.75rem);
 }
 
 .home-hero p {
@@ -135,20 +138,19 @@ a:hover {
 
 .post-list {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .post-teaser {
-  padding: 1rem 1.15rem;
+  padding: 0.95rem 1.05rem;
   border: 1px solid var(--line);
-  border-radius: 0.6rem;
-  background: color-mix(in srgb, var(--paper) 94%, white);
+  background: color-mix(in srgb, var(--paper) 93%, white);
 }
 
 .post-teaser h2 {
   margin: 0;
-  line-height: 1.28;
-  font-size: 1.23rem;
+  line-height: 1.26;
+  font-size: 1.2rem;
 }
 
 .post-teaser h2 a {
@@ -161,78 +163,98 @@ a:hover {
 }
 
 .teaser-meta {
-  margin: 0.3rem 0 0.2rem;
+  margin: 0.34rem 0 0.22rem;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
+  font-size: 0.71rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .back-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   color: var(--ink-muted);
   text-decoration: none;
   font-family: var(--font-ui);
-  font-size: 0.78rem;
-  margin-bottom: 0.8rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 0.95rem;
+}
+
+.back-link::before {
+  content: "\2190";
+  font-size: 0.73rem;
+  line-height: 1;
 }
 
 .back-link:hover {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .post-grid {
-  margin-top: 0.1rem;
+  margin-top: 0.15rem;
 }
 
 .post-main-column {
   min-width: 0;
 }
 
+.post-header {
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
 .post-header h1 {
   margin: 0;
-  line-height: 1.14;
-  font-size: clamp(1.9rem, 4.8vw, 3rem);
+  line-height: 1.12;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: 0.01em;
 }
 
 .post-meta {
-  margin: 0.56rem 0 0;
+  margin: 0.58rem 0 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.46rem;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .post-description {
-  margin: 0.78rem 0 0;
-  color: var(--ink-muted);
-  max-width: 52ch;
+  margin: 0.84rem 0 0;
+  max-width: 58ch;
+  color: color-mix(in srgb, var(--ink-muted) 88%, black);
+  font-size: 0.97rem;
 }
 
 .tag-row {
-  margin: 0.88rem 0 0;
+  margin: 0.9rem 0 0;
   padding: 0;
   list-style: none;
   display: flex;
-  gap: 0.42rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
 }
 
 .tag-row li {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.16rem 0.5rem;
+  padding: 0.04rem 0.34rem;
+  border-left: 2px solid var(--line);
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.7rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .post-body {
   max-width: var(--body-width);
-  margin-top: 1.3rem;
+  margin-top: 1.5rem;
 }
 
 .post-body > :first-child {
@@ -242,80 +264,87 @@ a:hover {
 .post-body h2,
 .post-body h3,
 .post-body h4 {
-  scroll-margin-top: 27vh;
-  line-height: 1.24;
-  margin-top: 2.28rem;
-  margin-bottom: 0.62rem;
+  scroll-margin-top: 26vh;
+  line-height: 1.25;
+  margin-top: 2.45rem;
+  margin-bottom: 0.55rem;
+  letter-spacing: 0.008em;
 }
 
 .post-body h2 {
-  font-size: 1.62rem;
+  font-size: 1.52rem;
 }
 
 .post-body h3 {
-  font-size: 1.26rem;
+  font-size: 1.18rem;
 }
 
 .post-body h4 {
-  font-size: 1.05rem;
-  color: color-mix(in srgb, var(--ink) 88%, var(--ink-muted));
+  font-size: 0.99rem;
+  color: color-mix(in srgb, var(--ink) 84%, var(--ink-muted));
 }
 
 .post-body p,
 .post-body ul,
 .post-body ol {
-  margin: 0.9rem 0;
+  margin: 0.96rem 0;
+}
+
+.post-body ul,
+.post-body ol {
+  padding-left: 1.2rem;
 }
 
 .post-body blockquote {
-  margin: 1rem 0;
-  padding: 0.52rem 1rem;
-  border-left: 3px solid color-mix(in srgb, var(--line) 80%, var(--accent));
-  background: color-mix(in srgb, var(--paper-alt) 76%, white);
+  margin: 1.15rem 0;
+  padding: 0.46rem 0.95rem;
+  border-left: 2px solid color-mix(in srgb, var(--line) 55%, var(--accent));
+  background: color-mix(in srgb, var(--paper-alt) 88%, white);
 }
 
 .post-body hr {
   border: 0;
   border-top: 1px solid var(--line);
-  margin: 2.1rem 0;
+  margin: 2rem 0;
 }
 
 .post-body table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
 }
 
 .post-body th,
 .post-body td {
   border: 1px solid var(--line);
-  padding: 0.4rem 0.5rem;
+  padding: 0.36rem 0.48rem;
 }
 
 .post-body :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.83em;
-  padding: 0.1rem 0.32rem;
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, #f2f7fd 65%, white);
-  border: 1px solid color-mix(in srgb, var(--line) 75%, white);
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.18rem;
+  background: color-mix(in srgb, var(--paper-alt) 82%, white);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, white);
+  color: color-mix(in srgb, var(--ink) 88%, #5d4322);
 }
 
 .post-body pre {
-  margin: 1rem 0;
-  border-radius: 0.7rem;
+  margin: 1.06rem 0;
+  border-radius: 0.4rem;
   overflow-x: auto;
-  border: 1px solid color-mix(in srgb, #243042 28%, transparent);
-  box-shadow: 0 8px 24px rgba(17, 29, 45, 0.08);
+  border: 1px solid color-mix(in srgb, var(--line) 68%, #111826);
+  box-shadow: none;
 }
 
 .post-body pre code {
   font-family: var(--font-mono);
-  font-size: 0.81rem;
+  font-size: 0.8rem;
 }
 
 .post-body .astro-code {
-  padding: 0.95rem 1rem;
+  padding: 0.88rem 0.94rem;
 }
 
 .post-body img {
@@ -327,33 +356,36 @@ a:hover {
 }
 
 .post-body a[data-footnote-ref] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.15rem;
+  display: inline;
   text-decoration: none;
   font-family: var(--font-ui);
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 700;
+  vertical-align: super;
+  line-height: 1;
   color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
-  background: color-mix(in srgb, var(--accent-soft) 42%, white);
-  border-radius: 0.3rem;
-  padding: 0.08rem 0.2rem;
-  transition: 180ms ease;
+  padding: 0.02rem 0.13rem;
+  border-radius: 0.2rem;
+  transition: color 160ms ease, background-color 160ms ease;
 }
 
 .post-body a[data-footnote-ref].is-active-note {
-  background: color-mix(in srgb, var(--accent) 23%, white);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: color-mix(in srgb, var(--accent) 84%, black);
+}
+
+.post-body a[data-footnote-ref].is-pinned-note {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: color-mix(in srgb, var(--accent) 78%, black);
 }
 
 .post-body section[data-footnotes],
 .post-body section.footnotes {
   margin-top: 3rem;
   border-top: 1px solid var(--line);
-  padding-top: 1rem;
-  color: color-mix(in srgb, var(--ink) 90%, var(--ink-muted));
+  padding-top: 0.95rem;
+  color: color-mix(in srgb, var(--ink) 88%, var(--ink-muted));
+  font-size: 0.94rem;
 }
 
 .post-body section[data-footnotes] ol,
@@ -363,15 +395,20 @@ a:hover {
 
 .post-body section[data-footnotes] li,
 .post-body section.footnotes li {
-  margin: 0.55rem 0;
-  border-radius: 0.44rem;
-  padding: 0.14rem 0.2rem;
-  transition: background-color 180ms ease;
+  margin: 0.52rem 0;
+  border-radius: 0.22rem;
+  padding: 0.12rem 0.18rem;
+  transition: background-color 160ms ease;
 }
 
 .post-body section[data-footnotes] li.is-active-note,
 .post-body section.footnotes li.is-active-note {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.post-body section[data-footnotes] li.is-pinned-note,
+.post-body section.footnotes li.is-pinned-note {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .post-body::after {
@@ -384,23 +421,24 @@ a:hover {
   --figure-width: min(100%, 32rem);
   --figure-height: auto;
   width: min(100%, var(--figure-width));
-  margin: 1.15rem 0 1.35rem;
+  margin: 1.2rem 0 1.35rem;
 }
 
 .post-body .post-figure img {
   width: 100%;
   height: var(--figure-height);
   object-fit: cover;
-  border-radius: 0.62rem;
+  border-radius: 0;
   border: 1px solid var(--line-soft);
 }
 
 .post-body .post-figure figcaption {
-  margin-top: 0.45rem;
+  margin-top: 0.42rem;
   font-family: var(--font-ui);
-  font-size: 0.73rem;
-  line-height: 1.45;
+  font-size: 0.69rem;
+  line-height: 1.5;
   color: var(--ink-muted);
+  letter-spacing: 0.03em;
 }
 
 .post-body .post-figure.align-center {
@@ -416,8 +454,8 @@ a:hover {
 @media (min-width: 1240px) {
   .post-grid {
     display: grid;
-    grid-template-columns: minmax(13rem, var(--outline-width)) minmax(0, var(--body-width)) minmax(14.5rem, var(--sidenote-width));
-    gap: 1.6rem;
+    grid-template-columns: minmax(10.8rem, var(--outline-width)) minmax(0, var(--body-width)) minmax(13.8rem, var(--sidenote-width));
+    gap: 2.05rem;
     align-items: start;
   }
 
@@ -432,36 +470,34 @@ a:hover {
 
   .outline-scroller {
     position: sticky;
-    top: 5.1rem;
-    max-height: calc(100vh - 6.5rem);
+    top: 4.4rem;
+    max-height: calc(100vh - 5.7rem);
     overflow-y: auto;
-    padding-right: 0.35rem;
+    padding-right: 0.38rem;
     font-family: var(--font-ui);
-    direction: rtl;
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--line) 75%, black) transparent;
+    scrollbar-color: color-mix(in srgb, var(--line) 72%, black) transparent;
   }
 
   .outline-scroller::-webkit-scrollbar {
-    width: 2px;
+    width: 3px;
   }
 
   .outline-scroller::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--line) 70%, black);
+    background: color-mix(in srgb, var(--line) 72%, black);
   }
 
   .outline-card {
-    direction: ltr;
-    border-left: 1px solid var(--line);
-    padding-left: 0.8rem;
+    border-left: 2px solid var(--line);
+    padding-left: 0.76rem;
   }
 
   .outline-label {
-    margin: 0 0 0.46rem;
+    margin: 0 0 0.42rem;
     color: var(--ink-muted);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
-    font-size: 0.64rem;
+    font-size: 0.61rem;
   }
 
   .outline-list {
@@ -475,12 +511,14 @@ a:hover {
   }
 
   .outline-list a {
+    position: relative;
     display: block;
-    color: color-mix(in srgb, var(--ink-muted) 88%, black);
+    color: color-mix(in srgb, var(--ink-muted) 90%, black);
     text-decoration: none;
-    font-size: 0.74rem;
-    line-height: 1.3;
-    padding: 0.28rem 0;
+    font-size: 0.71rem;
+    line-height: 1.28;
+    padding: 0.25rem 0;
+    transition: color 140ms ease;
   }
 
   .outline-list a:hover,
@@ -488,39 +526,47 @@ a:hover {
     color: var(--ink);
   }
 
-  .outline-list a.is-active::after {
-    content: " •";
-    color: var(--accent);
+  .outline-list a.is-active {
     font-weight: 700;
   }
 
+  .outline-list a.is-active::before {
+    content: "";
+    position: absolute;
+    left: -0.89rem;
+    top: 0.22rem;
+    bottom: 0.22rem;
+    width: 2px;
+    background: var(--accent);
+  }
+
   .outline-list .depth-1 a {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
   }
 
   .outline-list .depth-2 a {
-    padding-left: 0.4rem;
+    padding-left: 0.35rem;
   }
 
   .outline-list .depth-3 a {
-    padding-left: 0.92rem;
-    color: color-mix(in srgb, var(--ink-muted) 78%, black);
+    padding-left: 0.9rem;
+    color: color-mix(in srgb, var(--ink-muted) 82%, black);
   }
 
   .outline-list .depth-4 a {
-    padding-left: 1.3rem;
-    color: color-mix(in srgb, var(--ink-muted) 72%, black);
+    padding-left: 1.27rem;
+    color: color-mix(in srgb, var(--ink-muted) 74%, black);
   }
 
   .outline-progress {
-    margin-top: 0.8rem;
+    margin-top: 0.74rem;
     border-top: 1px solid var(--line-soft);
-    padding-top: 0.54rem;
+    padding-top: 0.5rem;
   }
 
   .outline-progress-track {
     width: 2px;
-    height: 4.8rem;
+    height: 4.3rem;
     background: var(--line);
     border-radius: 999px;
     position: relative;
@@ -538,15 +584,15 @@ a:hover {
 
   .outline-progress-current {
     margin: 0;
-    font-size: 0.72rem;
-    line-height: 1.28;
+    font-size: 0.69rem;
+    line-height: 1.3;
     color: color-mix(in srgb, var(--ink) 88%, black);
   }
 
   .outline-progress-next {
     margin: 0.18rem 0 0;
-    font-size: 0.67rem;
-    line-height: 1.28;
+    font-size: 0.64rem;
+    line-height: 1.32;
     color: var(--ink-muted);
   }
 
@@ -554,34 +600,40 @@ a:hover {
     display: block;
     position: relative;
     min-height: 1px;
-    padding-right: 0.2rem;
+    padding-right: 0.15rem;
   }
 
   .sidenote-card {
     position: absolute;
     left: 0;
     right: 0;
-    border: 1px solid color-mix(in srgb, var(--line) 82%, white);
-    border-radius: 0.7rem;
-    background: color-mix(in srgb, var(--paper) 94%, white);
-    box-shadow: 0 8px 24px rgba(22, 34, 47, 0.08);
-    padding: 0.58rem 0.64rem 0.58rem 0.7rem;
-    font-size: 0.76rem;
-    line-height: 1.42;
+    border: 0;
+    border-left: 2px solid var(--line);
+    background: transparent;
+    box-shadow: none;
+    padding: 0.15rem 0.2rem 0.26rem 0.74rem;
+    font-size: 0.73rem;
+    line-height: 1.44;
     transition:
-      transform 190ms ease,
-      border-color 190ms ease,
-      box-shadow 190ms ease,
-      background-color 190ms ease;
+      transform 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+    cursor: pointer;
   }
 
   .sidenote-index {
-    margin-bottom: 0.24rem;
+    margin-bottom: 0.18rem;
     font-family: var(--font-ui);
-    font-size: 0.62rem;
+    font-size: 0.55rem;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     color: var(--ink-muted);
+  }
+
+  .sidenote-card.is-pinned-note .sidenote-index::after {
+    content: " pinned";
+    letter-spacing: 0.12em;
+    color: color-mix(in srgb, var(--accent) 74%, black);
   }
 
   .sidenote-content > :first-child {
@@ -593,7 +645,7 @@ a:hover {
   }
 
   .sidenote-content p {
-    margin: 0.44rem 0;
+    margin: 0.34rem 0;
   }
 
   .sidenote-content :not(pre) > code {
@@ -601,52 +653,61 @@ a:hover {
   }
 
   .sidenote-card.is-collapsed.is-truncated .sidenote-content {
-    max-height: 5.8rem;
+    max-height: 4.9rem;
     overflow: hidden;
-    mask-image: linear-gradient(to bottom, black 64%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
   }
 
   .sidenote-expand-hint {
     display: none;
-    margin: 0.35rem 0 0;
+    margin: 0.24rem 0 0;
     color: var(--ink-muted);
     text-transform: uppercase;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.08em;
     font-family: var(--font-ui);
-    font-size: 0.56rem;
+    font-size: 0.52rem;
   }
 
-  .sidenote-card.is-collapsed.is-truncated .sidenote-expand-hint {
+  .sidenote-card.is-collapsed.is-truncated .sidenote-expand-hint,
+  .sidenote-card.is-pinned-note .sidenote-expand-hint {
     display: block;
   }
 
   .sidenote-backlink {
     display: inline-block;
-    margin-top: 0.34rem;
+    margin-top: 0.28rem;
     font-family: var(--font-ui);
-    font-size: 0.62rem;
+    font-size: 0.57rem;
     text-transform: uppercase;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.09em;
     color: var(--ink-muted);
     text-decoration: none;
   }
 
+  .sidenote-backlink:hover {
+    color: var(--ink);
+  }
+
   .sidenote-card.is-active-note {
-    border-color: color-mix(in srgb, var(--accent) 65%, white);
-    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
-    box-shadow: 0 10px 28px rgba(30, 91, 140, 0.17);
+    border-left-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+  }
+
+  .sidenote-card.is-pinned-note {
+    border-left-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
 }
 
 @media (min-width: 900px) {
   .post-body .post-figure.align-left {
     float: left;
-    margin: 0.2rem 1.15rem 0.8rem 0;
+    margin: 0.2rem 1.1rem 0.8rem 0;
   }
 
   .post-body .post-figure.align-right {
     float: right;
-    margin: 0.2rem 0 0.8rem 1.15rem;
+    margin: 0.2rem 0 0.8rem 1.1rem;
   }
 }
 
@@ -656,7 +717,7 @@ a:hover {
   }
 
   .page-shell {
-    padding-top: 1.3rem;
+    padding-top: 1.2rem;
   }
 
   .post-body {
@@ -665,6 +726,13 @@ a:hover {
 }
 
 @media (max-width: 899px) {
+  .site-header-inner,
+  .site-footer,
+  .page-shell {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
   .post-body .post-figure.align-left,
   .post-body .post-figure.align-right,
   .post-body .post-figure.align-center {
