@@ -1,6 +1,6 @@
 const DESKTOP_MEDIA_QUERY = "(min-width: 1240px)";
 const NOTE_GAP = 12;
-const NOTE_COLLAPSE_DELAY_MS = 110;
+const NOTE_COLLAPSE_DELAY_MS = 0;
 const OUTLINE_MARK_FRACTION = 0.33;
 const OUTLINE_LINK_SCROLL_PADDING = 36;
 const BASE_TAIL_SPACER_PX = 72;
@@ -238,6 +238,7 @@ function initSidenotes(layoutRoot) {
   const hoverCapableMedia = window.matchMedia("(hover: hover) and (pointer: fine)");
   let activeIndex = -1;
   let hoverIndex = -1;
+  const focusedByClick = new Set();
   const expandedByClick = new Set();
   let collapseTimer = 0;
   let rafHandle = 0;
@@ -277,10 +278,14 @@ function initSidenotes(layoutRoot) {
     items.forEach((item) => {
       const truncated = item.isTruncated;
       const expanded = isExpanded(item);
+      const focused = focusedByClick.has(item.index);
       const expandedByUser = truncated && expandedByClick.has(item.index);
       item.ref.classList.toggle("is-pinned-note", expandedByUser);
       item.card.classList.toggle("is-pinned-note", expandedByUser);
       item.footnote.classList.toggle("is-pinned-note", expandedByUser);
+      item.ref.classList.toggle("is-focused-note", focused);
+      item.card.classList.toggle("is-focused-note", focused);
+      item.footnote.classList.toggle("is-focused-note", focused);
       item.card.classList.toggle("is-expanded-by-click", expandedByUser);
       item.card.classList.toggle("is-actionable-note", truncated);
 
@@ -288,26 +293,34 @@ function initSidenotes(layoutRoot) {
         item.card.setAttribute("role", "button");
         item.card.setAttribute("tabindex", "0");
       } else {
-        item.card.removeAttribute("role");
-        item.card.setAttribute("tabindex", "-1");
+        item.card.setAttribute("role", "button");
+        item.card.setAttribute("tabindex", "0");
       }
       item.card.setAttribute("aria-expanded", expanded ? "true" : "false");
     });
   }
 
-  function toggleExpandedByClick(index) {
+  function toggleFocused(index) {
     clearCollapseTimer();
     const item = items[index];
-    if (!item?.isTruncated) {
+    if (!item) {
       return;
     }
 
-    if (expandedByClick.has(index)) {
+    if (focusedByClick.has(index)) {
+      focusedByClick.delete(index);
       expandedByClick.delete(index);
+      if (hoverIndex !== index) {
+        setActive(hoverIndex >= 0 ? hoverIndex : -1);
+      }
     } else {
-      expandedByClick.add(index);
+      focusedByClick.add(index);
+      if (item.isTruncated) {
+        expandedByClick.add(index);
+      }
       setActive(index);
     }
+
     syncExpandedStates();
     scheduleLayout();
   }
@@ -318,6 +331,7 @@ function initSidenotes(layoutRoot) {
     clearCollapseTimer();
     activeIndex = -1;
     hoverIndex = -1;
+    focusedByClick.clear();
     expandedByClick.clear();
     resetTailPadding();
 
@@ -328,11 +342,13 @@ function initSidenotes(layoutRoot) {
         "is-expanded",
         "is-collapsed",
         "is-pinned-note",
+        "is-focused-note",
         "is-truncated",
         "is-expanded-by-click",
+        "is-actionable-note",
       );
-      item.ref.classList.remove("is-active-note", "is-pinned-note");
-      item.footnote.classList.remove("is-active-note", "is-pinned-note");
+      item.ref.classList.remove("is-active-note", "is-pinned-note", "is-focused-note");
+      item.footnote.classList.remove("is-active-note", "is-pinned-note", "is-focused-note");
       item.card.setAttribute("aria-expanded", "false");
     });
   }
@@ -412,7 +428,7 @@ function initSidenotes(layoutRoot) {
 
   function queueCollapse() {
     clearCollapseTimer();
-    collapseTimer = window.setTimeout(() => {
+    const applyCollapse = () => {
       if (!canUseHover()) {
         hoverIndex = -1;
         syncExpandedStates();
@@ -428,7 +444,13 @@ function initSidenotes(layoutRoot) {
         scheduleLayout();
         setActive(-1);
       }
-    }, NOTE_COLLAPSE_DELAY_MS);
+    };
+
+    if (NOTE_COLLAPSE_DELAY_MS <= 0) {
+      applyCollapse();
+      return;
+    }
+    collapseTimer = window.setTimeout(applyCollapse, NOTE_COLLAPSE_DELAY_MS);
   }
 
   items.forEach((item) => {
@@ -452,17 +474,15 @@ function initSidenotes(layoutRoot) {
     item.ref.addEventListener("mouseenter", onEnter);
     item.ref.addEventListener("focus", onEnter);
     item.ref.addEventListener("click", (event) => {
-      if (!media.matches) {
-        return;
-      }
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
       }
-      if (!item.isTruncated) {
+      event.preventDefault();
+
+      if (!media.matches) {
         return;
       }
-      event.preventDefault();
-      toggleExpandedByClick(item.index);
+      toggleFocused(item.index);
     });
     item.ref.addEventListener("mouseleave", onLeave);
     item.ref.addEventListener("blur", () => {
@@ -475,20 +495,14 @@ function initSidenotes(layoutRoot) {
       if (!media.matches) {
         return;
       }
-      if (!item.isTruncated) {
-        return;
-      }
-      toggleExpandedByClick(item.index);
+      toggleFocused(item.index);
     });
     item.card.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") {
         return;
       }
-      if (!item.isTruncated) {
-        return;
-      }
       event.preventDefault();
-      toggleExpandedByClick(item.index);
+      toggleFocused(item.index);
     });
     item.card.addEventListener("mouseleave", onLeave);
     item.card.addEventListener("focusout", () => {
@@ -508,8 +522,9 @@ function initSidenotes(layoutRoot) {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && expandedByClick.size > 0) {
+    if (event.key === "Escape" && (expandedByClick.size > 0 || focusedByClick.size > 0)) {
       expandedByClick.clear();
+      focusedByClick.clear();
       hoverIndex = -1;
       syncExpandedStates();
       scheduleLayout();
@@ -525,6 +540,7 @@ function initSidenotes(layoutRoot) {
       clearCollapseTimer();
       resetTailPadding();
       hoverIndex = -1;
+      focusedByClick.clear();
       syncExpandedStates();
     }
     scheduleLayout();

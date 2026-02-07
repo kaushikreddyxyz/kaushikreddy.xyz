@@ -400,6 +400,11 @@ a:hover {
   color: color-mix(in srgb, var(--accent) 78%, black);
 }
 
+.post-body a[data-footnote-ref].is-focused-note {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: color-mix(in srgb, var(--accent) 84%, black);
+}
+
 .post-body section[data-footnotes],
 .post-body section.footnotes {
   margin-top: 3rem;
@@ -430,6 +435,11 @@ a:hover {
 .post-body section[data-footnotes] li.is-pinned-note,
 .post-body section.footnotes li.is-pinned-note {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.post-body section[data-footnotes] li.is-focused-note,
+.post-body section.footnotes li.is-focused-note {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .post-body::after {
@@ -632,33 +642,24 @@ a:hover {
     border-left: 2px solid var(--line);
     background: transparent;
     box-shadow: none;
-    padding: 0.15rem 0.2rem 0.26rem 0.74rem;
+    padding: 0.2rem 0.7rem 0.32rem 0.7rem;
     font-size: 0.73rem;
     line-height: 1.44;
-    transition:
-      transform 180ms ease,
-      border-color 180ms ease,
-      background-color 180ms ease,
-      box-shadow 180ms ease;
-    cursor: default;
-  }
-
-  .sidenote-card.is-actionable-note {
+    transition: none;
     cursor: pointer;
   }
 
-  .sidenote-card::after {
+  .sidenote-card::before {
     content: "";
     position: absolute;
-    right: 0.32rem;
-    bottom: 0.18rem;
-    color: color-mix(in srgb, var(--note-ui) 80%, var(--ink-muted));
-    font-family: var(--font-ui);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    line-height: 1;
+    top: 0.36rem;
+    right: 0.38rem;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--note-ui) 86%, black);
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: none;
     pointer-events: none;
   }
 
@@ -672,14 +673,14 @@ a:hover {
   }
 
   .sidenote-index::before {
-    content: "";
-  }
-
-  .sidenote-card.is-actionable-note .sidenote-index::before {
-    content: "[+] ";
+    content: "[-] ";
     color: color-mix(in srgb, var(--note-ui) 78%, var(--ink-muted));
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .sidenote-card.is-actionable-note.is-collapsed .sidenote-index::before {
+    content: "[+] ";
   }
 
   .sidenote-content > :first-child {
@@ -715,22 +716,16 @@ a:hover {
     mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
   }
 
-  .sidenote-card.is-collapsed.is-truncated::after {
+  .sidenote-card.is-collapsed.is-truncated .sidenote-content::after {
     content: "...";
-    opacity: 0.9;
-  }
-
-  .sidenote-card.is-actionable-note.is-expanded .sidenote-index::before {
-    content: "[-] ";
-    color: color-mix(in srgb, var(--note-ui) 90%, black);
+    display: inline;
+    margin-left: 0.18rem;
+    color: color-mix(in srgb, var(--note-ui) 68%, var(--ink-muted));
+    opacity: 0.62;
   }
 
   .sidenote-card.is-expanded-by-click .sidenote-index::before {
     color: color-mix(in srgb, var(--note-ui) 96%, black);
-  }
-
-  .sidenote-card.is-expanded::after {
-    opacity: 0;
   }
 
   .sidenote-card.is-expanded {
@@ -740,13 +735,31 @@ a:hover {
   }
 
   .sidenote-card.is-active-note {
-    border-left-color: color-mix(in srgb, var(--accent) 65%, var(--line));
+    border-left-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .sidenote-card.is-focused-note {
+    border-left-color: transparent;
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    box-shadow: none;
+  }
+
+  .sidenote-card.is-focused-note::before {
+    opacity: 0.95;
   }
 
   .sidenote-card.is-expanded-by-click {
-    border-left-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+    border-left-color: transparent;
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    box-shadow: none;
+  }
+
+  .sidenote-card.is-focused-note.is-expanded,
+  .sidenote-card.is-focused-note.is-expanded-by-click {
+    border-left-color: transparent;
+    box-shadow: none;
   }
 }
 
