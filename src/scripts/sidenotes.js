@@ -3,6 +3,116 @@ const NOTE_GAP = 12;
 const NOTE_COLLAPSE_DELAY_MS = 110;
 const OUTLINE_MARK_FRACTION = 0.33;
 const OUTLINE_LINK_SCROLL_PADDING = 36;
+const BASE_TAIL_SPACER_PX = 72;
+const SOFT_HYPHEN = "\u00ad";
+const MIN_LONG_TOKEN_CHARS = 14;
+
+function createWrapConfigMap() {
+  return new WeakMap();
+}
+
+function isWordWrapBlocked(node) {
+  if (!(node instanceof HTMLElement)) {
+    return true;
+  }
+  return Boolean(node.closest("pre, code, kbd, samp, script, style, textarea, .katex, .astro-code"));
+}
+
+function estimateLineChars(element, cache) {
+  const cached = cache.get(element);
+  if (cached) {
+    return cached;
+  }
+
+  const computed = window.getComputedStyle(element);
+  const width = Math.max(1, element.getBoundingClientRect().width);
+  const sampleSize = parseFloat(computed.fontSize) || 16;
+
+  let avgCharWidth = sampleSize * 0.55;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.font = `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`;
+    const sample = "abcdefghijklmnopqrstuvwxyz";
+    avgCharWidth = Math.max(4, context.measureText(sample).width / sample.length);
+  }
+
+  const charsPerLine = Math.max(18, Math.floor(width / avgCharWidth));
+  cache.set(element, charsPerLine);
+  return charsPerLine;
+}
+
+function splitLongToken(token, maxChunkSize) {
+  if (token.includes(SOFT_HYPHEN)) {
+    return token;
+  }
+
+  let output = "";
+  for (let index = 0; index < token.length; index += maxChunkSize) {
+    const nextIndex = Math.min(token.length, index + maxChunkSize);
+    output += token.slice(index, nextIndex);
+    if (nextIndex < token.length) {
+      output += SOFT_HYPHEN;
+    }
+  }
+  return output;
+}
+
+function wrapLongWordsInElement(root) {
+  if (!(root instanceof HTMLElement)) {
+    return;
+  }
+
+  const wrapConfigCache = createWrapConfigMap();
+  const textNodes = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+
+  let node = walker.nextNode();
+  while (node) {
+    if (node instanceof Text && node.parentElement && !isWordWrapBlocked(node.parentElement)) {
+      textNodes.push(node);
+    }
+    node = walker.nextNode();
+  }
+
+  textNodes.forEach((textNode) => {
+    const original = textNode.nodeValue;
+    if (!original || !/\S/.test(original)) {
+      return;
+    }
+
+    const parent = textNode.parentElement;
+    if (!(parent instanceof HTMLElement)) {
+      return;
+    }
+
+    const charsPerLine = estimateLineChars(parent, wrapConfigCache);
+    const halfLineThreshold = Math.max(MIN_LONG_TOKEN_CHARS, Math.floor(charsPerLine * 0.5));
+    const maxChunkSize = Math.max(8, charsPerLine - 2);
+    const tokens = original.split(/(\s+)/);
+    let changed = false;
+
+    const transformed = tokens
+      .map((token) => {
+        if (!token || /^\s+$/.test(token)) {
+          return token;
+        }
+        if (token.length <= halfLineThreshold || token.length <= charsPerLine) {
+          return token;
+        }
+        const next = splitLongToken(token, maxChunkSize);
+        if (next !== token) {
+          changed = true;
+        }
+        return next;
+      })
+      .join("");
+
+    if (changed) {
+      textNode.nodeValue = transformed;
+    }
+  });
+}
 
 function initPostLayout(layoutRoot) {
   if (!(layoutRoot instanceof HTMLElement)) {
@@ -28,6 +138,8 @@ function initSidenotes(layoutRoot) {
   if (!(footnoteSection instanceof HTMLElement)) {
     return;
   }
+
+  wrapLongWordsInElement(content);
 
   const refs = Array.from(content.querySelectorAll("a[data-footnote-ref]")).filter(
     (node) => node instanceof HTMLAnchorElement,
@@ -63,11 +175,13 @@ function initSidenotes(layoutRoot) {
     const card = document.createElement("article");
     card.dataset.noteIndex = `${index}`;
     card.className = "sidenote-card is-collapsed";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-expanded", "false");
+    card.setAttribute("aria-label", `Sidenote ${number}`);
     card.innerHTML = `
       <div class="sidenote-index">${number}</div>
       <div class="sidenote-content"></div>
-      <p class="sidenote-expand-hint" aria-hidden="true">Hover or click to pin</p>
-      <a class="sidenote-backlink" href="#${ref.id}" aria-label="Jump back to reference ${number}">Back to text</a>
     `;
 
     const slot = card.querySelector(".sidenote-content");
@@ -99,17 +213,28 @@ function initSidenotes(layoutRoot) {
   }
 
   column.replaceChildren(fragment);
+  wrapLongWordsInElement(column);
 
   const media = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  const hoverCapableMedia = window.matchMedia("(hover: hover) and (pointer: fine)");
   let activeIndex = -1;
-  let expandedIndex = -1;
-  let pinnedIndex = -1;
+  let hoverIndex = -1;
+  const expandedByClick = new Set();
   let collapseTimer = 0;
   let rafHandle = 0;
+  const rootStyle = document.documentElement.style;
 
   function clearCollapseTimer() {
     window.clearTimeout(collapseTimer);
     collapseTimer = 0;
+  }
+
+  function resetTailPadding() {
+    rootStyle.setProperty("--site-tail-padding", `${BASE_TAIL_SPACER_PX}px`);
+  }
+
+  function canUseHover() {
+    return media.matches && hoverCapableMedia.matches;
   }
 
   function setActive(index) {
@@ -125,48 +250,32 @@ function initSidenotes(layoutRoot) {
     });
   }
 
-  function setExpanded(index) {
-    if (expandedIndex === index) {
-      return;
-    }
-    expandedIndex = index;
-    scheduleLayout();
+  function isExpanded(itemIndex) {
+    return hoverIndex === itemIndex || expandedByClick.has(itemIndex);
   }
 
-  function setPinned(index) {
-    if (pinnedIndex === index) {
-      return;
-    }
-
-    pinnedIndex = index;
+  function syncExpandedStates() {
     items.forEach((item) => {
-      const pinned = item.index === pinnedIndex;
-      item.ref.classList.toggle("is-pinned-note", pinned);
-      item.card.classList.toggle("is-pinned-note", pinned);
-      item.footnote.classList.toggle("is-pinned-note", pinned);
+      const expanded = isExpanded(item.index);
+      const expandedByUser = expandedByClick.has(item.index);
+      item.ref.classList.toggle("is-pinned-note", expandedByUser);
+      item.card.classList.toggle("is-pinned-note", expandedByUser);
+      item.footnote.classList.toggle("is-pinned-note", expandedByUser);
+      item.card.classList.toggle("is-expanded-by-click", expandedByUser);
+      item.card.setAttribute("aria-expanded", expanded ? "true" : "false");
     });
-
-    if (pinnedIndex >= 0) {
-      setActive(pinnedIndex);
-      setExpanded(pinnedIndex);
-      return;
-    }
-
-    if (!column.matches(":hover")) {
-      setExpanded(-1);
-    }
   }
 
-  function togglePinned(index) {
+  function toggleExpandedByClick(index) {
     clearCollapseTimer();
-    if (pinnedIndex === index) {
-      setPinned(-1);
-      if (!column.matches(":hover")) {
-        setActive(-1);
-      }
-      return;
+    if (expandedByClick.has(index)) {
+      expandedByClick.delete(index);
+    } else {
+      expandedByClick.add(index);
+      setActive(index);
     }
-    setPinned(index);
+    syncExpandedStates();
+    scheduleLayout();
   }
 
   function resetCompactState() {
@@ -174,14 +283,23 @@ function initSidenotes(layoutRoot) {
     column.style.height = "0px";
     clearCollapseTimer();
     activeIndex = -1;
-    expandedIndex = -1;
-    pinnedIndex = -1;
+    hoverIndex = -1;
+    expandedByClick.clear();
+    resetTailPadding();
 
     items.forEach((item) => {
       item.card.style.transform = "";
-      item.card.classList.remove("is-active-note", "is-expanded", "is-collapsed", "is-pinned-note", "is-truncated");
+      item.card.classList.remove(
+        "is-active-note",
+        "is-expanded",
+        "is-collapsed",
+        "is-pinned-note",
+        "is-truncated",
+        "is-expanded-by-click",
+      );
       item.ref.classList.remove("is-active-note", "is-pinned-note");
       item.footnote.classList.remove("is-active-note", "is-pinned-note");
+      item.card.setAttribute("aria-expanded", "false");
     });
   }
 
@@ -221,10 +339,11 @@ function initSidenotes(layoutRoot) {
     column.hidden = false;
     measureHeights();
     computeIdealTops();
+    syncExpandedStates();
 
     let cursor = 0;
     items.forEach((item) => {
-      const shouldExpand = item.index === expandedIndex || item.index === pinnedIndex;
+      const shouldExpand = isExpanded(item.index);
       const useFullHeight = shouldExpand || !item.isTruncated;
       const height = useFullHeight ? item.fullHeight : item.collapsedHeight;
       const top = Math.max(item.idealTop, cursor);
@@ -236,10 +355,13 @@ function initSidenotes(layoutRoot) {
       cursor = top + height + NOTE_GAP;
     });
 
-    column.style.height = `${Math.max(cursor, content.offsetHeight)}px`;
-    if (pinnedIndex >= 0) {
-      setActive(pinnedIndex);
-    } else if (activeIndex >= 0) {
+    const notesBottom = Math.max(0, cursor - NOTE_GAP);
+    const mainHeight = content.offsetHeight;
+    column.style.height = `${Math.max(notesBottom, mainHeight)}px`;
+    const overflowBeyondMain = Math.max(0, notesBottom - mainHeight);
+    rootStyle.setProperty("--site-tail-padding", `${BASE_TAIL_SPACER_PX + overflowBeyondMain}px`);
+
+    if (activeIndex >= 0) {
       setActive(activeIndex);
     }
   }
@@ -254,13 +376,19 @@ function initSidenotes(layoutRoot) {
   function queueCollapse() {
     clearCollapseTimer();
     collapseTimer = window.setTimeout(() => {
-      if (pinnedIndex >= 0) {
-        setExpanded(pinnedIndex);
-        setActive(pinnedIndex);
+      if (!canUseHover()) {
+        hoverIndex = -1;
+        syncExpandedStates();
+        scheduleLayout();
         return;
       }
-      if (!column.matches(":hover")) {
-        setExpanded(-1);
+      const anyHovered = items.some(
+        (item) => item.ref.matches(":hover") || item.card.matches(":hover") || item.footnote.matches(":hover"),
+      );
+      if (!anyHovered) {
+        hoverIndex = -1;
+        syncExpandedStates();
+        scheduleLayout();
         setActive(-1);
       }
     }, NOTE_COLLAPSE_DELAY_MS);
@@ -268,21 +396,17 @@ function initSidenotes(layoutRoot) {
 
   items.forEach((item) => {
     const onEnter = () => {
-      clearCollapseTimer();
-      if (pinnedIndex >= 0 && pinnedIndex !== item.index) {
-        setActive(pinnedIndex);
+      if (!canUseHover()) {
         return;
       }
+      clearCollapseTimer();
+      hoverIndex = item.index;
       setActive(item.index);
-      setExpanded(item.index);
+      syncExpandedStates();
+      scheduleLayout();
     };
 
     const onLeave = () => {
-      if (pinnedIndex >= 0) {
-        setActive(pinnedIndex);
-        setExpanded(pinnedIndex);
-        return;
-      }
       queueCollapse();
     };
 
@@ -296,35 +420,31 @@ function initSidenotes(layoutRoot) {
         return;
       }
       event.preventDefault();
-      togglePinned(item.index);
+      toggleExpandedByClick(item.index);
     });
     item.ref.addEventListener("mouseleave", onLeave);
     item.ref.addEventListener("blur", () => {
-      if (pinnedIndex >= 0) {
-        setActive(pinnedIndex);
-        setExpanded(pinnedIndex);
-        return;
-      }
       queueCollapse();
     });
 
     item.card.addEventListener("mouseenter", onEnter);
     item.card.addEventListener("focusin", onEnter);
-    item.card.addEventListener("click", (event) => {
+    item.card.addEventListener("click", () => {
       if (!media.matches) {
         return;
       }
-      if (!(event.target instanceof Element)) {
+      toggleExpandedByClick(item.index);
+    });
+    item.card.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") {
         return;
       }
-      if (event.target.closest(".sidenote-backlink")) {
-        return;
-      }
-      togglePinned(item.index);
+      event.preventDefault();
+      toggleExpandedByClick(item.index);
     });
     item.card.addEventListener("mouseleave", onLeave);
     item.card.addEventListener("focusout", () => {
-      if (!item.card.contains(document.activeElement) && pinnedIndex < 0) {
+      if (!item.card.contains(document.activeElement)) {
         queueCollapse();
       }
     });
@@ -334,37 +454,19 @@ function initSidenotes(layoutRoot) {
     item.footnote.addEventListener("mouseleave", onLeave);
     item.footnote.addEventListener("focusout", () => {
       if (!item.footnote.contains(document.activeElement)) {
-        if (pinnedIndex >= 0) {
-          setActive(pinnedIndex);
-          setExpanded(pinnedIndex);
-          return;
-        }
         queueCollapse();
       }
     });
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && pinnedIndex >= 0) {
-      setPinned(-1);
+    if (event.key === "Escape" && expandedByClick.size > 0) {
+      expandedByClick.clear();
+      hoverIndex = -1;
+      syncExpandedStates();
+      scheduleLayout();
       setActive(-1);
     }
-  });
-
-  document.addEventListener("pointerdown", (event) => {
-    if (pinnedIndex < 0 || !media.matches) {
-      return;
-    }
-    const target = event.target;
-    if (!(target instanceof Node)) {
-      return;
-    }
-    const clickedRef = items.some((item) => item.ref.contains(target));
-    if (clickedRef || column.contains(target)) {
-      return;
-    }
-    setPinned(-1);
-    setActive(-1);
   });
 
   const resizeObserver = new ResizeObserver(() => scheduleLayout());
@@ -373,6 +475,16 @@ function initSidenotes(layoutRoot) {
   media.addEventListener("change", () => {
     if (!media.matches) {
       clearCollapseTimer();
+      resetTailPadding();
+      hoverIndex = -1;
+      syncExpandedStates();
+    }
+    scheduleLayout();
+  });
+  hoverCapableMedia.addEventListener("change", () => {
+    if (!hoverCapableMedia.matches) {
+      hoverIndex = -1;
+      syncExpandedStates();
     }
     scheduleLayout();
   });
@@ -537,6 +649,7 @@ function initOutline(layoutRoot) {
 }
 
 function initializePostEnhancements() {
+  document.documentElement.style.setProperty("--site-tail-padding", `${BASE_TAIL_SPACER_PX}px`);
   document.querySelectorAll("[data-post-layout]").forEach((node) => initPostLayout(node));
 }
 

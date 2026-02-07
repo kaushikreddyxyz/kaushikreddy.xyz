@@ -17,6 +17,8 @@
     serif;
   --font-ui: "Lato", "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+  --note-ui: #5b7a53;
+  --site-tail-padding: 72px;
   color-scheme: light;
 }
 
@@ -103,6 +105,10 @@ a:hover {
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.site-tail-spacer {
+  height: var(--site-tail-padding, 72px);
 }
 
 .page-shell {
@@ -288,6 +294,21 @@ a:hover {
 .post-body ul,
 .post-body ol {
   margin: 0.96rem 0;
+}
+
+.post-body p,
+.post-body li,
+.post-body blockquote,
+.post-body figcaption,
+.post-body th,
+.post-body td,
+.post-body section[data-footnotes],
+.post-body section.footnotes,
+.post-body section[data-footnotes] li,
+.post-body section.footnotes li {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
 }
 
 .post-body ul,
@@ -617,8 +638,24 @@ a:hover {
     transition:
       transform 180ms ease,
       border-color 180ms ease,
-      background-color 180ms ease;
+      background-color 180ms ease,
+      box-shadow 180ms ease;
     cursor: pointer;
+  }
+
+  .sidenote-card::after {
+    content: "";
+    position: absolute;
+    right: 0.32rem;
+    bottom: 0.18rem;
+    color: color-mix(in srgb, var(--note-ui) 80%, var(--ink-muted));
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 120ms ease;
+    pointer-events: none;
   }
 
   .sidenote-index {
@@ -630,10 +667,11 @@ a:hover {
     color: var(--ink-muted);
   }
 
-  .sidenote-card.is-pinned-note .sidenote-index::after {
-    content: " pinned";
-    letter-spacing: 0.12em;
-    color: color-mix(in srgb, var(--accent) 74%, black);
+  .sidenote-index::before {
+    content: "[+] ";
+    color: color-mix(in srgb, var(--note-ui) 78%, var(--ink-muted));
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .sidenote-content > :first-child {
@@ -652,50 +690,52 @@ a:hover {
     font-size: 0.82em;
   }
 
+  .sidenote-content,
+  .sidenote-content p,
+  .sidenote-content li {
+    overflow-wrap: anywhere;
+    word-break: normal;
+    hyphens: auto;
+  }
+
   .sidenote-card.is-collapsed.is-truncated .sidenote-content {
-    max-height: 4.9rem;
+    max-height: min(28vh, 9.5rem);
     overflow: hidden;
     mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
   }
 
-  .sidenote-expand-hint {
-    display: none;
-    margin: 0.24rem 0 0;
-    color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-family: var(--font-ui);
-    font-size: 0.52rem;
+  .sidenote-card.is-collapsed.is-truncated::after {
+    content: "...";
+    opacity: 0.9;
   }
 
-  .sidenote-card.is-collapsed.is-truncated .sidenote-expand-hint,
-  .sidenote-card.is-pinned-note .sidenote-expand-hint {
-    display: block;
+  .sidenote-card.is-expanded .sidenote-index::before {
+    content: "[-] ";
+    color: color-mix(in srgb, var(--note-ui) 90%, black);
   }
 
-  .sidenote-backlink {
-    display: inline-block;
-    margin-top: 0.28rem;
-    font-family: var(--font-ui);
-    font-size: 0.57rem;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--ink-muted);
-    text-decoration: none;
+  .sidenote-card.is-expanded-by-click .sidenote-index::before {
+    color: color-mix(in srgb, var(--note-ui) 96%, black);
   }
 
-  .sidenote-backlink:hover {
-    color: var(--ink);
+  .sidenote-card.is-expanded::after {
+    opacity: 0;
+  }
+
+  .sidenote-card.is-expanded {
+    border-left-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .sidenote-card.is-active-note {
-    border-left-color: color-mix(in srgb, var(--accent) 58%, var(--line));
-    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    border-left-color: color-mix(in srgb, var(--accent) 65%, var(--line));
   }
 
-  .sidenote-card.is-pinned-note {
+  .sidenote-card.is-expanded-by-click {
     border-left-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
   }
 }
 
