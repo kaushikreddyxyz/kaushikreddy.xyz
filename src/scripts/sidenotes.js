@@ -577,6 +577,7 @@ function initOutline(layoutRoot) {
   const progressFill = outline.querySelector("[data-outline-progress-fill]");
   const currentLabel = outline.querySelector("[data-outline-current]");
   const nextDistance = outline.querySelector("[data-outline-next-distance]");
+  const visibleHeadingIds = new Set();
   let rafHandle = 0;
   let activeAnchor = "";
 
@@ -625,7 +626,7 @@ function initOutline(layoutRoot) {
     const visibleBottom = scroller.scrollTop + scroller.clientHeight - OUTLINE_LINK_SCROLL_PADDING;
 
     if (linkTop < visibleTop || linkBottom > visibleBottom) {
-      activeLink.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+      activeLink.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
     }
   }
 
@@ -636,10 +637,29 @@ function initOutline(layoutRoot) {
     const markerYDocument = window.scrollY + markerYViewport;
 
     let currentIndex = -1;
-    for (let idx = 0; idx < headingNodes.length; idx += 1) {
-      const headingY = getAnchorY(headingNodes[idx]);
-      if (headingY <= markerYDocument) {
-        currentIndex = idx;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+
+    if (visibleHeadingIds.size) {
+      for (let idx = 0; idx < headingNodes.length; idx += 1) {
+        const heading = headingNodes[idx];
+        if (!visibleHeadingIds.has(heading.id)) {
+          continue;
+        }
+        const headingY = getAnchorY(heading);
+        const distance = Math.abs(markerYDocument - headingY);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          currentIndex = idx;
+        }
+      }
+    }
+
+    if (currentIndex < 0) {
+      for (let idx = 0; idx < headingNodes.length; idx += 1) {
+        const headingY = getAnchorY(headingNodes[idx]);
+        if (headingY <= markerYDocument) {
+          currentIndex = idx;
+        }
       }
     }
 
@@ -709,6 +729,28 @@ function initOutline(layoutRoot) {
 
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate, { passive: true });
+  const headingObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const target = entry.target;
+        if (!(target instanceof HTMLElement)) {
+          return;
+        }
+        if (entry.isIntersecting) {
+          visibleHeadingIds.add(target.id);
+        } else {
+          visibleHeadingIds.delete(target.id);
+        }
+      });
+      scheduleUpdate();
+    },
+    {
+      root: null,
+      rootMargin: "-20% 0px -65% 0px",
+      threshold: [0, 1],
+    },
+  );
+  headingNodes.forEach((node) => headingObserver.observe(node));
   scheduleUpdate();
 }
 

@@ -1,21 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap");
+
 :root {
-  --page: #f7f4ea;
-  --paper: #fbfaf4;
-  --paper-alt: #f1ede1;
-  --ink: #1f1d18;
-  --ink-muted: #69645a;
-  --line: #d8d1c0;
-  --line-soft: #e7dfce;
-  --accent: #2f637c;
+  --page: #fcfbf7;
+  --paper: #ffffff;
+  --paper-alt: #f7f6f2;
+  --ink: #3a4046;
+  --ink-muted: #717881;
+  --line: #dce1e7;
+  --line-soft: #e9edf1;
+  --accent: #4f7f96;
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --max-shell: 100rem;
   --body-width: 43.5rem;
   --outline-width: 13.2rem;
   --sidenote-width: 18rem;
   --font-body:
-    "Charter", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "URW Palladio L", "New York",
-    serif;
-  --font-ui: "Lato", "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
+    "Spectral", "Palatino Linotype", "Book Antiqua", "Iowan Old Style", "URW Palladio L", "New York", serif;
+  --font-ui: "Source Sans 3", "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
   --note-ui: #5b7a53;
   --site-tail-padding: 72px;
@@ -37,8 +38,9 @@ body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body);
-  line-height: 1.74;
+  line-height: 1.72;
   background: var(--page);
+  font-weight: 400;
 }
 
 a {
@@ -75,7 +77,7 @@ a:hover {
   letter-spacing: 0.035em;
   font-family: var(--font-ui);
   font-size: 0.86rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .site-nav {
@@ -135,6 +137,7 @@ a:hover {
   margin: 0.48rem 0 0.72rem;
   line-height: 1.15;
   font-size: clamp(1.85rem, 4.7vw, 2.75rem);
+  font-weight: 500;
 }
 
 .home-hero p {
@@ -157,6 +160,7 @@ a:hover {
   margin: 0;
   line-height: 1.26;
   font-size: 1.2rem;
+  font-weight: 500;
 }
 
 .post-teaser h2 a {
@@ -218,6 +222,7 @@ a:hover {
   line-height: 1.12;
   font-size: clamp(2rem, 4vw, 2.75rem);
   letter-spacing: 0.01em;
+  font-weight: 500;
 }
 
 .post-meta {
@@ -279,15 +284,18 @@ a:hover {
 
 .post-body h2 {
   font-size: 1.52rem;
+  font-weight: 500;
 }
 
 .post-body h3 {
   font-size: 1.18rem;
+  font-weight: 500;
 }
 
 .post-body h4 {
   font-size: 0.99rem;
   color: color-mix(in srgb, var(--ink) 84%, var(--ink-muted));
+  font-weight: 500;
 }
 
 .post-body p,
@@ -674,8 +682,12 @@ a:hover {
 
   .sidenote-index::before {
     content: "[-] ";
+    display: inline-block;
+    width: 3.2ch;
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+    font-weight: 500;
     color: color-mix(in srgb, var(--note-ui) 78%, var(--ink-muted));
-    font-weight: 700;
     cursor: pointer;
   }
 
@@ -716,7 +728,7 @@ a:hover {
     mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
   }
 
-  .sidenote-card.is-collapsed.is-truncated .sidenote-content::after {
+  .sidenote-card.is-actionable-note.is-collapsed .sidenote-content::after {
     content: "...";
     display: inline;
     margin-left: 0.18rem;
@@ -731,17 +743,17 @@ a:hover {
   .sidenote-card.is-expanded {
     border-left-color: color-mix(in srgb, var(--accent) 70%, var(--line));
     background: color-mix(in srgb, var(--accent) 8%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: none;
   }
 
   .sidenote-card.is-active-note {
     border-left-color: color-mix(in srgb, var(--accent) 60%, var(--line));
     background: color-mix(in srgb, var(--accent) 6%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: none;
   }
 
   .sidenote-card.is-focused-note {
-    border-left-color: transparent;
+    border-left-color: color-mix(in srgb, var(--accent) 78%, var(--line));
     background: color-mix(in srgb, var(--accent) 13%, transparent);
     box-shadow: none;
   }
@@ -751,14 +763,14 @@ a:hover {
   }
 
   .sidenote-card.is-expanded-by-click {
-    border-left-color: transparent;
+    border-left-color: color-mix(in srgb, var(--accent) 82%, var(--line));
     background: color-mix(in srgb, var(--accent) 15%, transparent);
     box-shadow: none;
   }
 
   .sidenote-card.is-focused-note.is-expanded,
   .sidenote-card.is-focused-note.is-expanded-by-click {
-    border-left-color: transparent;
+    border-left-color: color-mix(in srgb, var(--accent) 82%, var(--line));
     box-shadow: none;
   }
 }
