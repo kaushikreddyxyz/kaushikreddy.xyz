@@ -1,0 +1,59 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import sidenotesScript from "../scripts/sidenotes.js?url";
+
+interface Props {
+  title: string;
+  description?: string;
+  pubDate: Date;
+  updatedDate?: Date;
+  tags?: string[];
+}
+
+const {
+  title,
+  description = "",
+  pubDate,
+  updatedDate,
+  tags = [],
+} = Astro.props;
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+---
+
+<BaseLayout title={`${title} | Kaushik Reddy`} description={description}>
+  <main class="page-shell">
+    <a class="back-link" href="/">All posts</a>
+    <article class="post-article">
+      <header class="post-header">
+        <h1>{title}</h1>
+        <p class="post-meta">
+          <time datetime={pubDate.toISOString()}>{dateFormatter.format(pubDate)}</time>
+          {updatedDate && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                Updated <time datetime={updatedDate.toISOString()}>{dateFormatter.format(updatedDate)}</time>
+              </span>
+            </>
+          )}
+        </p>
+        {description && <p class="post-description">{description}</p>}
+        {tags.length > 0 && (
+          <ul class="tag-row" aria-label="Tags">
+            {tags.map((tag) => <li>{tag}</li>)}
+          </ul>
+        )}
+      </header>
+
+      <div class="post-grid" data-sidenote-layout>
+        <div class="post-body" data-post-content>
+          <slot />
+        </div>
+        <aside class="sidenote-column" data-sidenote-column hidden aria-label="Sidenotes"></aside>
+      </div>
+    </article>
+  </main>
+
+  <script is:inline type="module" src={sidenotesScript}></script>
+</BaseLayout>

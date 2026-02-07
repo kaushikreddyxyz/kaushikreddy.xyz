@@ -1,0 +1,47 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+const getPostSlug = (id: string) => id.replace(/\.mdx?$/, "");
+---
+
+<BaseLayout
+  title="Kaushik Reddy | Notes"
+  description="Academic essays, blog posts, and research notes with math and code."
+>
+  <main class="page-shell">
+    <section class="home-hero">
+      <p class="eyebrow">Research Notes</p>
+      <h1>Long-form writing with math, code, and side commentary.</h1>
+      <p>
+        Posts are authored in Markdown and rendered with inline LaTeX, syntax-highlighted code,
+        and responsive sidenotes.
+      </p>
+    </section>
+
+    <section class="post-list" aria-label="Blog posts">
+      {posts.length === 0 && (
+        <p>
+          No posts yet. Add a Markdown file to <code>src/content/blog</code> and run
+          <code>npm run dev</code>.
+        </p>
+      )}
+      {posts.map((post) => (
+        <article class="post-teaser">
+          <h2><a href={`/blog/${getPostSlug(post.id)}/`}>{post.data.title}</a></h2>
+          <p class="teaser-meta">
+            <time datetime={post.data.pubDate.toISOString()}>
+              {dateFormatter.format(post.data.pubDate)}
+            </time>
+          </p>
+          {post.data.description && <p>{post.data.description}</p>}
+        </article>
+      ))}
+    </section>
+  </main>
+</BaseLayout>
