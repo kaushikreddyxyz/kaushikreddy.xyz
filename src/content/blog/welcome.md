@@ -83,6 +83,15 @@ $$
 Use normal Markdown plus standard footnote syntax.[^workflow-note] The renderer keeps footnotes in
 place for mobile/accessibility and adds a desktop sidenote rail automatically.
 
+A shared claim can be referenced early[^shared-claim] and later[^shared-claim] without duplicating
+the canonical footnote entry.
+
+Sidenotes should preserve basic formatting fidelity: compact headers, links, italics, bold text,
+inline code, and inline math.[^format-stress]
+
+Heavy block content can stay in canonical footnotes and be intentionally omitted from the sidenote
+rail.[^block-only]
+
 [^math-rendering]: Write inline equations with `$...$` and display equations with `$$...$$`. KaTeX
     renders at build time.
 
@@ -113,3 +122,36 @@ place for mobile/accessibility and adds a desktop sidenote rail automatically.
 
 [^workflow-note]: Authoring workflow remains simple: add markdown in `src/content/blog`, commit,
     and deploy. No manual HTML tweaking is required for math, code, or standard notes.
+
+[^shared-claim]: Reused references should keep one canonical footnote entry while generating one
+    sidenote per marker.
+
+[^format-stress]:
+
+    #### Compact heading inside a sidenote
+
+    This line mixes **bold emphasis**, *italics*, [a hyperlink](https://example.com), inline code
+    `torch.nn.Module`, and inline math $p(\theta \mid x)$ in one place.
+
+    This paragraph is intentionally long so formatting spans more than one line in the sidenote
+    rail, and it includes another long token to stress wrapping behavior:
+    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+
+    Nested note references should map to their own sidenotes near the nested marker.[^nested-stress]
+
+[^nested-stress]: Nested sidenote check with **bold**, *italics*, `numpy.ndarray`, and inline
+    math $E[X]=\mu$.
+
+[^block-only]: This footnote includes block-level content to confirm it stays in canonical
+    footnotes while the sidenote rail omits it.
+
+    ```python
+    def square(x: float) -> float:
+        return x * x
+    ```
+
+    $$
+    \int_0^1 x^2 \, dx = \frac{1}{3}
+    $$
+
+    ![Decorative ribbon](/images/data-ribbon.svg)

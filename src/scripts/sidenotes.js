@@ -6,6 +6,7 @@ const OUTLINE_LINK_SCROLL_PADDING = 36;
 const BASE_TAIL_SPACER_PX = 72;
 const SOFT_HYPHEN = "\u00ad";
 const MIN_LONG_TOKEN_CHARS = 14;
+const HEAVY_BLOCK_SELECTOR = "pre, img, figure, .katex-display, table, video, iframe";
 
 function createWrapConfigMap() {
   return new WeakMap();
@@ -38,19 +39,30 @@ function getWrapMetrics(element, cache) {
   return metrics;
 }
 
-function splitLongToken(token, maxChunkSize) {
+function splitLongToken(token, wrapMetrics) {
   if (token.includes(SOFT_HYPHEN)) {
     return token;
   }
 
+  const maxWidth = Math.max(40, wrapMetrics.lineWidth * 0.9);
+  let chunk = "";
   let output = "";
-  for (let index = 0; index < token.length; index += maxChunkSize) {
-    const nextIndex = Math.min(token.length, index + maxChunkSize);
-    output += token.slice(index, nextIndex);
-    if (nextIndex < token.length) {
-      output += SOFT_HYPHEN;
+
+  for (let index = 0; index < token.length; index += 1) {
+    const nextChunk = `${chunk}${token[index]}`;
+    const nextWidth = measureTokenWidth(nextChunk, wrapMetrics);
+    if (nextWidth > maxWidth && chunk.length >= MIN_LONG_TOKEN_CHARS) {
+      output += `${chunk}${SOFT_HYPHEN}`;
+      chunk = token[index];
+      continue;
     }
+    chunk = nextChunk;
   }
+
+  if (chunk.length) {
+    output += chunk;
+  }
+
   return output;
 }
 
@@ -110,16 +122,7 @@ function wrapLongWordsInElement(root) {
           return token;
         }
 
-        const avgCharWidth = Math.max(4, tokenWidth / Math.max(1, token.length));
-        const maxChunkSize = Math.max(
-          MIN_LONG_TOKEN_CHARS,
-          Math.floor((lineWidth * 0.94) / avgCharWidth),
-        );
-        if (maxChunkSize >= token.length) {
-          return token;
-        }
-
-        const next = splitLongToken(token, maxChunkSize);
+        const next = splitLongToken(token, wrapMetrics);
         if (next !== token) {
           changed = true;
         }
@@ -211,6 +214,16 @@ function initSidenotes(layoutRoot) {
     const clone = footnote.cloneNode(true);
     if (clone instanceof HTMLElement) {
       clone.querySelectorAll("[data-footnote-backref]").forEach((node) => node.remove());
+      const heavyBlocks = Array.from(clone.querySelectorAll(HEAVY_BLOCK_SELECTOR));
+      heavyBlocks.forEach((node) => node.remove());
+
+      if (heavyBlocks.length > 0) {
+        const omitted = document.createElement("p");
+        omitted.className = "sidenote-omitted-blocks";
+        omitted.textContent = "Block content omitted here; see canonical footnote below.";
+        clone.append(omitted);
+      }
+
       Array.from(clone.childNodes).forEach((node) => slot.append(node));
     }
 
@@ -477,11 +490,10 @@ function initSidenotes(layoutRoot) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
       }
-      event.preventDefault();
-
       if (!media.matches) {
         return;
       }
+      event.preventDefault();
       toggleFocused(item.index);
     });
     item.ref.addEventListener("mouseleave", onLeave);

@@ -314,7 +314,7 @@ a:hover {
 .post-body section.footnotes,
 .post-body section[data-footnotes] li,
 .post-body section.footnotes li {
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
   word-break: normal;
   hyphens: manual;
 }
@@ -683,7 +683,8 @@ a:hover {
   .sidenote-index::before {
     content: "[-] ";
     display: inline-block;
-    width: 3.2ch;
+    width: 3.6ch;
+    margin-right: 0.26rem;
     font-family: var(--font-mono);
     font-size: 0.95em;
     font-weight: 500;
@@ -707,14 +708,85 @@ a:hover {
     margin: 0.34rem 0;
   }
 
+  .sidenote-content h1,
+  .sidenote-content h2,
+  .sidenote-content h3,
+  .sidenote-content h4,
+  .sidenote-content h5,
+  .sidenote-content h6 {
+    margin: 0.34rem 0 0.2rem;
+    line-height: 1.28;
+    font-family: var(--font-ui);
+    font-weight: 600;
+    color: color-mix(in srgb, var(--ink) 92%, var(--accent));
+  }
+
+  .sidenote-content h1 {
+    font-size: 0.88rem;
+  }
+
+  .sidenote-content h2 {
+    font-size: 0.84rem;
+  }
+
+  .sidenote-content h3,
+  .sidenote-content h4,
+  .sidenote-content h5,
+  .sidenote-content h6 {
+    font-size: 0.8rem;
+  }
+
+  .sidenote-content ul,
+  .sidenote-content ol {
+    margin: 0.35rem 0;
+    padding-left: 1.15rem;
+  }
+
+  .sidenote-content li {
+    margin: 0.18rem 0;
+  }
+
+  .sidenote-content a {
+    color: var(--accent);
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.14em;
+  }
+
+  .sidenote-content strong {
+    font-weight: 600;
+  }
+
+  .sidenote-content em {
+    font-style: italic;
+  }
+
   .sidenote-content :not(pre) > code {
     font-size: 0.82em;
+    font-family: var(--font-mono);
+    padding: 0.08rem 0.26rem;
+    border-radius: 0.2rem;
+    border: 1px solid color-mix(in srgb, var(--line) 82%, white);
+    background: color-mix(in srgb, var(--paper-alt) 82%, white);
+    color: color-mix(in srgb, var(--ink) 86%, #5d4322);
+  }
+
+  .sidenote-content .katex {
+    font-size: 0.95em;
+  }
+
+  .sidenote-content .sidenote-omitted-blocks {
+    margin: 0.38rem 0 0;
+    font-family: var(--font-ui);
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    color: color-mix(in srgb, var(--ink-muted) 92%, var(--note-ui));
+    text-transform: uppercase;
   }
 
   .sidenote-content,
   .sidenote-content p,
   .sidenote-content li {
-    overflow-wrap: break-word;
+    overflow-wrap: normal;
     word-break: normal;
     hyphens: manual;
   }
