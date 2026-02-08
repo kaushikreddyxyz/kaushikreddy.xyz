@@ -15,7 +15,7 @@ $\mu_n=\frac{\mu_0/\sigma_0^2 + n\bar{x}/\sigma^2}{1/\sigma_0^2 + n/\sigma^2}$ c
 normal prose without forcing a separate block.[^math-rendering]
 
 The left side now tracks document structure while you scroll, including the active heading and
-an estimate of how far the next section is.[^toc-note]
+an estimate of how far the next section is xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.[^toc-note]
 
 ### A practical Bayesian update
 
@@ -102,6 +102,7 @@ place for mobile/accessibility and adds a desktop sidenote rail automatically.
 [^very-long-hover-note]: This note is deliberately long to validate hover-only expansion behavior.
     In the collapsed state, the note is truncated so it does not dominate the right rail. On hover,
     the full content expands and the note column reflows around that expanded height.
+    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
     The intended behavior mirrors LessWrong's reading ergonomics: references remain compact while
     still allowing deep side commentary when needed. This pattern is especially helpful in academic
