@@ -7,6 +7,8 @@ const BASE_TAIL_SPACER_PX = 72;
 const SOFT_HYPHEN = "\u00ad";
 const MIN_LONG_TOKEN_CHARS = 14;
 const HEAVY_BLOCK_SELECTOR = "pre, img, figure, .katex-display, table, video, iframe";
+const WRAP_WIDTH_FACTOR = 0.94;
+const SOURCE_TEXT_BY_NODE = new WeakMap();
 
 function createWrapConfigMap() {
   return new WeakMap();
@@ -40,11 +42,7 @@ function getWrapMetrics(element, cache) {
 }
 
 function splitLongToken(token, wrapMetrics) {
-  if (token.includes(SOFT_HYPHEN)) {
-    return token;
-  }
-
-  const maxWidth = Math.max(40, wrapMetrics.lineWidth * 0.9);
+  const maxWidth = Math.max(40, wrapMetrics.lineWidth * WRAP_WIDTH_FACTOR);
   let chunk = "";
   let output = "";
 
@@ -64,6 +62,19 @@ function splitLongToken(token, wrapMetrics) {
   }
 
   return output;
+}
+
+function getSourceText(textNode) {
+  const current = textNode.nodeValue || "";
+  const normalized = current.replaceAll(SOFT_HYPHEN, "");
+  const stored = SOURCE_TEXT_BY_NODE.get(textNode);
+
+  if (stored === undefined || stored !== normalized) {
+    SOURCE_TEXT_BY_NODE.set(textNode, normalized);
+    return normalized;
+  }
+
+  return stored;
 }
 
 function measureTokenWidth(token, wrapMetrics) {
@@ -93,7 +104,7 @@ function wrapLongWordsInElement(root) {
   }
 
   textNodes.forEach((textNode) => {
-    const original = textNode.nodeValue;
+    const original = getSourceText(textNode);
     if (!original || !/\S/.test(original)) {
       return;
     }
@@ -113,7 +124,7 @@ function wrapLongWordsInElement(root) {
         if (!token || /^\s+$/.test(token)) {
           return token;
         }
-        if (token.includes(SOFT_HYPHEN) || token.length < MIN_LONG_TOKEN_CHARS) {
+        if (token.length < MIN_LONG_TOKEN_CHARS) {
           return token;
         }
 
@@ -245,7 +256,31 @@ function initSidenotes(layoutRoot) {
   }
 
   column.replaceChildren(fragment);
-  wrapLongWordsInElement(column);
+  let lastWrapSignature = "";
+  const visualViewportRef = window.visualViewport;
+
+  function getWrapSignature() {
+    const contentWidth = Math.round(content.getBoundingClientRect().width);
+    const columnWidth = Math.round(column.getBoundingClientRect().width);
+    const contentHeight = Math.round(content.getBoundingClientRect().height);
+    const rootFontSize = Math.round(
+      (Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16) * 100,
+    );
+    const dpr = Math.round((window.devicePixelRatio || 1) * 100);
+    return `${contentWidth}:${columnWidth}:${contentHeight}:${rootFontSize}:${dpr}`;
+  }
+
+  function wrapLongWordsForCurrentViewport(force = false) {
+    const nextSignature = getWrapSignature();
+    if (!force && nextSignature === lastWrapSignature) {
+      return;
+    }
+    lastWrapSignature = nextSignature;
+    wrapLongWordsInElement(content);
+    wrapLongWordsInElement(column);
+  }
+
+  wrapLongWordsForCurrentViewport(true);
 
   const media = window.matchMedia(DESKTOP_MEDIA_QUERY);
   const hoverCapableMedia = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -396,6 +431,7 @@ function initSidenotes(layoutRoot) {
 
   function layout() {
     rafHandle = 0;
+    wrapLongWordsForCurrentViewport();
 
     if (!media.matches) {
       resetCompactState();
@@ -546,7 +582,12 @@ function initSidenotes(layoutRoot) {
 
   const resizeObserver = new ResizeObserver(() => scheduleLayout());
   resizeObserver.observe(content);
+  resizeObserver.observe(column);
   window.addEventListener("resize", scheduleLayout, { passive: true });
+  window.addEventListener("orientationchange", scheduleLayout, { passive: true });
+  if (visualViewportRef) {
+    visualViewportRef.addEventListener("resize", scheduleLayout, { passive: true });
+  }
   media.addEventListener("change", () => {
     if (!media.matches) {
       clearCollapseTimer();
@@ -554,6 +595,7 @@ function initSidenotes(layoutRoot) {
       hoverIndex = -1;
       focusedByClick.clear();
       syncExpandedStates();
+      lastWrapSignature = "";
     }
     scheduleLayout();
   });

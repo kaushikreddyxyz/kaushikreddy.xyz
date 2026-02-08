@@ -38,7 +38,7 @@ body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body);
-  line-height: 1.72;
+  line-height: 1.64;
   background: var(--page);
   font-weight: 400;
 }
@@ -266,6 +266,7 @@ a:hover {
 .post-body {
   max-width: var(--body-width);
   margin-top: 1.5rem;
+  line-height: 1.6;
 }
 
 .post-body > :first-child {
@@ -301,7 +302,7 @@ a:hover {
 .post-body p,
 .post-body ul,
 .post-body ol {
-  margin: 0.96rem 0;
+  margin: 0.84rem 0;
 }
 
 .post-body p,
@@ -357,6 +358,9 @@ a:hover {
   background: color-mix(in srgb, var(--paper-alt) 82%, white);
   border: 1px solid color-mix(in srgb, var(--line) 85%, white);
   color: color-mix(in srgb, var(--ink) 88%, #5d4322);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: none;
 }
 
 .post-body pre {
@@ -374,6 +378,10 @@ a:hover {
 
 .post-body .astro-code {
   padding: 0.88rem 0.94rem;
+}
+
+.post-body .katex {
+  hyphens: none;
 }
 
 .post-body img {
@@ -652,7 +660,7 @@ a:hover {
     box-shadow: none;
     padding: 0.2rem 0.7rem 0.32rem 0.7rem;
     font-size: 0.73rem;
-    line-height: 1.44;
+    line-height: 1.36;
     transition: none;
     cursor: pointer;
   }
@@ -683,8 +691,8 @@ a:hover {
   .sidenote-index::before {
     content: "[-] ";
     display: inline-block;
-    width: 3.6ch;
-    margin-right: 0.26rem;
+    width: 3.95ch;
+    margin-right: 0.3rem;
     font-family: var(--font-mono);
     font-size: 0.95em;
     font-weight: 500;
@@ -768,10 +776,14 @@ a:hover {
     border: 1px solid color-mix(in srgb, var(--line) 82%, white);
     background: color-mix(in srgb, var(--paper-alt) 82%, white);
     color: color-mix(in srgb, var(--ink) 86%, #5d4322);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    hyphens: none;
   }
 
   .sidenote-content .katex {
     font-size: 0.95em;
+    hyphens: none;
   }
 
   .sidenote-content .sidenote-omitted-blocks {
