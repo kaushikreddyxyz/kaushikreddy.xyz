@@ -1,24 +1,22 @@
-@import url("https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&display=swap");
-
 :root {
-  --page: #fcfbf7;
+  --page: #f8f7f4;
   --paper: #ffffff;
-  --paper-alt: #f7f6f2;
-  --ink: #3a4046;
-  --ink-muted: #717881;
-  --line: #dce1e7;
-  --line-soft: #e9edf1;
-  --accent: #4f7f96;
+  --paper-alt: #f3f2ee;
+  --ink: #1a1a1a;
+  --ink-muted: #6b6b6b;
+  --line: #e0ddd8;
+  --line-soft: #eae8e4;
+  --accent: #2a7a57;
+  --accent-pop: #ff6410;
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --max-shell: 100rem;
   --body-width: 43.5rem;
   --outline-width: 13.2rem;
   --sidenote-width: 18rem;
-  --font-body:
-    "Spectral", "Palatino Linotype", "Book Antiqua", "Iowan Old Style", "URW Palladio L", "New York", serif;
-  --font-ui: "Source Sans 3", "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
-  --font-mono: "IBM Plex Mono", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
-  --note-ui: #5b7a53;
+  --font-body: "Geist Variable", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-ui: "Geist Variable", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "Geist Mono Variable", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+  --note-ui: #2a7a57;
   --site-tail-padding: 72px;
   color-scheme: light;
 }
@@ -30,15 +28,17 @@
 }
 
 html {
-  font-size: 18px;
+  font-size: 16px;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body);
-  line-height: 1.64;
+  line-height: 1.65;
   background: var(--page);
   font-weight: 400;
 }
@@ -58,13 +58,15 @@ a:hover {
   top: 0;
   z-index: 20;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 94%, white);
+  background: color-mix(in srgb, var(--page) 92%, white);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .site-header-inner {
   width: min(100%, var(--max-shell));
   margin: 0 auto;
-  padding: 0.78rem 1.45rem;
+  padding: 0.75rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -74,39 +76,40 @@ a:hover {
 .site-title {
   color: var(--ink);
   text-decoration: none;
-  letter-spacing: 0.035em;
   font-family: var(--font-ui);
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .site-nav {
   display: flex;
-  gap: 0.9rem;
+  gap: 1.4rem;
   font-family: var(--font-ui);
-  font-size: 0.75rem;
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
+  font-size: 0.85rem;
 }
 
 .site-nav a {
   color: var(--ink-muted);
   text-decoration: none;
+  transition: color 150ms;
 }
 
 .site-nav a:hover {
   color: var(--ink);
 }
 
+.site-nav a.active {
+  color: var(--ink);
+}
+
 .site-footer {
   width: min(100%, var(--max-shell));
   margin: 5rem auto 2.4rem;
-  padding: 0 1.45rem;
+  padding: 0 1.5rem;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
 }
 
 .site-tail-spacer {
@@ -116,69 +119,112 @@ a:hover {
 .page-shell {
   width: min(100%, var(--max-shell));
   margin: 0 auto;
-  padding: 1.45rem 1.45rem 0;
+  padding: 1.5rem 1.5rem 0;
 }
 
-.home-hero {
-  max-width: 46rem;
-  margin: 1.6rem 0 2.65rem;
+/* ── Homepage ── */
+
+.hero {
+  max-width: 36rem;
+  margin: 4rem 0 3rem;
 }
 
-.eyebrow {
+.hero h1 {
   margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.11em;
-  color: var(--ink-muted);
-  font-family: var(--font-ui);
-  font-size: 0.67rem;
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
-.home-hero h1 {
-  margin: 0.48rem 0 0.72rem;
-  line-height: 1.15;
-  font-size: clamp(1.85rem, 4.7vw, 2.75rem);
+.hero h1 .dot {
+  color: var(--accent-pop);
+}
+
+.hero-bio {
+  margin: 1.2rem 0 0;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+.hero-bio strong {
+  color: var(--ink);
   font-weight: 500;
 }
 
-.home-hero p {
+.hero-links {
+  display: flex;
+  gap: 1.3rem;
+  margin-top: 1.8rem;
+  font-size: 0.88rem;
+}
+
+.hero-links a {
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: color 150ms;
+}
+
+.hero-links a:hover {
+  color: var(--ink);
+}
+
+/* ── Blog listing ── */
+
+.blog-header {
+  margin: 3rem 0 1.5rem;
+}
+
+.blog-header h1 {
   margin: 0;
-  max-width: 44rem;
+  font-size: 1.8rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .post-list {
-  display: grid;
-  gap: 0.85rem;
+  max-width: 40rem;
 }
 
-.post-teaser {
-  padding: 0.95rem 1.05rem;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 93%, white);
+.post-entry {
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.post-teaser h2 {
+.post-entry:first-child {
+  border-top: 1px solid var(--line-soft);
+}
+
+.post-entry h2 {
   margin: 0;
-  line-height: 1.26;
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   font-weight: 500;
+  line-height: 1.35;
 }
 
-.post-teaser h2 a {
+.post-entry h2 a {
   color: inherit;
   text-decoration: none;
+  transition: color 150ms;
 }
 
-.post-teaser h2 a:hover {
+.post-entry h2 a:hover {
   color: var(--accent);
 }
 
-.teaser-meta {
-  margin: 0.34rem 0 0.22rem;
+.post-entry-meta {
+  margin: 0.25rem 0 0;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.71rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.post-entry-desc {
+  margin: 0.3rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .back-link {
@@ -188,10 +234,9 @@ a:hover {
   color: var(--ink-muted);
   text-decoration: none;
   font-family: var(--font-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
   margin-bottom: 0.95rem;
+  transition: color 150ms;
 }
 
 .back-link::before {
@@ -232,9 +277,7 @@ a:hover {
   gap: 0.46rem;
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
 }
 
 .post-description {
@@ -254,13 +297,12 @@ a:hover {
 }
 
 .tag-row li {
-  padding: 0.04rem 0.34rem;
-  border-left: 2px solid var(--line);
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.2rem;
+  background: var(--paper-alt);
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
 }
 
 .post-body {
@@ -315,7 +357,7 @@ a:hover {
 .post-body section.footnotes,
 .post-body section[data-footnotes] li,
 .post-body section.footnotes li {
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
   word-break: normal;
   hyphens: manual;
 }
@@ -646,6 +688,7 @@ a:hover {
   .sidenote-column {
     display: block;
     position: relative;
+    min-width: 0;
     min-height: 1px;
     padding-right: 0.15rem;
   }
@@ -654,6 +697,8 @@ a:hover {
     position: absolute;
     left: 0;
     right: 0;
+    width: 100%;
+    min-width: 0;
     border: 0;
     border-left: 2px solid var(--line);
     background: transparent;
@@ -663,6 +708,9 @@ a:hover {
     line-height: 1.36;
     transition: none;
     cursor: pointer;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    overflow: hidden;
   }
 
   .sidenote-card::before {
@@ -798,7 +846,7 @@ a:hover {
   .sidenote-content,
   .sidenote-content p,
   .sidenote-content li {
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
     word-break: normal;
     hyphens: manual;
   }
@@ -873,7 +921,7 @@ a:hover {
 
 @media (max-width: 1239px) {
   html {
-    font-size: 17px;
+    font-size: 15px;
   }
 
   .page-shell {
@@ -889,8 +937,8 @@ a:hover {
   .site-header-inner,
   .site-footer,
   .page-shell {
-    padding-left: 1rem;
-    padding-right: 1rem;
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
   }
 
   .post-body .post-figure.align-left,

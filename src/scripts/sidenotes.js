@@ -27,8 +27,22 @@ function getWrapMetrics(element, cache) {
     return cached;
   }
 
+  // Walk up past inline elements (strong, em, a, span, etc.) to find the
+  // nearest block-level ancestor. Inline elements expand to their content
+  // width even when overflowing, so they report the wrong available width.
+  let widthEl = element;
+  while (widthEl.parentElement) {
+    const display = window.getComputedStyle(widthEl).display;
+    if (display !== "inline") {
+      break;
+    }
+    widthEl = widthEl.parentElement;
+  }
+
+  // Use the block ancestor for available line width, but the original
+  // element for font metrics (so bold/italic text measures correctly).
   const computed = window.getComputedStyle(element);
-  const lineWidth = Math.max(1, element.getBoundingClientRect().width);
+  const lineWidth = Math.max(1, widthEl.getBoundingClientRect().width);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   const font = `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`;
