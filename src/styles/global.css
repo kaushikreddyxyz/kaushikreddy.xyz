@@ -473,19 +473,21 @@ a:hover {
 
 .sidebar-line {
   position: absolute;
-  left: 14px;
+  left: 15px;
   top: 6%;
   bottom: 8%;
   width: 1px;
   background: var(--border);
+  transform: translateX(-50%);
 }
 
 .sidebar-progress {
   position: absolute;
-  left: 13.5px;
+  left: 15px;
   width: 2px;
   background: color-mix(in srgb, var(--muted) 50%, transparent);
   border-radius: 1px;
+  transform: translateX(-50%);
   transition: top 80ms ease-out;
 }
 
@@ -507,22 +509,21 @@ a:hover {
 }
 
 .sidebar-dot {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: var(--border);
-  margin-left: 11.5px;
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  margin-left: 13px;
   flex-shrink: 0;
-  transition: background 150ms, box-shadow 150ms;
+  transition: background 150ms;
 }
 
 .sidebar-item.active .sidebar-dot {
   background: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .sidebar-label {
-  margin-left: 12px;
+  margin-left: 10px;
   font-size: 0.7rem;
   font-family: var(--mono);
   color: var(--muted);
@@ -540,17 +541,7 @@ a:hover {
 
 .sidebar-item.active .sidebar-label {
   color: var(--accent);
-  font-weight: 500;
-}
-
-.depth-h3 .sidebar-dot {
-  width: 3px;
-  height: 3px;
-  margin-left: 12.5px;
-}
-
-.depth-h3 .sidebar-label {
-  font-size: 0.65rem;
+  font-weight: 600;
 }
 
 /* ── Overflow safety ── */
