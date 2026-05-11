@@ -2,8 +2,9 @@ function initSidebar(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
 
+  // Only h2 headings — keeps the sidebar clean on long posts.
   const headingEls = Array.from(
-    content.querySelectorAll<HTMLElement>('h2[id], h3[id]')
+    content.querySelectorAll<HTMLElement>('h2[id]')
   ).filter((el) => !el.closest('[data-footnotes]'));
 
   if (headingEls.length === 0) return;
@@ -24,17 +25,13 @@ function initSidebar(): void {
   progressBar.className = 'sidebar-progress';
   track.appendChild(progressBar);
 
-  // Track padding: the usable area of the track lives between these
-  // percentages, leaving visual breathing room at top and bottom.
-  const TRACK_TOP_PCT = 6;
-  const TRACK_BOTTOM_PCT = 8;
-  const TRACK_USABLE_PCT = 100 - TRACK_TOP_PCT - TRACK_BOTTOM_PCT;
+  // The usable vertical band on the track, in percent.
+  const PAD_TOP = 6;
+  const PAD_BOT = 8;
+  const USABLE = 100 - PAD_TOP - PAD_BOT;
 
-  // Map a document fraction (0..1) to a track percentage.
-  // Both dots and the progress bar use this same function,
-  // so they share a single coordinate system.
   function toTrackPct(docFraction: number): number {
-    return TRACK_TOP_PCT + docFraction * TRACK_USABLE_PCT;
+    return PAD_TOP + docFraction * USABLE;
   }
 
   interface HeadingEntry {
@@ -47,7 +44,7 @@ function initSidebar(): void {
 
   headingEls.forEach((el) => {
     const link = document.createElement('a');
-    link.className = `sidebar-item depth-${el.tagName.toLowerCase()}`;
+    link.className = 'sidebar-item';
     link.href = `#${el.id}`;
 
     const dot = document.createElement('span');
@@ -72,12 +69,30 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
-  // Measure heading positions as fractions of total document height.
   function calculatePositions(): void {
     const docH = document.documentElement.scrollHeight;
+    const trackH = track.clientHeight;
+    const minGapPx = 24;
+
+    // Raw proportional positions
     headings.forEach((h) => {
-      h.docFraction = (h.el.getBoundingClientRect().top + window.scrollY) / docH;
-      h.link.style.top = `${toTrackPct(h.docFraction)}%`;
+      h.docFraction =
+        (h.el.getBoundingClientRect().top + window.scrollY) / docH;
+    });
+
+    // Convert to pixels, then push apart any that overlap.
+    const posPx = headings.map(
+      (h) => (toTrackPct(h.docFraction) / 100) * trackH
+    );
+    for (let i = 1; i < posPx.length; i++) {
+      if (posPx[i] < posPx[i - 1] + minGapPx) {
+        posPx[i] = posPx[i - 1] + minGapPx;
+      }
+    }
+
+    // Apply
+    headings.forEach((h, i) => {
+      h.link.style.top = `${(posPx[i] / trackH) * 100}%`;
     });
   }
 
@@ -86,16 +101,11 @@ function initSidebar(): void {
     const vpH = window.innerHeight;
     const scrollTop = window.scrollY;
 
-    // The progress bar represents the viewport window within the document.
-    // Its top and height use the same coordinate space as the dots.
-    const vpTopFraction = scrollTop / docH;
-    const vpHeightFraction = vpH / docH;
+    // Progress bar = viewport window in document-fraction space.
+    progressBar.style.top = `${toTrackPct(scrollTop / docH)}%`;
+    progressBar.style.height = `${Math.max((vpH / docH) * USABLE, 1.5)}%`;
 
-    progressBar.style.top = `${toTrackPct(vpTopFraction)}%`;
-    progressBar.style.height = `${Math.max(vpHeightFraction * TRACK_USABLE_PCT, 1.5)}%`;
-
-    // Active heading: the last heading whose top has scrolled past
-    // a threshold near the top of the viewport.
+    // Active heading
     let activeIdx = 0;
     headings.forEach((h, i) => {
       if (h.el.getBoundingClientRect().top <= 100) activeIdx = i;
@@ -109,8 +119,6 @@ function initSidebar(): void {
     const contentLeft = content!.getBoundingClientRect().left;
     const visible = contentLeft > 60 && window.innerWidth >= 1024;
     sidebar.classList.toggle('visible', visible);
-
-    // Cap label width so labels never overlap content
     const safeWidth = Math.max(0, contentLeft - 40);
     sidebar.style.setProperty('--sidebar-safe-width', `${safeWidth}px`);
   }
@@ -126,7 +134,6 @@ function initSidebar(): void {
     sidebar.classList.remove('hovering');
   });
 
-  // Throttled scroll handler
   let ticking = false;
   window.addEventListener('scroll', () => {
     if (!ticking) {
@@ -144,12 +151,10 @@ function initSidebar(): void {
     onScroll();
   });
 
-  // Initial setup
   calculatePositions();
   checkVisibility();
   onScroll();
 
-  // Recalculate after full page load (fonts, images, math)
   window.addEventListener('load', () => {
     calculatePositions();
     checkVisibility();
