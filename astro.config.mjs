@@ -9,7 +9,10 @@ export default defineConfig({
     rehypePlugins: [rehypeKatex],
     syntaxHighlight: "shiki",
     shikiConfig: {
-      theme: "github-light",
+      themes: {
+        light: "solarized-light",
+        dark: "solarized-dark",
+      },
       wrap: true,
     },
   },

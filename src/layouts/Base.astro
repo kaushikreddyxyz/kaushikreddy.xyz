@@ -9,11 +9,7 @@ interface Props {
   description?: string;
 }
 
-const {
-  title,
-  description = "AI safety researcher working on mechanistic interpretability.",
-} = Astro.props;
-
+const { title, description = "AI safety researcher working on mechanistic interpretability." } = Astro.props;
 const path = Astro.url.pathname;
 ---
 
@@ -26,15 +22,21 @@ const path = Astro.url.pathname;
     <title>{title}</title>
   </head>
   <body>
-    <header class="site-header">
-      <div class="site-header-inner">
-        <a class="site-title" href="/">Kaushik Reddy</a>
-        <nav class="site-nav">
-          <a href="/" class:list={[{ active: path === "/" }]}>Home</a>
-          <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
+    <div class="container">
+      <header>
+        <nav>
+          <a class="site-name" href="/">Kaushik Reddy</a>
+          <div class="nav-links">
+            <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
+          </div>
         </nav>
-      </div>
-    </header>
-    <slot />
+      </header>
+      <main>
+        <slot />
+      </main>
+      <footer>
+        <p>&copy; {new Date().getFullYear()} Kaushik Reddy</p>
+      </footer>
+    </div>
   </body>
 </html>

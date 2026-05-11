@@ -4,9 +4,10 @@ import Post from "../../layouts/Post.astro";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog", ({ data }) => !data.draft);
-  const slug = (id: string) => id.replace(/\.mdx?$/, "");
+  const getPostSlug = (id: string): string => id.replace(/\.mdx?$/, "");
+
   return posts.map((post) => ({
-    params: { slug: slug(post.id) },
+    params: { slug: getPostSlug(post.id) },
     props: { post },
   }));
 }
