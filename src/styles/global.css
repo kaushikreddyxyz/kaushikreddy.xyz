@@ -473,21 +473,20 @@ a:hover {
 
 .sidebar-line {
   position: absolute;
-  left: 15px;
+  left: 14px;
   top: 6%;
   bottom: 8%;
   width: 1px;
   background: var(--border);
-  transform: translateX(-50%);
+  z-index: 0;
 }
 
 .sidebar-progress {
   position: absolute;
-  left: 15px;
-  width: 2px;
-  background: color-mix(in srgb, var(--muted) 50%, transparent);
-  border-radius: 1px;
-  transform: translateX(-50%);
+  left: 14px;
+  width: 1px;
+  background: var(--muted);
+  z-index: 1;
   transition: top 80ms ease-out;
 }
 
@@ -500,6 +499,7 @@ a:hover {
   text-decoration: none;
   pointer-events: auto;
   cursor: pointer;
+  z-index: 2;
 }
 
 .sidebar-item::after {
@@ -509,13 +509,14 @@ a:hover {
 }
 
 .sidebar-dot {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--muted) 40%, transparent);
-  margin-left: 13px;
+  background: var(--muted);
+  margin-left: 12px;
   flex-shrink: 0;
   transition: background 150ms;
+  box-shadow: 0 0 0 3px var(--bg);
 }
 
 .sidebar-item.active .sidebar-dot {
@@ -532,7 +533,7 @@ a:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(clamp(100px, 15vw, 220px), var(--sidebar-safe-width, 200px));
+  max-width: var(--sidebar-safe-width, 200px);
 }
 
 .scroll-sidebar.hovering .sidebar-label {
