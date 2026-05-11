@@ -24,16 +24,23 @@ function initSidebar(): void {
   progressBar.className = 'sidebar-progress';
   track.appendChild(progressBar);
 
-  // Layout constants
-  const PAD_TOP = 0.06;
-  const PAD_BOTTOM = 0.08;
-  const USABLE = 1 - PAD_TOP - PAD_BOTTOM;
-  const BAR_HEIGHT_PCT = 12;
+  // Track padding: the usable area of the track lives between these
+  // percentages, leaving visual breathing room at top and bottom.
+  const TRACK_TOP_PCT = 6;
+  const TRACK_BOTTOM_PCT = 8;
+  const TRACK_USABLE_PCT = 100 - TRACK_TOP_PCT - TRACK_BOTTOM_PCT;
+
+  // Map a document fraction (0..1) to a track percentage.
+  // Both dots and the progress bar use this same function,
+  // so they share a single coordinate system.
+  function toTrackPct(docFraction: number): number {
+    return TRACK_TOP_PCT + docFraction * TRACK_USABLE_PCT;
+  }
 
   interface HeadingEntry {
     el: HTMLElement;
     link: HTMLElement;
-    pos: number;
+    docFraction: number;
   }
 
   const headings: HeadingEntry[] = [];
@@ -54,7 +61,7 @@ function initSidebar(): void {
     link.appendChild(label);
     track.appendChild(link);
 
-    headings.push({ el, link, pos: 0 });
+    headings.push({ el, link, docFraction: 0 });
 
     link.addEventListener('click', (e) => {
       e.preventDefault();
@@ -65,29 +72,33 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
+  // Measure heading positions as fractions of total document height.
   function calculatePositions(): void {
     const docH = document.documentElement.scrollHeight;
     headings.forEach((h) => {
-      h.pos = (h.el.getBoundingClientRect().top + window.scrollY) / docH;
-      const pct = (PAD_TOP + h.pos * USABLE) * 100;
-      h.link.style.top = `${pct}%`;
+      h.docFraction = (h.el.getBoundingClientRect().top + window.scrollY) / docH;
+      h.link.style.top = `${toTrackPct(h.docFraction)}%`;
     });
   }
 
   function onScroll(): void {
-    const maxScroll =
-      document.documentElement.scrollHeight - window.innerHeight;
-    const fraction = maxScroll > 0 ? window.scrollY / maxScroll : 0;
+    const docH = document.documentElement.scrollHeight;
+    const vpH = window.innerHeight;
+    const scrollTop = window.scrollY;
 
-    // Progress bar
-    const progressTop = (PAD_TOP + fraction * USABLE) * 100;
-    progressBar.style.top = `${progressTop}%`;
-    progressBar.style.height = `${BAR_HEIGHT_PCT}%`;
+    // The progress bar represents the viewport window within the document.
+    // Its top and height use the same coordinate space as the dots.
+    const vpTopFraction = scrollTop / docH;
+    const vpHeightFraction = vpH / docH;
 
-    // Active heading: last heading scrolled past the viewport threshold
+    progressBar.style.top = `${toTrackPct(vpTopFraction)}%`;
+    progressBar.style.height = `${Math.max(vpHeightFraction * TRACK_USABLE_PCT, 1.5)}%`;
+
+    // Active heading: the last heading whose top has scrolled past
+    // a threshold near the top of the viewport.
     let activeIdx = 0;
     headings.forEach((h, i) => {
-      if (h.el.getBoundingClientRect().top <= 120) activeIdx = i;
+      if (h.el.getBoundingClientRect().top <= 100) activeIdx = i;
     });
     headings.forEach((h, i) => {
       h.link.classList.toggle('active', i === activeIdx);
@@ -96,11 +107,10 @@ function initSidebar(): void {
 
   function checkVisibility(): void {
     const contentLeft = content!.getBoundingClientRect().left;
-    // Show sidebar only if there's enough space and viewport is wide
     const visible = contentLeft > 60 && window.innerWidth >= 1024;
     sidebar.classList.toggle('visible', visible);
 
-    // Cap label width so they never overlap content
+    // Cap label width so labels never overlap content
     const safeWidth = Math.max(0, contentLeft - 40);
     sidebar.style.setProperty('--sidebar-safe-width', `${safeWidth}px`);
   }
