@@ -6,7 +6,7 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+const formatDate = (d: Date) => d.toISOString().slice(0, 10);
 const getPostSlug = (id: string) => id.replace(/\.mdx?$/, "");
 ---
 
@@ -33,7 +33,7 @@ const getPostSlug = (id: string) => id.replace(/\.mdx?$/, "");
           </h2>
           <p class="post-entry-meta">
             <time datetime={post.data.pubDate.toISOString()}>
-              {dateFormatter.format(post.data.pubDate)}
+              {formatDate(post.data.pubDate)}
             </time>
           </p>
           {post.data.description && (

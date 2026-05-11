@@ -1,261 +1,221 @@
 ---
-title: "A LessWrong-Style Demo Post (Math, Code, Images, and Hover Sidenotes)"
-description: "Demonstrates a LessWrong-like reading layout with a left outline rail, inline math, code, and expandable sidenotes."
+title: "Localizing Factual Recall in Transformer MLP Layers"
+description: "A walkthrough of causal tracing and rank-one model editing for understanding how transformers store and retrieve factual associations."
 pubDate: 2026-02-07
 tags:
-  - demo
-  - math
-  - notes
+  - mechanistic-interpretability
+  - transformers
+  - AI-safety
 ---
 
-## Human Data
+## Motivation
 
-This starter post is tuned for dense technical writing. Inline math such as
-$\mu_n=\frac{\mu_0/\sigma_0^2 + n\bar{x}/\sigma^2}{1/\sigma_0^2 + n/\sigma^2}$ can stay inside
-normal prose without forcing a separate block.[^math-rendering]
+Large language models can recall thousands of factual associations, from capital cities to chemical formulas, yet we still lack a mechanistic account of *where* and *how* these facts are stored.[^motivation] Understanding the internal structure of factual recall is important for AI safety: if we can localize knowledge to specific components, we gain tools for auditing model beliefs, detecting hallucinations, and performing targeted edits without retraining.
 
-The left side now tracks document structure while you scroll, including the active heading and
-an estimate of how far the next section is xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.[^toc-note]
+This post walks through **causal tracing**, a technique introduced by Meng et al. (2022), and its follow-up method **Rank-One Model Editing (ROME)**. We will cover the core ideas, the math behind the intervention, and a minimal implementation.
 
-### A practical Bayesian update
+---
 
-Inline code and full code blocks are both first-class. For short references, use
-`jax.grad(loss_fn)` or `torch.compile(model)`.[^code-note]
+## Background: Transformer MLP Layers as Key-Value Memories
+
+### The standard transformer block
+
+Recall that each transformer layer $\ell$ applies two sub-layers to a residual stream. Given an input vector $\mathbf{h}^{(\ell)}$, the MLP sub-layer computes:
+
+$$
+\mathbf{m}^{(\ell)} = W_{\text{proj}}^{(\ell)} \, \sigma\!\left(W_{\text{fc}}^{(\ell)} \, \mathbf{h}^{(\ell)} + \mathbf{b}_{\text{fc}}^{(\ell)}\right)
+$$
+
+where $\sigma$ is a nonlinearity (typically GELU) and $W_{\text{fc}}, W_{\text{proj}}$ are the two weight matrices.[^mlp-detail]
+
+### The key-value interpretation
+
+Geva et al. (2021) observed that MLP layers behave like **key-value memories**:
+
+- The rows of $W_{\text{fc}}$ act as *keys* that match input patterns.
+- The columns of $W_{\text{proj}}$ act as *values* that are retrieved when a key fires.
+- The nonlinearity acts as a soft gating mechanism, selecting which memories to read.
+
+This means a single MLP layer can be thought of as storing a sparse lookup table over learned patterns. A factual association like "The Eiffel Tower is located in **Paris**" may correspond to a small number of key-value pairs across a handful of layers.
+
+> "The MLP layers of a transformer are not merely nonlinear feature extractors. They function as distributed associative memories, with each neuron contributing a fragment of the retrieval." --- Geva et al., 2021
+
+## Causal Tracing
+
+### Setup
+
+The core question is: **which hidden states are causally responsible for a model's factual prediction?** Causal tracing answers this by running three forward passes:[^tracing-passes]
+
+1. **Clean run** --- pass the prompt through normally and record all hidden states $\mathbf{h}_i^{(\ell)}$ at every token position $i$ and layer $\ell$.
+2. **Corrupted run** --- replace the subject tokens with noise (e.g., Gaussian perturbation of their embeddings) and run the model again. The correct answer probability typically drops.
+3. **Corrupted-with-restoration** --- start from the corrupted run but patch in the *clean* hidden state at a single position $(i, \ell)$. Measure how much the correct answer probability recovers.
+
+### The indirect effect
+
+We quantify the **average indirect effect (AIE)** of restoring a particular state:
+
+$$
+\text{AIE}(i, \ell) = P\!\left[\,y^* \mid \text{do}\!\left(\mathbf{h}_i^{(\ell)} \leftarrow \mathbf{h}_{i,\text{clean}}^{(\ell)}\right)\right] - P\!\left[\,y^* \mid \text{corrupted}\right]
+$$
+
+where $y^*$ is the correct next token. A high AIE at position $(i, \ell)$ means that state is a **critical mediator** for the factual prediction.
+
+### What the results show
+
+The causal tracing map reveals a consistent pattern across many GPT-style models:
+
+| Component | Token position | Layers | Effect |
+|-----------|---------------|--------|--------|
+| MLP output | Last subject token | Mid layers (15--25 in GPT-J) | Strong decisive restoration |
+| Attention output | Last subject token | Early layers | Moderate partial effect |
+| MLP output | Non-subject tokens | All layers | Negligible |
+| Full residual | First token | Late layers | Weak indirect effect |
+
+The dominant finding is that **MLP outputs at the last subject token in middle layers** carry the bulk of the causal effect.[^last-subject] This is the site where factual recall is concentrated.
+
+## Rank-One Model Editing
+
+### Problem formulation
+
+Given a factual association we want to change (e.g., replacing "Paris" with "Rome" for the Eiffel Tower query), ROME directly modifies the MLP weight matrix at the critical layer $\ell^*$ identified by causal tracing.
+
+We model the MLP as a linear associative memory:
+
+$$
+W_{\text{proj}} \, \mathbf{k} = \mathbf{v}
+$$
+
+where $\mathbf{k}$ is the key vector (the hidden state when processing the subject) and $\mathbf{v}$ is the value vector (encoding the fact to be recalled). To insert a new association $(\mathbf{k}_1, \mathbf{v}_1)$, we compute a rank-one update:
+
+$$
+\hat{W}_{\text{proj}} = W_{\text{proj}} + \frac{(\mathbf{v}_1 - W_{\text{proj}} \, \mathbf{k}_1) \, \mathbf{k}_1^\top}{\mathbf{k}_1^\top \mathbf{k}_1}
+$$
+
+This is essentially the **Sherman-Morrison formula** applied to insert a single key-value pair while preserving existing associations as much as possible.[^sherman-morrison]
+
+### Computing the key vector
+
+The key vector $\mathbf{k}_1$ is not simply the hidden state from one prompt. Instead, ROME averages over multiple contexts to extract a **context-invariant subject representation**:
 
 ```python
-from dataclasses import dataclass
+import torch
+from transformer_lens import HookedTransformer
 
-@dataclass
-class GaussianPosterior:
-    mean: float
-    variance: float
+def compute_subject_key(
+    model: HookedTransformer,
+    subject: str,
+    prompts: list[str],
+    layer: int,
+) -> torch.Tensor:
+    """Average the MLP input at the last subject token across prompts."""
+    keys = []
+    for prompt in prompts:
+        tokens = model.to_tokens(prompt)
+        _, cache = model.run_with_cache(tokens)
 
+        # Find the last token position of the subject
+        subject_tokens = model.to_tokens(subject, prepend_bos=False)
+        subject_len = subject_tokens.shape[1]
+        last_subject_pos = find_subject_end(tokens, subject_tokens)
 
-def posterior(mu0: float, sigma0: float, xbar: float, sigma: float, n: int) -> GaussianPosterior:
-    prior_precision = 1.0 / (sigma0 ** 2)
-    data_precision = n / (sigma ** 2)
-    mean = (prior_precision * mu0 + data_precision * xbar) / (prior_precision + data_precision)
-    variance = 1.0 / (prior_precision + data_precision)
-    return GaussianPosterior(mean=mean, variance=variance)
+        h = cache[f"blocks.{layer}.mlp.hook_pre"][0, last_subject_pos]
+        keys.append(h)
 
-
-print(posterior(0.0, 1.0, 0.18, 0.55, 60))
+    return torch.stack(keys).mean(dim=0)
 ```
 
-## Visual Intuition
+### Computing the value vector
 
-The image block format is intentionally simple HTML so the same markdown file stays portable.
-You can set alignment with classes and dimensions with CSS variables on `style`.[^figure-syntax]
-
-<figure class="post-figure align-center" style="--figure-width: 34rem;">
-  <img src="/images/brain-layers.svg" alt="Layered neural representation" />
-  <figcaption>Centered figure. Use <code>align-center</code> and set width with <code>--figure-width</code>.</figcaption>
-</figure>
-
-<figure class="post-figure align-right" style="--figure-width: 15rem; --figure-height: 11rem;">
-  <img src="/images/data-ribbon.svg" alt="Data ribbon visualization" />
-  <figcaption>Right-aligned figure with explicit height.</figcaption>
-</figure>
-
-This paragraph wraps naturally around a right-aligned figure on desktop. On smaller screens,
-all figure alignments gracefully collapse to centered blocks.
-
-<figure class="post-figure align-left" style="--figure-width: 16rem; --figure-height: 10rem;">
-  <img src="/images/equation-grid.svg" alt="Equation grid sketch" />
-  <figcaption>Left-aligned figure for in-flow side illustrations.</figcaption>
-</figure>
-
-Left alignment works the same way and is useful for diagrams that support the nearby paragraph.
-
-## Long Sidenote Behavior
-
-The sidenote system is now non-stacked and hover-driven. A long note remains compressed until the
-reader hovers or focuses the marker.[^very-long-hover-note]
-
-Display math still works as expected:
+The target value vector $\mathbf{v}_1$ is optimized so that, when inserted, the model produces the desired new fact. This is done by gradient descent on the value vector directly:
 
 $$
-\log p(\theta \mid D) = \log p(\theta) + \sum_{i=1}^n \log p(x_i \mid \theta) - \log p(D).
+\mathbf{v}_1 = \arg\min_{\mathbf{v}} \; \mathbb{E}_{p \,\sim\, \mathcal{P}} \left[-\log P\!\left(o_{\text{new}} \mid p;\, \hat{W}_{\text{proj}}(\mathbf{v})\right)\right] + \lambda \|\mathbf{v}\|^2
 $$
 
-## Notes on Authoring
+where $\mathcal{P}$ is a set of paraphrase prompts and $o_{\text{new}}$ is the desired output.[^value-optim]
 
-Use normal Markdown plus standard footnote syntax.[^workflow-note] The renderer keeps footnotes in
-place for mobile/accessibility and adds a desktop sidenote rail automatically.
+### Pseudocode for the full edit
 
-A shared claim can be referenced early[^shared-claim] and later[^shared-claim] without duplicating
-the canonical footnote entry.
+```
+function ROME_edit(model, subject, layer, new_fact):
+    # Step 1: Compute context-invariant key
+    prompts <- generate_diverse_prompts(subject)
+    k1 <- average_mlp_input(model, subject, prompts, layer)
 
-Sidenotes should preserve basic formatting fidelity: compact headers, links, italics, bold text,
-inline code, and inline math.[^format-stress]
+    # Step 2: Optimize target value
+    v1 <- optimize_value(model, layer, k1, new_fact)
 
-Heavy block content can stay in canonical footnotes and be intentionally omitted from the sidenote
-rail.[^block-only]
+    # Step 3: Apply rank-one update
+    W <- model.layers[layer].mlp.W_proj
+    delta <- outer_product(v1 - W @ k1, k1) / dot(k1, k1)
+    model.layers[layer].mlp.W_proj <- W + delta
 
-## Dense Stress Pass
+    return model
+```
 
-Dense technical prose should feel deliberate, not loose, because the reader is usually integrating
-assumptions, derivations, and implementation detail at the same time. In practice, that means
-every line has to carry signal: references should stay compact, annotations should remain local,
-and long tokens should degrade gracefully instead of tearing the layout. When I read difficult
-material, I often park on a paragraph and run an internal checklist: what claim is doing the
-epistemic work, what claim is only rhetorical glue, what claim survives if I invert a prior, and
-what claim is sensitive to hidden conventions about the data generator.[^dense-wrap-bold] This is
-exactly why the right rail matters for this project; if I have to jump to the bottom constantly, I
-lose the thread and my local stack of assumptions collapses. To stress that behavior, this passage
-intentionally mixes dense syntax and long lexical chunks in ways that commonly fail at high zoom,
-including emphasized tokens like
-*counterfactualtraceabilitywithoutsemanticcompressionandwithoutauditboundaries*[^dense-wrap-italic]
-and hyperlink text such as
-[modelrevisionpipelinewithoutcheckpointfencesandwithoutstabilitybuffers](https://example.com/modelrevisionpipelinewithoutcheckpointfencesandwithoutstabilitybuffers).[^dense-wrap-link]
-It also embeds long inline code references like
-`stream_validator.collector.chain_stage_without_manual_breakpoints_or_aliases("batch:alpha:reconciliation")`[^dense-wrap-code]
-to verify that code can wrap naturally but never receives a synthetic hyphen marker.
+## Evaluation
 
-The second condition is screen-awareness: a word-splitting strategy that behaves perfectly at one
-viewport and fails at another is not robust enough for a writing workflow where people zoom
-frequently. The rendering logic has to recalculate against the active measured line width,
-container width, and current font metrics, then recompute from original text rather than repeatedly
-mutating an already split string. Otherwise, the page accumulates artifacts and starts to feel
-fragile after a few resize events. To force that pathway, this paragraph carries a long unbroken
-token in normal prose,
-zoomsynchronizedreflowverificationprotocolwithoutescapehatchesoradhoctruncationfallbacks, plus
-two inline math cases that stress baseline and vertical rhythm:
-$\operatorname{PosteriorShift}_{\text{ultralongdiagnosticdescriptorwithoutmanuallinebreaks}}(\theta)$[^dense-wrap-math]
-and
-$\left(\dfrac{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}{\sqrt{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}+\epsilon}\right)^{\!2}$.[^dense-wrap-tall]
-If the typography remains calm and the note rail still reflows without overlap, the design is in a
-good place for serious reading sessions where annotation density rises as the argument becomes more
-mathematical.[^dense-zoom][^dense-layout]
+A good model edit should satisfy three criteria:
 
-The final condition is longitudinal reading across the same claim. In real essays, the same
-assumption often appears in the setup, the middle derivation, and the conclusion; canonical
-footnotes should stay deduplicated, but sidenotes should still appear near each marker so context is
-local and you do not have to hunt across the page. This paragraph intentionally reuses one claim
-marker twice[^dense-reuse] and later repeats it[^dense-reuse] to verify that focus state is
-instance-local instead of leaking across duplicates. It also includes one more long prose token,
-methodologicalsafeguardstraceabilityconstraintsanderrorbudgetaccountingwithoutceremonialboilerplate,
-to ensure continuation hyphens appear consistently only for true long-word wrapping scenarios.
-Finally, it places a second long inline code sample
-`optimizer_registry.bind("stateful_gradient_aggregation_without_cross_batch_reset_or_shadow_copy")`
-and compact inline math
-$\mathbb{E}\!\left[\Delta\mathcal{L}_{t+1}\mid\mathcal{F}_t\right]$ beside ordinary text to confirm
-that code and KaTeX can wrap or shift line placement without receiving the inserted hyphen
-continuation marker that plain words use.[^dense-nohyphen] The overall target is a page that feels
-intellectually dense but mechanically boring: no jitter, no overlap, no accidental jumps, and no
-layout surprises even when the reader changes zoom several times in the middle of an argument.[^dense-serial]
-That “boring mechanics” standard is important because it improves epistemic focus: if interaction
-affordances are stable, I can spend my working memory on the argument itself rather than on
-interface recovery. During a real editing session, I will often resize the browser, compare two
-paragraph variants side by side, return to full width, and then jump between repeated markers to
-check whether a caveat is still locally visible in context. Any discontinuity in wrapping,
-truncation, or focus state raises cognitive overhead and makes dense writing feel brittle. The
-stress pass therefore tries to approximate realistic abuse patterns, not idealized reading, so the
-result remains dependable under friction.[^dense-observability]
+- **Efficacy** --- the model now produces the new fact when asked directly
+- **Paraphrase generalization** --- the edit holds across different phrasings of the same question
+- **Specificity** --- unrelated facts remain unchanged
 
-[^math-rendering]: Write inline equations with `$...$` and display equations with `$$...$$`. KaTeX
-    renders at build time.
+Meng et al. report that ROME achieves near-perfect efficacy and strong generalization while maintaining specificity, outperforming fine-tuning baselines that tend to damage neighboring facts.
 
-[^toc-note]: The left rail uses your `h2`, `h3`, and `h4` headings. It highlights the current
-    section and shows progress toward the next heading.
+### Limitations
 
-[^code-note]: Fenced code blocks get syntax highlighting from Shiki, while inline code is styled
-    separately for high-contrast technical prose.
+There are several important caveats to keep in mind:
 
-[^figure-syntax]: Figure pattern:
-    
-    <figure class="post-figure align-right" style="--figure-width: 18rem; --figure-height: 12rem;">
-      <img src="/images/example.svg" alt="description" />
-      <figcaption>Caption text here.</figcaption>
-    </figure>
+1. ROME edits a single layer, but factual recall may involve **distributed computation** across multiple layers and attention heads.
+2. The rank-one assumption limits each edit to one fact at a time. Scaling to many simultaneous edits requires the more complex **MEMIT** algorithm, which distributes updates across layers.[^memit]
+3. Causal tracing identifies where information *flows*, not necessarily where it is *stored*. The distinction between mediation and storage remains an open question.
+4. Current evaluations test surface-level recall. Whether edits propagate to **downstream reasoning** (e.g., answering "What country is the Eiffel Tower in?" after editing its city) is less well-studied.
+    - Recent work by Cohen et al. (2024) suggests that edited models often fail at multi-hop inference.
+    - This points to a deeper issue: factual knowledge may not be as modular as the editing framework assumes.
 
-[^very-long-hover-note]: This note is deliberately long to validate hover-only expansion behavior.
-    In the collapsed state, the note is truncated so it does not dominate the right rail. On hover,
-    the full content expands and the note column reflows around that expanded height.
-    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+## Connections to AI Safety
 
-    The intended behavior mirrors LessWrong's reading ergonomics: references remain compact while
-    still allowing deep side commentary when needed. This pattern is especially helpful in academic
-    writing where annotations can include assumptions, caveats, or alternate derivations.
+### Auditing model beliefs
 
-    In practice, this avoids forcing the reader to jump to the page bottom for every substantial
-    annotation while still preserving ordinary footnotes as the canonical fallback representation.
+If we can reliably trace which components encode specific facts, we can build tools for **knowledge auditing**: systematically checking what a model believes and flagging inconsistencies or dangerous knowledge.
 
-[^workflow-note]: Authoring workflow remains simple: add markdown in `src/content/blog`, commit,
-    and deploy. No manual HTML tweaking is required for math, code, or standard notes.
+### Targeted model correction
 
-[^shared-claim]: Reused references should keep one canonical footnote entry while generating one
-    sidenote per marker.
+Rather than retraining a model from scratch when it produces harmful outputs, localized editing offers a **surgical alternative**. This is especially valuable for deployed models where full retraining is expensive.
 
-[^format-stress]:
+### Mechanistic anomaly detection
 
-    # Compact heading inside a sidenote
+Understanding normal patterns of factual recall gives us a baseline against which to detect **anomalous internal computation**. If a model's internal reasoning path for a safety-relevant query looks different from the expected pattern, that could serve as an early warning signal.
 
-    This line mixes **bold emphasis**, *italics*, [a hyperlink](https://example.com), inline code
-    `torch.nn.Module`, and inline math $p(\theta \mid x)$ in one place.
+> The long-term vision of mechanistic interpretability is not just to understand models, but to build the verification infrastructure that makes advanced AI systems trustworthy.
 
-    This paragraph is intentionally long so formatting spans more than one line in the sidenote
-    rail, and it includes another long token to stress wrapping behavior:
-    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+---
 
-    Nested note references should map to their own sidenotes near the nested marker.[^nested-stress]
+## Open Questions
 
-[^nested-stress]: Nested sidenote check with **bold**, *italics*, `numpy.ndarray`, and inline
-    math $E[X]=\mu$.
+#### How distributed is factual storage really?
 
-[^block-only]: This footnote includes block-level content to confirm it stays in canonical
-    footnotes while the sidenote rail omits it.
+Causal tracing reveals *dominant* sites of mediation, but this does not rule out a long tail of smaller contributions from other components. Developing better tools for characterizing the full distribution of causal effects remains important.
 
-    ```python
-    def square(x: float) -> float:
-        return x * x
-    ```
+#### Can we move beyond rank-one edits?
 
-    $$
-    \int_0^1 x^2 \, dx = \frac{1}{3}
-    $$
+The linear associative memory model is a useful approximation, but real MLP computations involve nonlinearities that may encode facts in more complex ways. Understanding the geometry of how facts are superposed in MLP weight matrices is an active area of research.
 
-    ![Decorative ribbon](/images/data-ribbon.svg)
+#### What is the relationship between factual recall and in-context learning?
 
-[^dense-wrap-bold]: **hyperparametercalibrationwithoutregularizationbarriersandwithoutdistributionchecks**
-    stays bold and should wrap with continuation hyphens because it is plain emphasized prose.
+Models can also acquire new facts from their context window. Whether in-context facts and parametric facts share the same retrieval mechanisms is an open and fascinating question.
 
-[^dense-wrap-italic]:
-    *counterfactualtraceabilitywithoutsemanticcompressionandwithoutauditboundaries* should follow
-    the same long-word wrapping path as plain text.
+[^motivation]: The broader context is the *Circuits* research agenda pioneered at Anthropic, which aims to reverse-engineer neural networks into understandable computational graphs. Factual recall is one of the most concrete sub-problems within this agenda, since the input-output behavior is easy to specify and test.
 
-[^dense-wrap-link]:
-    [modelrevisionpipelinewithoutcheckpointfencesandwithoutstabilitybuffers](https://example.com/modelrevisionpipelinewithoutcheckpointfencesandwithoutstabilitybuffers)
-    checks that hyperlink text keeps link styling while still wrapping robustly.
+[^mlp-detail]: In some architectures like LLaMA, the MLP uses a gated structure with three matrices instead of two: $\mathbf{m} = W_{\text{down}} \left(\sigma(W_{\text{gate}} \mathbf{h}) \odot W_{\text{up}} \mathbf{h}\right)$. The key-value memory interpretation extends naturally to this setting, with the gating mechanism providing sharper key selection.
 
-[^dense-wrap-code]:
-    Inline code should wrap if needed without inserted hyphen continuation:
-    `stream_validator.collector.chain_stage_without_manual_breakpoints_or_aliases("batch:alpha:reconciliation")`.
+[^tracing-passes]: The corruption is typically Gaussian noise added to the embedding vectors of the subject tokens, with a standard deviation calibrated to three times the empirical standard deviation of the embedding space. This ensures the corruption is strong enough to destroy the subject identity without pushing activations out of distribution entirely.
 
-[^dense-wrap-math]:
-    Inline math test:
-    $\operatorname{PosteriorShift}_{\text{ultralongdiagnosticdescriptorwithoutmanuallinebreaks}}(\theta)$.
+[^last-subject]: Why the *last* subject token? In autoregressive models with causal attention, the last token of a multi-token subject is the only position that has attended to all preceding subject tokens. It therefore serves as a natural aggregation point for the full subject representation. This is consistent with findings from probing studies showing that entity representations are most complete at the final token.
 
-[^dense-wrap-tall]:
-    Tall inline math test:
-    $\left(\dfrac{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}{\sqrt{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}+\epsilon}\right)^{\!2}$.
+[^sherman-morrison]: The connection to the Sherman-Morrison formula becomes clearer when you consider the constraint that $\hat{W}$ should satisfy $\hat{W}\mathbf{k}_1 = \mathbf{v}_1$ while minimizing $\|\hat{W} - W\|_F$. The solution is exactly a rank-one perturbation. In practice, ROME also uses a second-moment matrix $C = \mathbb{E}[\mathbf{k}\mathbf{k}^\top]$ estimated over a sample of Wikipedia text, replacing the denominator with $C\mathbf{k}_1$ to better preserve existing associations under the empirical key distribution.
 
-[^dense-zoom]: Zoom stress behavior should re-measure line width and rewrap from source text, not
-    from already mutated output.
+[^value-optim]: The regularization term $\lambda\|\mathbf{v}\|^2$ prevents the optimized value from drifting too far from the manifold of typical value vectors, which helps maintain model coherence on unrelated inputs.
 
-[^dense-layout]: Dense prose target: slightly tighter line spacing with stable marker alignment in
-    both one-digit and two-digit sidenote numbers.
-
-[^dense-reuse]: Shared-claim reference reused by multiple markers; canonical footnote remains
-    unduplicated while sidenotes remain per-reference.
-
-[^dense-nohyphen]:
-    Code and KaTeX should not get inserted continuation hyphens:
-    `optimizer_registry.bind("stateful_gradient_aggregation_without_cross_batch_reset_or_shadow_copy")`
-    and $\mathbb{E}\!\left[\Delta\mathcal{L}_{t+1}\mid\mathcal{F}_t\right]$.
-
-[^dense-serial]: Long-session reading should remain stable under repeated hover, focus, scroll,
-    and zoom interactions.
-
-[^dense-observability]: Durable reading ergonomics come from predictable behavior under repeated
-    resizing, refocusing, and marker revisits rather than from ideal single-pass navigation.
+[^memit]: MEMIT (Mass-Editing Memory in a Transformer) generalizes ROME by distributing the rank-one updates across a range of critical layers rather than concentrating the edit at a single layer. This reduces the per-layer perturbation magnitude and improves specificity when editing many facts simultaneously.
