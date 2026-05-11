@@ -1,41 +1,30 @@
 ---
 import { getCollection } from "astro:content";
-import BaseLayout from "../../layouts/BaseLayout.astro";
+import Base from "../../layouts/Base.astro";
 
 const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
 
-const formatDate = (d: Date) => d.toISOString().slice(0, 10);
-const getPostSlug = (id: string) => id.replace(/\.mdx?$/, "");
+const fmt = (d: Date) => d.toISOString().slice(0, 10);
+const slug = (id: string) => id.replace(/\.mdx?$/, "");
 ---
 
-<BaseLayout
-  title="Blog | Kaushik Reddy"
-  description="Essays, research notes, and writing on AI safety, mechanistic interpretability, and deep learning."
+<Base
+  title="Blog · Kaushik Reddy"
+  description="Writing on AI safety, mechanistic interpretability, and deep learning."
 >
   <main class="page-shell">
     <section class="blog-header">
       <h1>Blog</h1>
     </section>
 
-    <section class="post-list" aria-label="Blog posts">
-      {posts.length === 0 && (
-        <p>
-          No posts yet. Add a Markdown file to <code>src/content/blog</code> and
-          run <code>npm run dev</code>.
-        </p>
-      )}
+    <section class="post-list">
+      {posts.length === 0 && <p>No posts yet.</p>}
       {posts.map((post) => (
         <article class="post-entry">
-          <h2>
-            <a href={`/blog/${getPostSlug(post.id)}/`}>{post.data.title}</a>
-          </h2>
-          <p class="post-entry-meta">
-            <time datetime={post.data.pubDate.toISOString()}>
-              {formatDate(post.data.pubDate)}
-            </time>
-          </p>
+          <h2><a href={`/blog/${slug(post.id)}/`}>{post.data.title}</a></h2>
+          <p class="post-entry-meta">{fmt(post.data.pubDate)}</p>
           {post.data.description && (
             <p class="post-entry-desc">{post.data.description}</p>
           )}
@@ -43,4 +32,4 @@ const getPostSlug = (id: string) => id.replace(/\.mdx?$/, "");
       ))}
     </section>
   </main>
-</BaseLayout>
+</Base>

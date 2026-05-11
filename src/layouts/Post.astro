@@ -1,0 +1,115 @@
+---
+import Base from "./Base.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  pubDate: Date;
+  updatedDate?: Date;
+  tags?: string[];
+}
+
+const { title, description, pubDate, updatedDate, tags = [] } = Astro.props;
+
+const fmt = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<Base title={`${title} · Kaushik Reddy`} description={description}>
+  <main class="post-container">
+    <a class="back-link" href="/blog">&larr; Blog</a>
+
+    <header class="post-header">
+      <h1>{title}</h1>
+      <p class="post-meta">
+        <time datetime={pubDate.toISOString()}>{fmt(pubDate)}</time>
+        {updatedDate && (
+          <>
+            {" · "}
+            <span>updated {fmt(updatedDate)}</span>
+          </>
+        )}
+      </p>
+      {description && <p class="post-description">{description}</p>}
+      {tags.length > 0 && (
+        <ul class="tag-row">
+          {tags.map((t) => (
+            <li>{t}</li>
+          ))}
+        </ul>
+      )}
+    </header>
+
+    <div class="post-body" data-post-body>
+      <slot />
+    </div>
+
+    <aside class="sidenote-column" data-sidenote-column></aside>
+  </main>
+
+  <script>
+    function initSidenotes(): void {
+      const body = document.querySelector<HTMLElement>("[data-post-body]");
+      const column = document.querySelector<HTMLElement>(
+        "[data-sidenote-column]",
+      );
+      if (!body || !column) return;
+      if (!window.matchMedia("(min-width: 1100px)").matches) return;
+
+      const fnSection = body.querySelector<HTMLElement>(
+        "section[data-footnotes]",
+      );
+      if (!fnSection) return;
+
+      const refs = body.querySelectorAll<HTMLAnchorElement>(
+        "a[data-footnote-ref]",
+      );
+      const fnMap = new Map<string, HTMLElement>();
+      fnSection.querySelectorAll<HTMLElement>("li[id]").forEach((li) => {
+        fnMap.set(`#${li.id}`, li);
+      });
+
+      const cards: HTMLElement[] = [];
+      const columnTop =
+        column.getBoundingClientRect().top + window.scrollY;
+
+      refs.forEach((ref, i) => {
+        const href = ref.getAttribute("href");
+        if (!href) return;
+        const fn = fnMap.get(href);
+        if (!fn) return;
+
+        const clone = fn.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll("[data-footnote-backref]").forEach((el) =>
+          el.remove(),
+        );
+
+        const card = document.createElement("div");
+        card.className = "sidenote";
+        card.innerHTML = `<span class="sidenote-number">${i + 1}</span> ${clone.innerHTML}`;
+
+        const refTop =
+          ref.getBoundingClientRect().top + window.scrollY;
+        card.style.top = `${Math.max(0, refTop - columnTop)}px`;
+
+        column.appendChild(card);
+        cards.push(card);
+      });
+
+      // Prevent overlap
+      let cursor = 0;
+      for (const card of cards) {
+        const top = parseFloat(card.style.top);
+        const adjusted = Math.max(top, cursor);
+        card.style.top = `${adjusted}px`;
+        cursor = adjusted + card.getBoundingClientRect().height + 8;
+      }
+    }
+
+    document.addEventListener("astro:page-load", initSidenotes);
+    if (document.readyState !== "loading") {
+      initSidenotes();
+    } else {
+      document.addEventListener("DOMContentLoaded", initSidenotes);
+    }
+  </script>
+</Base>
