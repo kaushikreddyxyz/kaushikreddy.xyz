@@ -2,7 +2,6 @@ function initSidebar(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
 
-  // Only h2 headings — keeps the sidebar clean on long posts.
   const headingEls = Array.from(
     content.querySelectorAll<HTMLElement>('h2[id]')
   ).filter((el) => !el.closest('[data-footnotes]'));
@@ -25,7 +24,6 @@ function initSidebar(): void {
   progressBar.className = 'sidebar-progress';
   track.appendChild(progressBar);
 
-  // The usable vertical band on the track, in percent.
   const PAD_TOP = 6;
   const PAD_BOT = 8;
   const USABLE = 100 - PAD_TOP - PAD_BOT;
@@ -38,7 +36,7 @@ function initSidebar(): void {
     el: HTMLElement;
     link: HTMLElement;
     docFraction: number;
-    adjustedPct: number; // track % after collision avoidance
+    adjustedPct: number;
   }
 
   const headings: HeadingEntry[] = [];
@@ -61,7 +59,6 @@ function initSidebar(): void {
 
     headings.push({ el, link, docFraction: 0, adjustedPct: 0 });
 
-    // Fix 1: land heading at ~10% from top of viewport
     link.addEventListener('click', (e) => {
       e.preventDefault();
       const top =
@@ -80,83 +77,104 @@ function initSidebar(): void {
     const trackH = track.clientHeight;
     const minGapPx = 24;
 
-    // Raw proportional positions
     headings.forEach((h) => {
       h.docFraction =
         (h.el.getBoundingClientRect().top + window.scrollY) / docH;
     });
 
-    // Convert to pixels, then push apart any that overlap.
     const posPx = headings.map(
       (h) => (toTrackPct(h.docFraction) / 100) * trackH
     );
+
+    // Collision avoidance: push apart any overlapping dots
     for (let i = 1; i < posPx.length; i++) {
       if (posPx[i] < posPx[i - 1] + minGapPx) {
         posPx[i] = posPx[i - 1] + minGapPx;
       }
     }
 
-    // If dots overflow the track, compress proportionally to fit
-    const maxPx = trackH * 0.92;
-    if (posPx.length > 1 && posPx[posPx.length - 1] > maxPx) {
-      const first = posPx[0];
-      const last = posPx[posPx.length - 1];
-      const scale = (maxPx - first) / (last - first);
-      for (let i = 1; i < posPx.length; i++) {
-        posPx[i] = first + (posPx[i] - first) * scale;
-      }
-    }
+    // No compression — dots may exceed 100%. The track pans to
+    // keep the active heading visible, and clip-path on the
+    // sidebar hides anything above/below the viewport.
 
-    // Apply and store adjusted positions
     headings.forEach((h, i) => {
       h.adjustedPct = (posPx[i] / trackH) * 100;
       h.link.style.top = `${h.adjustedPct}%`;
     });
+
+    // Stretch the line from first dot to last dot
+    const firstPct = headings[0].adjustedPct;
+    const lastPct = headings[headings.length - 1].adjustedPct;
+    line.style.top = `${firstPct}%`;
+    line.style.bottom = 'auto';
+    line.style.height = `${lastPct - firstPct}%`;
   }
 
   function onScroll(): void {
     const docH = document.documentElement.scrollHeight;
     const vpH = window.innerHeight;
     const scrollTop = window.scrollY;
+    const trackH = track.clientHeight;
 
-    // Fix 2: active heading detection with matching threshold
-    const threshold = vpH * 0.15;
+    // ── Active heading (for green highlight): near top of viewport ──
+    const highlightThreshold = vpH * 0.15;
     let activeIdx = 0;
     headings.forEach((h, i) => {
-      if (h.el.getBoundingClientRect().top <= threshold) activeIdx = i;
+      if (h.el.getBoundingClientRect().top <= highlightThreshold) activeIdx = i;
     });
     headings.forEach((h, i) => {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // Fix 3: progress bar interpolates between ADJUSTED dot positions
-    // so it stays in sync with the visual dot layout.
-    const active = headings[activeIdx];
-    const next = headings[activeIdx + 1];
+    // ── Progress bar: reaches a dot when that heading first enters ──
+    // the viewport (bottom edge), not when it reaches the top.
+    const bottomFraction = (scrollTop + vpH) / docH;
+
+    let progressIdx = -1;
+    headings.forEach((h, i) => {
+      if (h.docFraction <= bottomFraction) progressIdx = i;
+    });
 
     let barPct: number;
-    if (next) {
-      // How far between active and next heading in document space?
-      const activeDocTop =
-        active.el.getBoundingClientRect().top + window.scrollY;
-      const nextDocTop =
-        next.el.getBoundingClientRect().top + window.scrollY;
-      const scrollPos = scrollTop + threshold;
+    if (progressIdx < 0) {
+      barPct = headings[0].adjustedPct;
+    } else if (progressIdx >= headings.length - 1) {
+      barPct = headings[headings.length - 1].adjustedPct;
+    } else {
+      const cur = headings[progressIdx];
+      const nxt = headings[progressIdx + 1];
       const t = Math.max(
         0,
-        Math.min(1, (scrollPos - activeDocTop) / (nextDocTop - activeDocTop))
+        Math.min(
+          1,
+          (bottomFraction - cur.docFraction) /
+            (nxt.docFraction - cur.docFraction)
+        )
       );
-      // Interpolate between their adjusted track positions
-      barPct =
-        active.adjustedPct + t * (next.adjustedPct - active.adjustedPct);
-    } else {
-      barPct = active.adjustedPct;
+      barPct = cur.adjustedPct + t * (nxt.adjustedPct - cur.adjustedPct);
     }
 
     const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
     progressBar.style.top = `${barPct}%`;
     progressBar.style.height = `${barHeightPct}%`;
 
+    // ── Pan track to keep active heading visible ──
+    const lastPct = headings[headings.length - 1].adjustedPct;
+    const overflowPx = Math.max(
+      0,
+      (lastPct / 100) * trackH - trackH * 0.92
+    );
+
+    if (overflowPx > 0) {
+      const activePx = (headings[activeIdx].adjustedPct / 100) * trackH;
+      const offset = Math.max(
+        0,
+        Math.min(overflowPx, activePx - trackH * 0.4)
+      );
+      track.style.transform = `translateY(-${offset}px)`;
+    } else {
+      track.style.transform = '';
+    }
   }
 
   function checkVisibility(): void {
@@ -167,7 +185,6 @@ function initSidebar(): void {
     sidebar.style.setProperty('--sidebar-safe-width', `${safeWidth}px`);
   }
 
-  // Show labels when cursor is near the left edge
   document.addEventListener('mousemove', (e) => {
     const contentLeft = content!.getBoundingClientRect().left;
     const threshold = Math.min(contentLeft - 16, 300);
