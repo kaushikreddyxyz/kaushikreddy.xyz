@@ -126,32 +126,31 @@ function initSidebar(): void {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // ── Progress bar: reaches a dot when that heading first enters ──
-    // the viewport (bottom edge), not when it reaches the top.
-    const bottomFraction = (scrollTop + vpH) / docH;
-
-    let progressIdx = -1;
+    // ── Progress bar: reaches a dot when that heading is at 90% ──
+    // of the viewport height (just barely on screen).
+    const barThreshold = vpH * 0.9;
+    let progressIdx = 0;
     headings.forEach((h, i) => {
-      if (h.docFraction <= bottomFraction) progressIdx = i;
+      if (h.el.getBoundingClientRect().top <= barThreshold) progressIdx = i;
     });
 
+    const cur = headings[progressIdx];
+    const nxt = headings[progressIdx + 1];
+
     let barPct: number;
-    if (progressIdx < 0) {
-      barPct = headings[0].adjustedPct;
-    } else if (progressIdx >= headings.length - 1) {
-      barPct = headings[headings.length - 1].adjustedPct;
-    } else {
-      const cur = headings[progressIdx];
-      const nxt = headings[progressIdx + 1];
+    if (nxt) {
+      const curDocTop =
+        cur.el.getBoundingClientRect().top + window.scrollY;
+      const nxtDocTop =
+        nxt.el.getBoundingClientRect().top + window.scrollY;
+      const scrollPos = scrollTop + barThreshold;
       const t = Math.max(
         0,
-        Math.min(
-          1,
-          (bottomFraction - cur.docFraction) /
-            (nxt.docFraction - cur.docFraction)
-        )
+        Math.min(1, (scrollPos - curDocTop) / (nxtDocTop - curDocTop))
       );
       barPct = cur.adjustedPct + t * (nxt.adjustedPct - cur.adjustedPct);
+    } else {
+      barPct = cur.adjustedPct;
     }
 
     const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
