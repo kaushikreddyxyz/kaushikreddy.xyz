@@ -456,47 +456,62 @@ a:hover {
   left: 0;
   top: 0;
   height: 100%;
+  width: 28px;
   z-index: 40;
   pointer-events: none;
   display: none;
 }
 
 .scroll-sidebar.visible {
-  display: flex;
-  align-items: center;
+  display: block;
 }
 
 .sidebar-track {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 80vh;
+  position: relative;
+  height: 100%;
   overflow-y: auto;
   scrollbar-width: none;
-  padding: 1rem 0;
-  position: relative;
-  margin-left: 14px;
-  border-left: 1px solid var(--border);
 }
 
 .sidebar-track::-webkit-scrollbar {
   display: none;
 }
 
+.sidebar-line {
+  position: absolute;
+  left: 14px;
+  top: 6%;
+  bottom: 8%;
+  width: 1px;
+  background: var(--border);
+  z-index: 0;
+}
+
+.sidebar-progress {
+  position: absolute;
+  left: 14px;
+  width: 1px;
+  background: var(--muted);
+  z-index: 1;
+  transition: top 80ms ease-out;
+}
+
 .sidebar-item {
+  position: absolute;
+  left: 0;
   display: flex;
   align-items: center;
+  transform: translateY(-50%);
   text-decoration: none;
   pointer-events: auto;
   cursor: pointer;
-  flex-shrink: 0;
-  padding: 2px 0;
+  z-index: 2;
 }
 
 .sidebar-item::after {
   content: '';
   position: absolute;
-  inset: -4px -12px;
+  inset: -8px -12px;
 }
 
 .sidebar-dot {
@@ -504,7 +519,7 @@ a:hover {
   height: 5px;
   border-radius: 50%;
   background: var(--muted);
-  margin-left: -3px;
+  margin-left: 12px;
   flex-shrink: 0;
   transition: background 150ms;
   box-shadow: 0 0 0 3px var(--bg);

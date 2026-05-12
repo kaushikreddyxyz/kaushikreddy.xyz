@@ -2,6 +2,7 @@ function initSidebar(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
 
+  // Only h2 headings — keeps the sidebar clean on long posts.
   const headingEls = Array.from(
     content.querySelectorAll<HTMLElement>('h2[id]')
   ).filter((el) => !el.closest('[data-footnotes]'));
@@ -16,9 +17,28 @@ function initSidebar(): void {
   const track = document.createElement('div');
   track.className = 'sidebar-track';
 
+  const line = document.createElement('div');
+  line.className = 'sidebar-line';
+  track.appendChild(line);
+
+  const progressBar = document.createElement('div');
+  progressBar.className = 'sidebar-progress';
+  track.appendChild(progressBar);
+
+  // The usable vertical band on the track, in percent.
+  const PAD_TOP = 6;
+  const PAD_BOT = 8;
+  const USABLE = 100 - PAD_TOP - PAD_BOT;
+
+  function toTrackPct(docFraction: number): number {
+    return PAD_TOP + docFraction * USABLE;
+  }
+
   interface HeadingEntry {
     el: HTMLElement;
     link: HTMLElement;
+    docFraction: number;
+    adjustedPct: number; // track % after collision avoidance
   }
 
   const headings: HeadingEntry[] = [];
@@ -39,11 +59,11 @@ function initSidebar(): void {
     link.appendChild(label);
     track.appendChild(link);
 
-    headings.push({ el, link });
+    headings.push({ el, link, docFraction: 0, adjustedPct: 0 });
 
+    // Fix 1: land heading at ~10% from top of viewport
     link.addEventListener('click', (e) => {
       e.preventDefault();
-      // Land heading at ~10% from top of viewport
       const top =
         el.getBoundingClientRect().top +
         window.scrollY -
@@ -55,9 +75,41 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
+  function calculatePositions(): void {
+    const docH = document.documentElement.scrollHeight;
+    const trackH = track.clientHeight;
+    const minGapPx = 24;
+
+    // Raw proportional positions
+    headings.forEach((h) => {
+      h.docFraction =
+        (h.el.getBoundingClientRect().top + window.scrollY) / docH;
+    });
+
+    // Convert to pixels, then push apart any that overlap.
+    const posPx = headings.map(
+      (h) => (toTrackPct(h.docFraction) / 100) * trackH
+    );
+    for (let i = 1; i < posPx.length; i++) {
+      if (posPx[i] < posPx[i - 1] + minGapPx) {
+        posPx[i] = posPx[i - 1] + minGapPx;
+      }
+    }
+
+    // Apply and store adjusted positions
+    headings.forEach((h, i) => {
+      h.adjustedPct = (posPx[i] / trackH) * 100;
+      h.link.style.top = `${h.adjustedPct}%`;
+    });
+  }
+
   function onScroll(): void {
-    // Active heading: last one scrolled past ~15% of viewport
-    const threshold = window.innerHeight * 0.15;
+    const docH = document.documentElement.scrollHeight;
+    const vpH = window.innerHeight;
+    const scrollTop = window.scrollY;
+
+    // Fix 2: active heading detection with matching threshold
+    const threshold = vpH * 0.15;
     let activeIdx = 0;
     headings.forEach((h, i) => {
       if (h.el.getBoundingClientRect().top <= threshold) activeIdx = i;
@@ -66,11 +118,39 @@ function initSidebar(): void {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // Auto-scroll sidebar to keep active item visible
-    headings[activeIdx]?.link.scrollIntoView({
-      block: 'nearest',
-      behavior: 'smooth',
-    });
+    // Fix 3: progress bar interpolates between ADJUSTED dot positions
+    // so it stays in sync with the visual dot layout.
+    const active = headings[activeIdx];
+    const next = headings[activeIdx + 1];
+
+    let barPct: number;
+    if (next) {
+      // How far between active and next heading in document space?
+      const activeDocTop =
+        active.el.getBoundingClientRect().top + window.scrollY;
+      const nextDocTop =
+        next.el.getBoundingClientRect().top + window.scrollY;
+      const scrollPos = scrollTop + threshold;
+      const t = Math.max(
+        0,
+        Math.min(1, (scrollPos - activeDocTop) / (nextDocTop - activeDocTop))
+      );
+      // Interpolate between their adjusted track positions
+      barPct =
+        active.adjustedPct + t * (next.adjustedPct - active.adjustedPct);
+    } else {
+      barPct = active.adjustedPct;
+    }
+
+    const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
+    progressBar.style.top = `${barPct}%`;
+    progressBar.style.height = `${barHeightPct}%`;
+
+    // Fix 4: auto-scroll sidebar to keep active dot visible
+    const activeLink = headings[activeIdx]?.link;
+    if (activeLink && track.scrollHeight > track.clientHeight) {
+      activeLink.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
 
   function checkVisibility(): void {
@@ -104,14 +184,17 @@ function initSidebar(): void {
   });
 
   window.addEventListener('resize', () => {
+    calculatePositions();
     checkVisibility();
     onScroll();
   });
 
+  calculatePositions();
   checkVisibility();
   onScroll();
 
   window.addEventListener('load', () => {
+    calculatePositions();
     checkVisibility();
     onScroll();
   });
