@@ -126,16 +126,9 @@ function initSidebar(): void {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // ── Progress bar: reaches a dot when that heading is at 90% ──
-    // of the viewport height (just barely on screen).
-    const barThreshold = vpH * 0.9;
-    let progressIdx = 0;
-    headings.forEach((h, i) => {
-      if (h.el.getBoundingClientRect().top <= barThreshold) progressIdx = i;
-    });
-
-    const cur = headings[progressIdx];
-    const nxt = headings[progressIdx + 1];
+    // ── Progress bar: same threshold as active heading so they sync ──
+    const cur = headings[activeIdx];
+    const nxt = headings[activeIdx + 1];
 
     let barPct: number;
     if (nxt) {
@@ -143,7 +136,7 @@ function initSidebar(): void {
         cur.el.getBoundingClientRect().top + window.scrollY;
       const nxtDocTop =
         nxt.el.getBoundingClientRect().top + window.scrollY;
-      const scrollPos = scrollTop + barThreshold;
+      const scrollPos = scrollTop + highlightThreshold;
       const t = Math.max(
         0,
         Math.min(1, (scrollPos - curDocTop) / (nxtDocTop - curDocTop))
