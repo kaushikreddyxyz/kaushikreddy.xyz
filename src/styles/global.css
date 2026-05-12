@@ -460,7 +460,7 @@ a:hover {
   z-index: 40;
   pointer-events: none;
   display: none;
-  clip-path: inset(0 -500px 0 0);
+  clip-path: inset(0 -9999px 0 0);
 }
 
 .scroll-sidebar.visible {
