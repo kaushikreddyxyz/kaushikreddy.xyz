@@ -96,6 +96,17 @@ function initSidebar(): void {
       }
     }
 
+    // If dots overflow the track, compress proportionally to fit
+    const maxPx = trackH * 0.92;
+    if (posPx.length > 1 && posPx[posPx.length - 1] > maxPx) {
+      const first = posPx[0];
+      const last = posPx[posPx.length - 1];
+      const scale = (maxPx - first) / (last - first);
+      for (let i = 1; i < posPx.length; i++) {
+        posPx[i] = first + (posPx[i] - first) * scale;
+      }
+    }
+
     // Apply and store adjusted positions
     headings.forEach((h, i) => {
       h.adjustedPct = (posPx[i] / trackH) * 100;
@@ -146,11 +157,6 @@ function initSidebar(): void {
     progressBar.style.top = `${barPct}%`;
     progressBar.style.height = `${barHeightPct}%`;
 
-    // Fix 4: auto-scroll sidebar to keep active dot visible
-    const activeLink = headings[activeIdx]?.link;
-    if (activeLink && track.scrollHeight > track.clientHeight) {
-      activeLink.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
   }
 
   function checkVisibility(): void {
