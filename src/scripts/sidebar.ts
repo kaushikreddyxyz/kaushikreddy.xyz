@@ -148,17 +148,18 @@ function initSidebar(): void {
       const nxtDocTop =
         nxt.el.getBoundingClientRect().top + window.scrollY;
       const scrollPos = scrollTop + highlightThreshold;
-      const rawT = (scrollPos - curDocTop) / (nxtDocTop - curDocTop);
-      // Dead zone: bar stays at current dot for the first 30%,
-      // then moves to the next dot over the remaining 70%.
-      const t = Math.max(0, Math.min(1, (rawT - 0.3) / 0.7));
+      const t = Math.max(
+        0,
+        Math.min(1, (scrollPos - curDocTop) / (nxtDocTop - curDocTop))
+      );
       barPct = cur.adjustedPct + t * (nxt.adjustedPct - cur.adjustedPct);
     } else {
       barPct = cur.adjustedPct;
     }
 
     const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
-    progressBar.style.top = `${barPct}%`;
+    // Position bar so 10% is above the dot, 90% below
+    progressBar.style.top = `${barPct - barHeightPct * 0.1}%`;
     progressBar.style.height = `${barHeightPct}%`;
 
     // ── Scroll track to keep active heading visible ──
