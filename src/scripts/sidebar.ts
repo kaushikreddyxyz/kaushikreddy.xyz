@@ -72,6 +72,17 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
+  // Pause auto-scroll when user manually scrolls the sidebar
+  let userScrollingSidebar = false;
+  let userScrollTimer: ReturnType<typeof setTimeout>;
+  track.addEventListener('wheel', () => {
+    userScrollingSidebar = true;
+    clearTimeout(userScrollTimer);
+    userScrollTimer = setTimeout(() => {
+      userScrollingSidebar = false;
+    }, 3000);
+  });
+
   function calculatePositions(): void {
     const docH = document.documentElement.scrollHeight;
     const trackH = track.clientHeight;
@@ -126,7 +137,7 @@ function initSidebar(): void {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // ── Progress bar: same threshold as active heading so they sync ──
+    // ── Progress bar: synced with active heading, slight lag ──
     const cur = headings[activeIdx];
     const nxt = headings[activeIdx + 1];
 
@@ -137,10 +148,10 @@ function initSidebar(): void {
       const nxtDocTop =
         nxt.el.getBoundingClientRect().top + window.scrollY;
       const scrollPos = scrollTop + highlightThreshold;
-      const t = Math.max(
-        0,
-        Math.min(1, (scrollPos - curDocTop) / (nxtDocTop - curDocTop))
-      );
+      const rawT = (scrollPos - curDocTop) / (nxtDocTop - curDocTop);
+      // Dead zone: bar stays at current dot for the first 30%,
+      // then moves to the next dot over the remaining 70%.
+      const t = Math.max(0, Math.min(1, (rawT - 0.3) / 0.7));
       barPct = cur.adjustedPct + t * (nxt.adjustedPct - cur.adjustedPct);
     } else {
       barPct = cur.adjustedPct;
@@ -150,22 +161,15 @@ function initSidebar(): void {
     progressBar.style.top = `${barPct}%`;
     progressBar.style.height = `${barHeightPct}%`;
 
-    // ── Pan track to keep active heading visible ──
-    const lastPct = headings[headings.length - 1].adjustedPct;
-    const overflowPx = Math.max(
-      0,
-      (lastPct / 100) * trackH - trackH * 0.92
-    );
-
-    if (overflowPx > 0) {
-      const activePx = (headings[activeIdx].adjustedPct / 100) * trackH;
-      const offset = Math.max(
+    // ── Scroll track to keep active heading visible ──
+    if (track.scrollHeight > track.clientHeight && !userScrollingSidebar) {
+      const activePx =
+        (headings[activeIdx].adjustedPct / 100) * track.scrollHeight;
+      const target = Math.max(
         0,
-        Math.min(overflowPx, activePx - trackH * 0.4)
+        activePx - track.clientHeight * 0.4
       );
-      track.style.transform = `translateY(-${offset}px)`;
-    } else {
-      track.style.transform = '';
+      track.scrollTo({ top: target, behavior: 'smooth' });
     }
   }
 
