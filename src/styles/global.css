@@ -470,7 +470,7 @@ a:hover {
 .sidebar-track {
   position: relative;
   height: 100%;
-  width: 300px;
+  width: 800px;
   overflow-y: auto;
   scrollbar-width: none;
   pointer-events: none;
