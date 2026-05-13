@@ -603,17 +603,7 @@ a:hover {
   position: relative;
   height: 100%;
   width: 800px;
-  overflow-y: auto;
-  scrollbar-width: none;
   pointer-events: none;
-}
-
-.sidebar-track::-webkit-scrollbar {
-  display: none;
-}
-
-.scroll-sidebar.hovering .sidebar-track {
-  pointer-events: auto;
 }
 
 .sidebar-line {

@@ -8,7 +8,6 @@ function initSidebar(): void {
 
   if (headingEls.length === 0) return;
 
-  // Build sidebar DOM
   const sidebar = document.createElement('nav');
   sidebar.className = 'scroll-sidebar';
   sidebar.setAttribute('aria-label', 'Document outline');
@@ -28,6 +27,11 @@ function initSidebar(): void {
   const PAD_BOT = 8;
   const USABLE = 100 - PAD_TOP - PAD_BOT;
 
+  // Line spans the full usable range — fixed in viewport space, independent
+  // of article length so the track's top/bottom never move.
+  line.style.top = `${PAD_TOP}%`;
+  line.style.height = `${USABLE}%`;
+
   function toTrackPct(docFraction: number): number {
     return PAD_TOP + docFraction * USABLE;
   }
@@ -35,8 +39,6 @@ function initSidebar(): void {
   interface HeadingEntry {
     el: HTMLElement;
     link: HTMLElement;
-    docFraction: number;
-    adjustedPct: number;
   }
 
   const headings: HeadingEntry[] = [];
@@ -59,7 +61,7 @@ function initSidebar(): void {
     link.appendChild(label);
     track.appendChild(link);
 
-    headings.push({ el, link, docFraction: 0, adjustedPct: 0 });
+    headings.push({ el, link });
 
     link.addEventListener('click', (e) => {
       e.preventDefault();
@@ -74,62 +76,20 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
-  // Pause auto-scroll when user manually scrolls the sidebar
-  let userScrollingSidebar = false;
-  let userScrollTimer: ReturnType<typeof setTimeout>;
-  track.addEventListener('wheel', () => {
-    userScrollingSidebar = true;
-    clearTimeout(userScrollTimer);
-    userScrollTimer = setTimeout(() => {
-      userScrollingSidebar = false;
-    }, 3000);
-  });
-
   function calculatePositions(): void {
     const docH = document.documentElement.scrollHeight;
-    const trackH = track.clientHeight;
-    const minGapPx = 24;
-
+    if (docH <= 0) return;
     headings.forEach((h) => {
-      h.docFraction =
-        (h.el.getBoundingClientRect().top + window.scrollY) / docH;
+      const headingTop = h.el.getBoundingClientRect().top + window.scrollY;
+      h.link.style.top = `${toTrackPct(headingTop / docH)}%`;
     });
-
-    const posPx = headings.map(
-      (h) => (toTrackPct(h.docFraction) / 100) * trackH
-    );
-
-    // Collision avoidance: push apart any overlapping dots
-    for (let i = 1; i < posPx.length; i++) {
-      if (posPx[i] < posPx[i - 1] + minGapPx) {
-        posPx[i] = posPx[i - 1] + minGapPx;
-      }
-    }
-
-    // No compression — dots may exceed 100%. The track pans to
-    // keep the active heading visible, and clip-path on the
-    // sidebar hides anything above/below the viewport.
-
-    headings.forEach((h, i) => {
-      h.adjustedPct = (posPx[i] / trackH) * 100;
-      h.link.style.top = `${h.adjustedPct}%`;
-    });
-
-    // Stretch the line from first dot to last dot
-    const firstPct = headings[0].adjustedPct;
-    const lastPct = headings[headings.length - 1].adjustedPct;
-    line.style.top = `${firstPct}%`;
-    line.style.bottom = 'auto';
-    line.style.height = `${lastPct - firstPct}%`;
   }
 
   function onScroll(): void {
     const docH = document.documentElement.scrollHeight;
     const vpH = window.innerHeight;
     const scrollTop = window.scrollY;
-    const trackH = track.clientHeight;
 
-    // ── Active heading (for green highlight): near top of viewport ──
     const highlightThreshold = vpH * 0.15;
     let activeIdx = 0;
     headings.forEach((h, i) => {
@@ -139,41 +99,13 @@ function initSidebar(): void {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    // ── Progress bar: synced with active heading, slight lag ──
-    const cur = headings[activeIdx];
-    const nxt = headings[activeIdx + 1];
-
-    let barPct: number;
-    if (nxt) {
-      const curDocTop =
-        cur.el.getBoundingClientRect().top + window.scrollY;
-      const nxtDocTop =
-        nxt.el.getBoundingClientRect().top + window.scrollY;
-      const scrollPos = scrollTop + highlightThreshold;
-      const t = Math.max(
-        0,
-        Math.min(1, (scrollPos - curDocTop) / (nxtDocTop - curDocTop))
-      );
-      barPct = cur.adjustedPct + t * (nxt.adjustedPct - cur.adjustedPct);
-    } else {
-      barPct = cur.adjustedPct;
-    }
-
-    const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
-    // Position bar so 10% is above the dot, 90% below
-    progressBar.style.top = `${barPct - barHeightPct * 0.15}%`;
-    progressBar.style.height = `${barHeightPct}%`;
-
-    // ── Scroll track to keep active heading visible ──
-    if (track.scrollHeight > track.clientHeight && !userScrollingSidebar) {
-      const activePx =
-        (headings[activeIdx].adjustedPct / 100) * track.scrollHeight;
-      const target = Math.max(
-        0,
-        activePx - track.clientHeight * 0.4
-      );
-      track.scrollTo({ top: target, behavior: 'smooth' });
-    }
+    if (docH <= 0) return;
+    // Pbar is the scrollbar thumb: top = top-of-viewport in doc,
+    // height = fraction of doc currently visible.
+    const pbarTopPct = toTrackPct(scrollTop / docH);
+    const pbarHeightPct = Math.max(Math.min(1, vpH / docH) * USABLE, 2);
+    progressBar.style.top = `${pbarTopPct}%`;
+    progressBar.style.height = `${pbarHeightPct}%`;
   }
 
   function checkVisibility(): void {
