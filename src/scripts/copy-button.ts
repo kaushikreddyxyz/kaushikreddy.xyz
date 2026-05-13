@@ -8,7 +8,7 @@ const resetTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 export function initCopyButtons() {
   document.querySelectorAll('.post-content pre').forEach((pre) => {
-    if (pre.querySelector('.copy-button')) return;
+    if (pre.closest('.code-wrapper')) return;
 
     const button = document.createElement('button');
     button.className = 'copy-button';
@@ -31,15 +31,11 @@ export function initCopyButtons() {
       }
     });
 
-    if (pre.classList.contains('long-code')) {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'code-wrapper';
-      pre.parentNode!.insertBefore(wrapper, pre);
-      wrapper.appendChild(pre);
-      wrapper.appendChild(button);
-    } else {
-      pre.appendChild(button);
-    }
+    const wrapper = document.createElement('div');
+    wrapper.className = 'code-wrapper';
+    pre.parentNode!.insertBefore(wrapper, pre);
+    wrapper.appendChild(pre);
+    wrapper.appendChild(button);
   });
 
   document.querySelectorAll('.post-content .katex-display').forEach((mathBlock) => {
@@ -82,9 +78,13 @@ function copySuccess(button: HTMLElement) {
   button.removeAttribute('data-tooltip');
 
   const timer = setTimeout(() => {
-    button.innerHTML = COPY_ICON;
     button.classList.remove('copied');
     button.setAttribute('data-tooltip', 'Copy');
+    // Swap back to copy icon only after the fade-out finishes,
+    // so the copy icon never appears while opacity is still > 0.
+    setTimeout(() => {
+      button.innerHTML = COPY_ICON;
+    }, 200);
     resetTimers.delete(button);
   }, 2000);
 

@@ -14,8 +14,8 @@ function show(target: HTMLElement) {
   document.body.appendChild(tooltip);
 
   const rect = target.getBoundingClientRect();
-  tooltip.style.left = rect.left + rect.width / 2 + 'px';
-  tooltip.style.top = rect.bottom + 6 + 'px';
+  tooltip.style.left = rect.left + window.scrollX + rect.width / 2 + 'px';
+  tooltip.style.top = rect.bottom + window.scrollY + 6 + 'px';
 
   activeTooltip = tooltip;
   activeTarget = target;

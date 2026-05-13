@@ -8,9 +8,9 @@
   --accent-pop: #ff563f;
   --border: #e8e6e1;
   --code-bg: #f0efeb;
-  --font: "Work Sans", -apple-system, system-ui, sans-serif;
+  --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --heading: "Suisse Works", Georgia, serif;
-  --mono: "Geist Mono Variable", "SF Mono", Menlo, monospace;
+  --mono: "Suisse Mono", "SF Mono", Menlo, monospace;
   --width: 55rem;
 }
 
@@ -264,8 +264,8 @@ a:hover {
 /* ── Post content ── */
 
 .post-content {
-  font-size: 1.2rem;
-  line-height: 1.40;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 .post-content h2,
@@ -344,13 +344,9 @@ a:hover {
 /* ── Tooltips ── */
 
 .tooltip {
-  position: fixed;
-  background: var(--accent);
-  color: var(--bg);
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.2rem;
+  position: absolute;
+  color: var(--muted);
   font-size: 0.7rem;
-  font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
   z-index: 1000;
@@ -380,21 +376,17 @@ a:hover {
 }
 
 .post-content pre {
-  position: relative;
-  margin: 1.2rem 0;
   padding: 1rem;
   border-radius: 0.35rem;
   font-size: 0.82rem;
   line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-x: auto;
+  margin: 0;
 }
 
 .post-content pre.long-code {
-  white-space: pre;
   max-height: 40rem;
   overflow-y: auto;
-  overflow-x: hidden;
   scrollbar-width: thin;
 }
 
@@ -409,12 +401,14 @@ a:hover {
 
 .code-wrapper {
   position: relative;
+  padding-right: 2.5rem;
+  margin: 1.2rem 0;
 }
 
 .code-wrapper .copy-button {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 0;
+  right: 0;
 }
 
 .post-content pre code {
@@ -435,18 +429,16 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--muted);
   border-radius: 0.3rem;
 }
 
-.post-content pre:hover .copy-button,
 .post-content .code-wrapper:hover .copy-button,
 .post-content .katex-display:hover .copy-button-math {
   opacity: 1;
 }
 
 .copy-button.copied,
-.post-content pre:hover .copy-button.copied,
 .post-content .code-wrapper:hover .copy-button.copied,
 .post-content .katex-display:hover .copy-button.copied {
   opacity: 1;
@@ -677,14 +669,16 @@ a:hover {
 .sidebar-label {
   margin-left: 10px;
   font-size: 0.7rem;
-  font-family: var(--mono);
+  font-family: var(--font);
   color: var(--muted);
   opacity: 0;
   transition: opacity 150ms;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   max-width: var(--sidebar-safe-width, 200px);
+  line-height: 1.35;
+}
+
+.sidebar-item.level-3 .sidebar-label {
+  margin-left: 22px;
 }
 
 .scroll-sidebar.hovering .sidebar-label {

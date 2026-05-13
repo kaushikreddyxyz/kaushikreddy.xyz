@@ -3,7 +3,7 @@ function initSidebar(): void {
   if (!content) return;
 
   const headingEls = Array.from(
-    content.querySelectorAll<HTMLElement>('h2[id]')
+    content.querySelectorAll<HTMLElement>('h2[id], h3[id]')
   ).filter((el) => !el.closest('[data-footnotes]'));
 
   if (headingEls.length === 0) return;
@@ -44,6 +44,8 @@ function initSidebar(): void {
   headingEls.forEach((el) => {
     const link = document.createElement('a');
     link.className = 'sidebar-item';
+    const level = parseInt(el.tagName.slice(1), 10);
+    link.classList.add(`level-${level}`);
     link.href = `#${el.id}`;
 
     const dot = document.createElement('span');
@@ -159,7 +161,7 @@ function initSidebar(): void {
 
     const barHeightPct = Math.max((vpH / docH) * USABLE, 2);
     // Position bar so 10% is above the dot, 90% below
-    progressBar.style.top = `${barPct - barHeightPct * 0.1}%`;
+    progressBar.style.top = `${barPct - barHeightPct * 0.15}%`;
     progressBar.style.height = `${barHeightPct}%`;
 
     // ── Scroll track to keep active heading visible ──

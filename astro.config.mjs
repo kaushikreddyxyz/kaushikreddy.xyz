@@ -10,8 +10,8 @@ export default defineConfig({
     syntaxHighlight: "shiki",
     shikiConfig: {
       themes: {
-        light: "solarized-light",
-        dark: "solarized-dark",
+        light: "github-light",
+        dark: "github-dark",
       },
       wrap: false,
     },

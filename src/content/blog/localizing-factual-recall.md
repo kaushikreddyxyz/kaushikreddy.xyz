@@ -3,6 +3,9 @@ title: "Localizing Factual Recall in Transformer MLP Layers"
 description: "A walkthrough of causal tracing and rank-one model editing for understanding how transformers store and retrieve factual associations."
 pubDate: 2026-02-07
 tags:
+  - Mechanistic ASdklaskld 
+  - transformers
+  - AI-safety
   - mechanistic-interpretability
   - transformers
   - AI-safety
