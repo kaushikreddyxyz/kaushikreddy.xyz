@@ -13,7 +13,7 @@ export default defineConfig({
         light: "solarized-light",
         dark: "solarized-dark",
       },
-      wrap: true,
+      wrap: false,
     },
   },
 });

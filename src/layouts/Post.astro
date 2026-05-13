@@ -41,4 +41,24 @@ const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
 <script>
   import '../scripts/sidenotes';
   import '../scripts/sidebar';
+  import { initTooltips } from '../scripts/tooltip';
+  import { initCopyButtons } from '../scripts/copy-button';
+
+  document.querySelectorAll('.post-content pre').forEach((pre) => {
+    const code = pre.querySelector('code');
+    const text = code?.textContent || pre.textContent || '';
+    if (text.split('\n').length >= 30) {
+      pre.classList.add('long-code');
+    }
+  });
+
+  const vhThreshold = window.innerHeight * 0.75;
+  document.querySelectorAll('.post-content .katex-display > .katex').forEach((katex) => {
+    if (katex.scrollHeight > vhThreshold) {
+      katex.classList.add('tall-math');
+    }
+  });
+
+  initTooltips();
+  initCopyButtons();
 </script>

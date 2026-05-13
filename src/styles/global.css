@@ -5,12 +5,13 @@
   --text: #2d2d2d;
   --muted: #888;
   --accent: #2a7a57;
-  --accent-pop: #ff6410;
+  --accent-pop: #ff563f;
   --border: #e8e6e1;
   --code-bg: #f0efeb;
-  --font: "Geist Variable", -apple-system, system-ui, sans-serif;
+  --font: "Work Sans", -apple-system, system-ui, sans-serif;
+  --heading: "Suisse Works", Georgia, serif;
   --mono: "Geist Mono Variable", "SF Mono", Menlo, monospace;
-  --width: 40rem;
+  --width: 55rem;
 }
 
 /* ── Reset ── */
@@ -22,7 +23,7 @@
 }
 
 html {
-  font-size: 16px;
+  font-size: 14.4px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -38,6 +39,17 @@ body {
 
 ::selection {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* ── Headings ── */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--heading);
 }
 
 /* ── Layout ── */
@@ -117,7 +129,7 @@ a:hover {
 
 .hero h1 {
   font-size: 2rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.03em;
   margin: 0 0 1.2rem;
   line-height: 1.15;
@@ -159,7 +171,7 @@ a:hover {
 
 .blog-list h1 {
   font-size: 1.6rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.02em;
   margin: 0 0 2rem;
 }
@@ -220,8 +232,8 @@ a:hover {
 }
 
 .post-header h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 2.1rem;
+  font-weight: 500;
   letter-spacing: -0.02em;
   margin: 0 0 0.5rem;
   line-height: 1.25;
@@ -252,7 +264,8 @@ a:hover {
 /* ── Post content ── */
 
 .post-content {
-  line-height: 1.75;
+  font-size: 1.2rem;
+  line-height: 1.40;
 }
 
 .post-content h2,
@@ -265,18 +278,18 @@ a:hover {
 }
 
 .post-content h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 500;
 }
 
 .post-content h3 {
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.47rem;
+  font-weight: 500;
 }
 
 .post-content h4 {
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 1.29rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -328,9 +341,37 @@ a:hover {
   color: var(--muted);
 }
 
+/* ── Tooltips ── */
+
+.tooltip {
+  position: fixed;
+  background: var(--accent);
+  color: var(--bg);
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1000;
+  transform: translate(-50%, 0);
+  animation: tooltipFadeIn 120ms ease-out forwards;
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* ── Code ── */
 
-.post-content :not(pre) > code {
+.post-content :not(pre)>code {
   font-family: var(--mono);
   font-size: 0.85em;
   padding: 0.12rem 0.3rem;
@@ -339,16 +380,72 @@ a:hover {
 }
 
 .post-content pre {
+  position: relative;
   margin: 1.2rem 0;
   padding: 1rem;
   border-radius: 0.35rem;
-  overflow-x: auto;
   font-size: 0.82rem;
   line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.post-content pre.long-code {
+  white-space: pre;
+  overflow-x: auto;
+  max-height: 40rem;
+  overflow-y: auto;
+}
+
+.post-content pre.long-code .copy-button {
+  position: sticky;
+  top: 0.5rem;
+  float: right;
 }
 
 .post-content pre code {
   font-family: var(--mono);
+}
+
+.copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.4rem;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  border-radius: 0.3rem;
+}
+
+.post-content pre:hover .copy-button,
+.post-content .katex-display:hover .copy-button-math {
+  opacity: 1;
+}
+
+.copy-button.copied,
+.post-content pre:hover .copy-button.copied,
+.post-content .katex-display:hover .copy-button.copied {
+  opacity: 1;
+  animation: checkin 300ms ease;
+}
+
+@keyframes checkin {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.copy-button-math {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 /* ── Images ── */
@@ -360,8 +457,36 @@ a:hover {
 /* ── Math ── */
 
 .post-content .katex-display {
+  position: relative;
   margin: 1.5rem 0;
+  padding-right: 2.5rem;
+}
+
+.post-content .katex-display > .katex {
+  max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.post-content .katex-display > .katex::-webkit-scrollbar {
+  display: none;
+}
+
+.post-content .katex-display > .katex.tall-math {
+  max-height: 75vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.post-content .katex-display > .katex.tall-math::-webkit-scrollbar {
+  width: 4px;
+}
+
+.post-content .katex-display > .katex.tall-math::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
 }
 
 /* ── Footnotes ── */
@@ -441,7 +566,7 @@ a:hover {
   line-height: 1.4;
 }
 
-.sidenote :not(pre) > code {
+.sidenote :not(pre)>code {
   font-size: 0.7rem;
 }
 
