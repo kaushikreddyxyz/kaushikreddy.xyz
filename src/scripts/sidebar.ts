@@ -1,3 +1,5 @@
+import { estimateReadingTime } from './reading-time';
+
 function initSidebar(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
@@ -12,6 +14,43 @@ function initSidebar(): void {
   sidebar.className = 'scroll-sidebar';
   sidebar.setAttribute('aria-label', 'Document outline');
 
+  // Header: title (Suisse Works) + reading-time and date (Suisse Intl).
+  const titleEl = document.querySelector<HTMLElement>('.post-header h1');
+  const dateEl = document.querySelector<HTMLTimeElement>('.post-meta time');
+  const header = document.createElement('div');
+  header.className = 'sidebar-header';
+
+  if (titleEl) {
+    const title = document.createElement('div');
+    title.className = 'sidebar-title';
+    title.textContent = titleEl.textContent || '';
+    header.appendChild(title);
+  }
+
+  const submeta = document.createElement('div');
+  submeta.className = 'sidebar-submeta';
+
+  const reading = estimateReadingTime(content.innerHTML);
+  if (reading.minutes > 0) {
+    const rt = document.createElement('span');
+    rt.className = 'sidebar-readtime';
+    rt.textContent = `${reading.short} read`;
+    submeta.appendChild(rt);
+  }
+
+  if (dateEl) {
+    const dateText = dateEl.textContent?.trim();
+    if (dateText) {
+      const date = document.createElement('span');
+      date.className = 'sidebar-date';
+      date.textContent = dateText;
+      submeta.appendChild(date);
+    }
+  }
+
+  if (submeta.childElementCount > 0) header.appendChild(submeta);
+  if (header.childElementCount > 0) sidebar.appendChild(header);
+
   const track = document.createElement('div');
   track.className = 'sidebar-track';
 
@@ -23,22 +62,15 @@ function initSidebar(): void {
   progressBar.className = 'sidebar-progress';
   track.appendChild(progressBar);
 
-  const PAD_TOP = 6;
-  const PAD_BOT = 8;
-  const USABLE = 100 - PAD_TOP - PAD_BOT;
-
-  // Line spans the full usable range — fixed in viewport space, independent
-  // of article length so the track's top/bottom never move.
-  line.style.top = `${PAD_TOP}%`;
-  line.style.height = `${USABLE}%`;
-
-  function toTrackPct(docFraction: number): number {
-    return PAD_TOP + docFraction * USABLE;
-  }
+  const PAD_TOP_PCT = 6;
+  const PAD_BOT_PCT = 8;
+  const MIN_GAP_PX = 24;
 
   interface HeadingEntry {
     el: HTMLElement;
     link: HTMLElement;
+    docTop: number;
+    pos: number;
   }
 
   const headings: HeadingEntry[] = [];
@@ -61,7 +93,7 @@ function initSidebar(): void {
     link.appendChild(label);
     track.appendChild(link);
 
-    headings.push({ el, link });
+    headings.push({ el, link, docTop: 0, pos: 0 });
 
     link.addEventListener('click', (e) => {
       e.preventDefault();
@@ -76,36 +108,96 @@ function initSidebar(): void {
   sidebar.appendChild(track);
   document.body.appendChild(sidebar);
 
+  let innerH = 0;
+  let padTopPx = 0;
+  let padBotPx = 0;
+  let docH = 0;
+
   function calculatePositions(): void {
-    const docH = document.documentElement.scrollHeight;
-    if (docH <= 0) return;
+    const windowH = window.innerHeight;
+    docH = document.documentElement.scrollHeight;
+    if (docH <= 0 || windowH <= 0) return;
+
+    padTopPx = (windowH * PAD_TOP_PCT) / 100;
+    padBotPx = (windowH * PAD_BOT_PCT) / 100;
+    const usableWindowH = windowH - padTopPx - padBotPx;
+
     headings.forEach((h) => {
-      const headingTop = h.el.getBoundingClientRect().top + window.scrollY;
-      h.link.style.top = `${toTrackPct(headingTop / docH)}%`;
+      h.docTop = h.el.getBoundingClientRect().top + window.scrollY;
+    });
+
+    // Lay out dots proportionally in visible-window space, then push apart
+    // any that would collide. If the last dot exceeds the visible bottom,
+    // the inner track grows to accommodate (sidebar then internally pans).
+    headings.forEach((h, i) => {
+      const target = padTopPx + (h.docTop / docH) * usableWindowH;
+      h.pos = i === 0 ? target : Math.max(target, headings[i - 1].pos + MIN_GAP_PX);
+    });
+
+    const lastPos = headings[headings.length - 1].pos;
+    innerH = Math.max(windowH, lastPos + padBotPx);
+
+    track.style.height = `${innerH}px`;
+    line.style.top = `${padTopPx}px`;
+    line.style.height = `${innerH - padTopPx - padBotPx}px`;
+    headings.forEach((h) => {
+      h.link.style.top = `${h.pos}px`;
     });
   }
 
+  // Piecewise-linear map: a doc-y coordinate to its inner-track pixel.
+  // Anchored at each heading dot so pbar edges land exactly on a dot when
+  // that heading is at the viewport's top/bottom.
+  function docToTrack(docPos: number): number {
+    if (headings.length === 0) return padTopPx;
+    const first = headings[0];
+    if (docPos <= first.docTop) {
+      const segLen = first.docTop;
+      const t = segLen > 0 ? Math.max(0, docPos) / segLen : 1;
+      return padTopPx + t * (first.pos - padTopPx);
+    }
+    for (let i = 0; i < headings.length - 1; i++) {
+      const a = headings[i];
+      const b = headings[i + 1];
+      if (docPos < b.docTop) {
+        const segLen = b.docTop - a.docTop;
+        const t = segLen > 0 ? (docPos - a.docTop) / segLen : 0;
+        return a.pos + t * (b.pos - a.pos);
+      }
+    }
+    const last = headings[headings.length - 1];
+    const segLen = docH - last.docTop;
+    const t = segLen > 0 ? Math.min(1, (docPos - last.docTop) / segLen) : 1;
+    return last.pos + t * (innerH - padBotPx - last.pos);
+  }
+
   function onScroll(): void {
-    const docH = document.documentElement.scrollHeight;
     const vpH = window.innerHeight;
     const scrollTop = window.scrollY;
 
     const highlightThreshold = vpH * 0.15;
     let activeIdx = 0;
     headings.forEach((h, i) => {
-      if (h.el.getBoundingClientRect().top <= highlightThreshold) activeIdx = i;
+      if (h.docTop - scrollTop <= highlightThreshold) activeIdx = i;
     });
     headings.forEach((h, i) => {
       h.link.classList.toggle('active', i === activeIdx);
     });
 
-    if (docH <= 0) return;
-    // Pbar is the scrollbar thumb: top = top-of-viewport in doc,
-    // height = fraction of doc currently visible.
-    const pbarTopPct = toTrackPct(scrollTop / docH);
-    const pbarHeightPct = Math.max(Math.min(1, vpH / docH) * USABLE, 2);
-    progressBar.style.top = `${pbarTopPct}%`;
-    progressBar.style.height = `${pbarHeightPct}%`;
+    if (docH <= 0 || innerH <= 0) return;
+
+    const pbarTop = docToTrack(scrollTop);
+    const pbarBot = docToTrack(scrollTop + vpH);
+    progressBar.style.top = `${pbarTop}px`;
+    progressBar.style.height = `${Math.max(pbarBot - pbarTop, 2)}px`;
+
+    // Pan the inner track linearly with page scroll so the track's visible
+    // top locks to the window top at scrollTop=0 and its visible bottom
+    // locks to the window bottom at scrollTop=max.
+    const scrollable = Math.max(0, innerH - vpH);
+    const scrollDenom = Math.max(1, docH - vpH);
+    const pageFrac = Math.min(1, Math.max(0, scrollTop / scrollDenom));
+    track.style.transform = `translateY(${-pageFrac * scrollable}px)`;
   }
 
   function checkVisibility(): void {

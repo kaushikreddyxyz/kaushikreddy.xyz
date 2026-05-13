@@ -600,10 +600,44 @@ a:hover {
 }
 
 .sidebar-track {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 800px;
   pointer-events: none;
+  will-change: transform;
+}
+
+.sidebar-header {
+  position: absolute;
+  top: 2rem;
+  left: 28px;
+  max-width: var(--sidebar-safe-width, 200px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.sidebar-title {
+  font-family: var(--heading);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--text);
+  margin: 0 0 0.4rem;
+}
+
+.sidebar-submeta {
+  font-family: var(--font);
+  font-size: 0.7rem;
+  color: var(--muted);
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.sidebar-date {
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-line {
@@ -620,7 +654,6 @@ a:hover {
   width: 1px;
   background: var(--muted);
   z-index: 1;
-  transition: top 80ms ease-out;
 }
 
 .sidebar-item {
