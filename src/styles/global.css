@@ -392,15 +392,29 @@ a:hover {
 
 .post-content pre.long-code {
   white-space: pre;
-  overflow-x: auto;
   max-height: 40rem;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
 
-.post-content pre.long-code .copy-button {
-  position: sticky;
+.post-content pre.long-code::-webkit-scrollbar {
+  width: 4px;
+}
+
+.post-content pre.long-code::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.code-wrapper {
+  position: relative;
+}
+
+.code-wrapper .copy-button {
+  position: absolute;
   top: 0.5rem;
-  float: right;
+  right: 0.5rem;
 }
 
 .post-content pre code {
@@ -426,12 +440,14 @@ a:hover {
 }
 
 .post-content pre:hover .copy-button,
+.post-content .code-wrapper:hover .copy-button,
 .post-content .katex-display:hover .copy-button-math {
   opacity: 1;
 }
 
 .copy-button.copied,
 .post-content pre:hover .copy-button.copied,
+.post-content .code-wrapper:hover .copy-button.copied,
 .post-content .katex-display:hover .copy-button.copied {
   opacity: 1;
   animation: checkin 300ms ease;
@@ -474,13 +490,12 @@ a:hover {
 
 .post-content .katex-display > .katex.tall-math {
   max-height: 75vh;
-  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
 }
 
 .post-content .katex-display > .katex.tall-math::-webkit-scrollbar {
+  display: block;
   width: 4px;
 }
 

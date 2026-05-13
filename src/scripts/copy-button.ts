@@ -31,7 +31,15 @@ export function initCopyButtons() {
       }
     });
 
-    pre.appendChild(button);
+    if (pre.classList.contains('long-code')) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'code-wrapper';
+      pre.parentNode!.insertBefore(wrapper, pre);
+      wrapper.appendChild(pre);
+      wrapper.appendChild(button);
+    } else {
+      pre.appendChild(button);
+    }
   });
 
   document.querySelectorAll('.post-content .katex-display').forEach((mathBlock) => {
