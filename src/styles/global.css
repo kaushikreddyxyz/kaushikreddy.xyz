@@ -958,24 +958,45 @@ a:hover {
   flex-direction: column;
 }
 
-.kbar-chips {
+.kbar-inputrow {
   display: flex;
-  gap: 0.4rem;
   flex-wrap: wrap;
-  padding: 0.5rem 1.15rem 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.85rem 1.15rem 0.75rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.kbar-chips:empty {
-  display: none;
+.kbar-chiprow {
+  display: contents;
 }
 
 .kbar-chip {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 0.35rem;
-  padding: 0.05rem 0.45rem;
+  padding: 0.08rem 0.3rem 0.08rem 0.5rem;
   background: color-mix(in srgb, var(--accent) 6%, transparent);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+
+.kbar-chip button {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0 0.1rem;
+  line-height: 1;
+}
+
+.kbar-chip button:hover {
+  opacity: 1;
 }
 
 .kbar-progress {
@@ -1011,8 +1032,9 @@ a:hover {
   font-family: var(--font);
   font-size: 1.05rem;
   color: var(--text);
-  padding: 1rem 1.15rem 0.85rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0;
+  flex: 1;
+  min-width: 10rem;
 }
 
 .kbar-input::placeholder {

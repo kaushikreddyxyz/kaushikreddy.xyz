@@ -2,15 +2,20 @@
 //
 // Retrieval is two-stage: a Model2Vec semantic pass over every chunk
 // (static embeddings, sub-ms) retrieves candidates, then a rerank stage
-// combines BM25-with-IDF, exact-phrase and title boosts over the top
-// candidates. Lexical BM25 is available the moment the small index
-// arrives; the ~7.7MB int8 model lazy-loads in the background and
-// upgrades results in place (progress bar while it downloads).
+// combines BM25-with-IDF (with light stemming for plural/typo
+// tolerance), exact-phrase and title boosts. Lexical BM25 works the
+// moment the small index arrives; the ~7.7MB int8 model lazy-loads in
+// the background and upgrades results in place.
 //
-// Query language: plain text, stackable with
-//   #tag                       filter by tag
-//   @blog @notes @research …   scope to a section
-//   @x @gh @lw @hf @scholar    search my presence elsewhere (opens site)
+// Confidence rings show CALIBRATED similarity: the index carries the
+// corpus's own cross-document (lo) and same-document (hi) cosine
+// anchors, and scores map linearly between them — so weak queries show
+// genuinely low numbers instead of "best hit = 100".
+//
+// Filters are committed chips (Zen-browser style): typing "@" or "#"
+// offers completions, and only a SELECTED completion becomes a chip
+// that stratifies the search — otherwise @/# text is treated as plain
+// text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
 
 interface Entry {
@@ -32,7 +37,7 @@ interface Model {
   dims: number;
 }
 
-let index: { dims: number; entries: Entry[] } | null = null;
+let index: { dims: number; calib?: { lo: number; hi: number }; entries: Entry[] } | null = null;
 let model: Model | null = null;
 let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
@@ -98,7 +103,7 @@ async function loadModel(): Promise<void> {
   onModelProgress();
 }
 
-// ── query language ──
+// ── filters (committed chips) ──
 
 const INTERNAL_SCOPES = ['blog', 'notes', 'research', 'now', 'home'];
 const EXTERNAL: Record<string, { name: string; profile: string; search: (q: string) => string }> = {
@@ -135,40 +140,23 @@ const EXTERNAL: Record<string, { name: string; profile: string; search: (q: stri
   },
 };
 
-interface Parsed {
-  scopes: string[];
-  tags: string[];
-  external: string | null;
-  text: string;
-  pendingToken: string | null; // trailing "@..." / "#..." being typed
+interface Chip {
+  kind: 'scope' | 'tag' | 'external';
+  value: string;
 }
 
-function parseQuery(raw: string): Parsed {
-  const endsWithSpace = /\s$/.test(raw);
-  const tokens = raw.trim().split(/\s+/).filter(Boolean);
-  const scopes: string[] = [];
-  const tags: string[] = [];
-  const textParts: string[] = [];
-  let external: string | null = null;
-  let pendingToken: string | null = null;
+let chips: Chip[] = [];
 
-  tokens.forEach((tok, i) => {
-    const isLast = i === tokens.length - 1;
-    if (tok.startsWith('@')) {
-      const key = tok.slice(1).toLowerCase();
-      if (INTERNAL_SCOPES.includes(key)) scopes.push(key);
-      else if (EXTERNAL[key]) external = key;
-      else if (isLast && !endsWithSpace) pendingToken = tok;
-      else textParts.push(tok.slice(1));
-    } else if (tok.startsWith('#')) {
-      const tag = tok.slice(1).toLowerCase();
-      if (isLast && !endsWithSpace) pendingToken = tok;
-      else if (tag) tags.push(tag);
-    } else {
-      textParts.push(tok);
-    }
-  });
-  return { scopes, tags, external, text: textParts.join(' '), pendingToken };
+function addChip(chip: Chip): void {
+  if (chip.kind === 'external') chips = chips.filter((c) => c.kind !== 'external');
+  if (!chips.some((c) => c.kind === chip.kind && c.value === chip.value)) chips.push(chip);
+}
+
+// The trailing token, only if it looks like a filter being typed.
+function pendingToken(raw: string): string | null {
+  if (/\s$/.test(raw)) return null;
+  const last = raw.split(/\s+/).pop() || '';
+  return last.startsWith('@') || last.startsWith('#') ? last : null;
 }
 
 function sectionOf(e: Entry): string {
@@ -183,17 +171,37 @@ function terms(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
 }
 
-function tf(entry: Entry, term: string): number {
+// Light stemming so plurals and simple suffixes still match.
+function stemOf(t: string): string | null {
+  if (t.length < 5) return null;
+  if (t.endsWith('ing')) return t.slice(0, -3);
+  if (t.endsWith('es')) return t.slice(0, -2);
+  if (t.endsWith('s') || t.endsWith('d')) return t.slice(0, -1);
+  return null;
+}
+
+function countHits(x: string, term: string, cap = 8): number {
   let hits = 0;
   let at = -1;
-  while (hits < 8 && (at = entry.x.indexOf(term, at + 1)) !== -1) hits++;
+  while (hits < cap && (at = x.indexOf(term, at + 1)) !== -1) hits++;
   return hits;
+}
+
+function tf(entry: Entry, term: string): number {
+  const direct = countHits(entry.x, term);
+  const stem = stemOf(term);
+  if (!stem) return direct;
+  return Math.max(direct, 0.85 * countHits(entry.x, stem));
 }
 
 function bm25(entries: Entry[], qTerms: string[]): number[] {
   const N = entries.length;
   const idf = qTerms.map((term) => {
-    const df = entries.reduce((n, e) => n + (e.x.includes(term) ? 1 : 0), 0);
+    const stem = stemOf(term);
+    const df = entries.reduce(
+      (n, e) => n + (e.x.includes(term) || (stem !== null && e.x.includes(stem)) ? 1 : 0),
+      0
+    );
     return Math.log(1 + (N - df + 0.5) / (df + 0.5));
   });
   return entries.map((e) => {
@@ -206,10 +214,15 @@ function bm25(entries: Entry[], qTerms: string[]): number[] {
   });
 }
 
+function calibrate(cosRaw: number): number {
+  const { lo, hi } = index?.calib || { lo: 0.15, hi: 0.55 };
+  return Math.min(1, Math.max(0, (cosRaw - lo) / (hi - lo)));
+}
+
 interface Result {
   entry: Entry;
   score: number;
-  conf: number | null;
+  conf: number | null; // calibrated absolute confidence, null if lexical-only
 }
 
 function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
@@ -219,7 +232,6 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
   if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
   if (pool.length === 0) return [];
   if (!text) {
-    // filters only: list the filtered set (page intros first)
     const seen = new Set<string>();
     return pool
       .filter((e) => {
@@ -236,7 +248,7 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
   const lex = bm25(pool, qTerms);
   const maxLex = Math.max(...lex, 1e-6);
 
-  let ranked: { e: Entry; score: number }[];
+  let ranked: { e: Entry; score: number; cos: number | null }[];
   if (model && modelState === 'ready') {
     const qv = embed(model, text);
     const sem = pool.map((e) => {
@@ -246,23 +258,22 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
       return dot / 127;
     });
     const maxSem = Math.max(...sem, 1e-6);
-    // Stage 1: retrieve top candidates by semantic similarity.
     const order = pool.map((_, i) => i).sort((a, b) => sem[b] - sem[a]).slice(0, 20);
-    // Stage 2: rerank candidates with BM25 + phrase + title boosts.
     const phrase = text.trim().toLowerCase();
     ranked = order.map((i) => {
       const e = pool[i];
       let s = 0.62 * Math.max(0, sem[i] / maxSem) + 0.28 * (lex[i] / maxLex);
       if (qTerms.length >= 2 && e.x.includes(phrase)) s += 0.1;
       if (qTerms.some((t) => e.t.toLowerCase().includes(t))) s += 0.06;
-      return { e, score: s };
+      return { e, score: s, cos: sem[i] };
     });
   } else {
-    ranked = pool.map((e, i) => ({ e, score: lex[i] / maxLex })).filter((r) => r.score > 0);
+    ranked = pool
+      .map((e, i) => ({ e, score: lex[i] / maxLex, cos: null }))
+      .filter((r) => r.score > 0);
   }
 
   ranked.sort((a, b) => b.score - a.score);
-  const maxScore = ranked.length ? ranked[0].score : 1;
   const seen = new Set<string>();
   const out: Result[] = [];
   for (const r of ranked) {
@@ -272,7 +283,7 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
     out.push({
       entry: r.e,
       score: r.score,
-      conf: model && modelState === 'ready' ? r.score / maxScore : null,
+      conf: r.cos !== null ? calibrate(r.cos) : null,
     });
     if (out.length === 5) break;
   }
@@ -291,14 +302,14 @@ const QUICK = [
 type Row =
   | { kind: 'nav'; u: string }
   | { kind: 'external'; url: string }
-  | { kind: 'complete'; completion: string };
+  | { kind: 'commit'; chip: Chip };
 
 let overlay: HTMLDivElement | null = null;
 let input: HTMLInputElement;
 let list: HTMLUListElement;
 let statusEl: HTMLDivElement;
 let progressEl: HTMLDivElement;
-let chipsEl: HTMLDivElement;
+let chipsEl: HTMLSpanElement;
 let open = false;
 let active = 0;
 let current: Row[] = [];
@@ -323,9 +334,9 @@ function ring(conf: number): string {
   const pct = Math.round(conf * 100);
   const r = 11;
   const C = 2 * Math.PI * r;
-  // Mirror + rotate so the arc starts at 12 o'clock and fills
-  // counterclockwise.
-  return `<span class="kbar-conf" title="relative confidence ${pct}%">
+  // Mirror + rotate: the arc starts at 12 o'clock and fills
+  // counterclockwise in proportion to confidence.
+  return `<span class="kbar-conf" title="calibrated similarity ${pct}%">
     <svg viewBox="0 0 26 26" aria-label="confidence ${pct}%">
       <circle class="ring-bg" cx="13" cy="13" r="${r}"></circle>
       <circle class="ring-fg" cx="13" cy="13" r="${r}"
@@ -336,6 +347,23 @@ function ring(conf: number): string {
   </span>`;
 }
 
+function chipLabel(c: Chip): string {
+  return c.kind === 'tag' ? `#${c.value}` : `@${c.value}`;
+}
+
+function renderChips(): void {
+  chipsEl.innerHTML = chips
+    .map(
+      (c, i) =>
+        `<span class="kbar-chip kbar-chip-live${c.kind === 'external' ? ' is-ext' : ''}">${esc(
+          chipLabel(c)
+        )}${c.kind === 'external' ? ' ↗' : ''}<button type="button" data-chip="${i}" aria-label="Remove ${esc(
+          chipLabel(c)
+        )}">×</button></span>`
+    )
+    .join('');
+}
+
 function buildUI(): void {
   if (overlay) return;
   overlay = document.createElement('div');
@@ -343,22 +371,33 @@ function buildUI(): void {
   overlay.innerHTML = `
     <div class="kbar" role="dialog" aria-modal="true" aria-label="Search">
       <div class="kbar-progress"><span></span></div>
-      <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
-             placeholder="Search — try #tag, @notes, or @gh…" aria-label="Search" />
-      <div class="kbar-chips"></div>
+      <div class="kbar-inputrow">
+        <span class="kbar-chiprow"></span>
+        <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Search — try #tag, @notes, or @gh…" aria-label="Search" />
+      </div>
       <div class="kbar-status" aria-live="polite"></div>
       <ul class="kbar-results" role="listbox"></ul>
-      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>esc close</span><span>@ scope</span><span># tag</span></div>
+      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit filter</span><span>esc close</span></div>
     </div>`;
   document.body.appendChild(overlay);
   input = overlay.querySelector('.kbar-input')!;
   list = overlay.querySelector('.kbar-results')!;
   statusEl = overlay.querySelector('.kbar-status')!;
   progressEl = overlay.querySelector('.kbar-progress')!;
-  chipsEl = overlay.querySelector('.kbar-chips')!;
+  chipsEl = overlay.querySelector('.kbar-chiprow')!;
 
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
+  });
+  chipsEl.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
+    if (btn) {
+      chips.splice(Number(btn.dataset.chip), 1);
+      renderChips();
+      render();
+      input.focus();
+    }
   });
   let deb: ReturnType<typeof setTimeout>;
   input.addEventListener('input', () => {
@@ -376,20 +415,36 @@ function buildUI(): void {
       }
     } else if (e.key === 'Enter' && current[active]) {
       activateRow(current[active], e.metaKey || e.ctrlKey);
-    } else if (e.key === 'Tab' && current[active]?.kind === 'complete') {
+    } else if (e.key === 'Tab') {
+      const firstCommit = current.findIndex((r) => r.kind === 'commit');
+      if (firstCommit !== -1) {
+        e.preventDefault();
+        activateRow(current[active]?.kind === 'commit' ? current[active] : current[firstCommit], false);
+      }
+    } else if (
+      e.key === 'Backspace' &&
+      input.selectionStart === 0 &&
+      input.selectionEnd === 0 &&
+      chips.length
+    ) {
       e.preventDefault();
-      activateRow(current[active], false);
+      chips.pop();
+      renderChips();
+      render();
     }
   });
 }
 
 function activateRow(row: Row, newTab: boolean): void {
-  if (row.kind === 'complete') {
+  if (row.kind === 'commit') {
+    addChip(row.chip);
+    // remove the pending token from the input
     const parts = input.value.split(/\s+/);
-    parts[parts.length - 1] = row.completion;
-    input.value = parts.join(' ') + ' ';
-    input.focus();
+    parts.pop();
+    input.value = parts.join(' ') + (parts.length ? ' ' : '');
+    renderChips();
     render();
+    input.focus();
     return;
   }
   if (row.kind === 'external') {
@@ -397,7 +452,6 @@ function activateRow(row: Row, newTab: boolean): void {
     closePalette();
     return;
   }
-  // internal navigation: remember target so the destination flashes
   try {
     sessionStorage.setItem('kbar-flash', row.u);
   } catch {}
@@ -419,12 +473,14 @@ function paintActive(): void {
   input.setAttribute('aria-activedescendant', `kbar-opt-${active}`);
 }
 
-function statusText(): string {
-  if (modelState === 'ready') return 'Semantic search';
-  if (modelState === 'loading')
-    return `Keyword search — semantic model loading ${Math.round(modelProgress * 100)}%`;
-  if (modelState === 'failed') return 'Keyword search';
-  return 'Keyword search — semantic model queued';
+function statusText(extra = ''): string {
+  let base: string;
+  if (modelState === 'ready') base = 'Semantic search';
+  else if (modelState === 'loading')
+    base = `Keyword search — semantic model loading ${Math.round(modelProgress * 100)}%`;
+  else if (modelState === 'failed') base = 'Keyword search';
+  else base = 'Keyword search — semantic model queued';
+  return base + extra;
 }
 
 function onModelProgress(): void {
@@ -437,7 +493,7 @@ function onModelProgress(): void {
   } else {
     progressEl.classList.remove('determinate');
     bar.style.width = '';
-    if (modelState === 'ready' && input.value.trim()) render();
+    if (modelState === 'ready' && (input.value.trim() || chips.length)) render();
   }
 }
 
@@ -461,73 +517,96 @@ function rowHTML(i: number, title: string, snippet: string, right: string, crumb
 
 function render(): void {
   const raw = input.value;
-  const parsed = parseQuery(raw);
+  const pending = pendingToken(raw);
+  // Text = everything typed except a filter-in-progress; uncommitted @/#
+  // tokens elsewhere are treated as plain text.
+  const text = (pending ? raw.slice(0, raw.length - pending.length) : raw)
+    .replace(/[@#]/g, ' ')
+    .trim();
+  const scopes = chips.filter((c) => c.kind === 'scope').map((c) => c.value);
+  const tags = chips.filter((c) => c.kind === 'tag').map((c) => c.value);
+  const externalChip = chips.find((c) => c.kind === 'external');
+
   active = 0;
   const rows: Row[] = [];
   const html: string[] = [];
 
-  chipsEl.innerHTML = [
-    ...parsed.scopes.map((s) => `<span class="kbar-chip">@${esc(s)}</span>`),
-    ...parsed.tags.map((t) => `<span class="kbar-chip">#${esc(t)}</span>`),
-    ...(parsed.external ? [`<span class="kbar-chip">@${esc(parsed.external)} ↗</span>`] : []),
-  ].join('');
-
-  // completion suggestions while typing @… or #…
-  if (parsed.pendingToken) {
-    const pen = parsed.pendingToken;
-    if (pen.startsWith('@')) {
-      const part = pen.slice(1).toLowerCase();
+  // completion suggestions for a filter being typed
+  if (pending) {
+    if (pending.startsWith('@')) {
+      const part = pending.slice(1).toLowerCase();
       const cands = [
-        ...INTERNAL_SCOPES.map((s) => ({ c: `@${s}`, d: `Search ${s} only` })),
-        ...Object.entries(EXTERNAL).map(([k, v]) => ({ c: `@${k}`, d: `Search my ${v.name}` })),
-      ].filter((x) => x.c.slice(1).startsWith(part));
-      cands.slice(0, 7).forEach((x, i) => {
-        rows.push({ kind: 'complete', completion: x.c });
-        html.push(rowHTML(i, `<span class="kbar-cmd">${esc(x.c)}</span>`, esc(x.d), '<span class="kbar-kind">tab</span>'));
+        ...INTERNAL_SCOPES.map((s) => ({
+          chip: { kind: 'scope', value: s } as Chip,
+          d: `Search ${s} only`,
+        })),
+        ...Object.entries(EXTERNAL).map(([k, v]) => ({
+          chip: { kind: 'external', value: k } as Chip,
+          d: `Search my ${v.name}`,
+        })),
+      ].filter((x) => x.chip.value.startsWith(part));
+      cands.slice(0, 7).forEach((x) => {
+        rows.push({ kind: 'commit', chip: x.chip });
+        html.push(
+          rowHTML(
+            rows.length - 1,
+            `<span class="kbar-cmd">${esc(chipLabel(x.chip))}</span>`,
+            esc(x.d),
+            '<span class="kbar-kind">tab</span>'
+          )
+        );
       });
     } else {
-      const part = pen.slice(1).toLowerCase();
+      const part = pending.slice(1).toLowerCase();
       knownTags()
         .filter((t) => t.startsWith(part))
         .slice(0, 7)
-        .forEach((t, i) => {
-          rows.push({ kind: 'complete', completion: `#${t}` });
-          html.push(rowHTML(i, `<span class="kbar-cmd">#${esc(t)}</span>`, 'Filter by tag', '<span class="kbar-kind">tab</span>'));
+        .forEach((t) => {
+          rows.push({ kind: 'commit', chip: { kind: 'tag', value: t } });
+          html.push(
+            rowHTML(
+              rows.length - 1,
+              `<span class="kbar-cmd">#${esc(t)}</span>`,
+              'Filter by tag',
+              '<span class="kbar-kind">tab</span>'
+            )
+          );
         });
     }
   }
 
-  // external command action
-  if (parsed.external && !parsed.pendingToken) {
-    const ext = EXTERNAL[parsed.external];
-    const url = parsed.text ? ext.search(parsed.text) : ext.profile;
+  // external chip: action row using the free text
+  if (externalChip) {
+    const ext = EXTERNAL[externalChip.value];
+    const url = text ? ext.search(text) : ext.profile;
     rows.push({ kind: 'external', url });
     html.push(
       rowHTML(
         rows.length - 1,
-        `${parsed.text ? `Search ${esc(ext.name)} for “${esc(parsed.text)}”` : `Open my ${esc(ext.name)}`}`,
+        text ? `Search ${esc(ext.name)} for “${esc(text)}”` : `Open my ${esc(ext.name)}`,
         esc(url),
         '<span class="kbar-kind">↗</span>'
       )
     );
   }
 
-  const noQueryAtAll = !raw.trim();
-  if (noQueryAtAll) {
+  let weak = false;
+  if (!raw.trim() && chips.length === 0) {
     QUICK.forEach((r) => {
       rows.push({ kind: 'nav', u: r.u });
       html.push(rowHTML(rows.length - 1, esc(r.t), esc(r.s), '<span class="kbar-kind">page</span>'));
     });
-  } else if (!parsed.pendingToken && (parsed.text || parsed.scopes.length || parsed.tags.length)) {
+  } else if (!externalChip && (text || scopes.length || tags.length)) {
     if (!index) {
       html.push('<li class="kbar-empty">Loading index…</li>');
       loadIndex().then(() => open && render());
     } else {
-      const results = runSearch(parsed.text, parsed.scopes, parsed.tags);
-      const qTerms = terms(parsed.text);
+      const results = runSearch(text, scopes, tags);
+      const qTerms = terms(text);
       if (results.length === 0 && rows.length === 0) {
         html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
       }
+      weak = results.length > 0 && results[0].conf !== null && results[0].conf < 0.3;
       results.forEach((r) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
@@ -545,7 +624,7 @@ function render(): void {
 
   current = rows;
   list.innerHTML = html.join('');
-  statusEl.textContent = statusText();
+  statusEl.textContent = statusText(weak ? ' — weak matches' : '');
   progressEl.classList.remove('busy');
   Array.from(list.children).forEach((li, i) => {
     li.addEventListener('mouseenter', () => {
@@ -571,12 +650,12 @@ function flashTarget(u: string): void {
 }
 
 try {
-  const pending = sessionStorage.getItem('kbar-flash');
-  if (pending) {
-    const [path] = pending.split('#');
+  const pendingFlash = sessionStorage.getItem('kbar-flash');
+  if (pendingFlash) {
+    const [path] = pendingFlash.split('#');
     if (path === location.pathname) {
       sessionStorage.removeItem('kbar-flash');
-      setTimeout(() => flashTarget(pending), 150);
+      setTimeout(() => flashTarget(pendingFlash), 150);
     }
   }
 } catch {}
@@ -589,6 +668,8 @@ function openPalette(): void {
   overlay!.classList.add('open');
   document.body.style.overflow = 'hidden';
   input.value = '';
+  chips = [];
+  renderChips();
   render();
   input.focus();
   loadIndex();
@@ -625,9 +706,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Lazy warm-up: fetch the small index soon after landing; start the model
-// download only once the browser is idle so it never competes with page
-// load. Respect Data Saver: then the model only downloads on palette open.
 const idle = (fn: () => void, timeout: number) =>
   'requestIdleCallback' in window
     ? (window as any).requestIdleCallback(fn, { timeout })

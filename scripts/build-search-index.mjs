@@ -118,7 +118,55 @@ for await (const file of htmlFiles(DIST)) {
   }
 }
 
-const index = { dims: model.dims, entries };
+// Confidence calibration: anchor the score scale to this corpus's own
+// similarity distributions — cross-document pairs approximate "unrelated"
+// (lo) and adjacent same-document chunks approximate "clearly related"
+// (hi). The client maps a query-chunk cosine linearly between them, so
+// displayed confidence is absolute-ish, not relative to the top hit.
+const byDoc = new Map();
+for (const e of entries) {
+  const doc = e.u.split("#")[0];
+  if (!byDoc.has(doc)) byDoc.set(doc, []);
+  const b = Buffer.from(e.v, "base64");
+  byDoc.get(doc).push(new Int8Array(b.buffer, b.byteOffset, b.length));
+}
+const cos = (a, b) => {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d += a[i] * b[i];
+  return d / (127 * 127);
+};
+const same = [];
+for (const vecs of byDoc.values()) {
+  for (let i = 1; i < vecs.length; i++) same.push(cos(vecs[i - 1], vecs[i]));
+}
+const docs = [...byDoc.entries()];
+const cross = [];
+let seed = 42;
+const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+for (let n = 0; n < 2000 && docs.length > 1; n++) {
+  const a = docs[Math.floor(rand() * docs.length)];
+  let b = docs[Math.floor(rand() * docs.length)];
+  if (a[0] === b[0]) continue;
+  const va = a[1][Math.floor(rand() * a[1].length)];
+  const vb = b[1][Math.floor(rand() * b[1].length)];
+  cross.push(cos(va, vb));
+}
+const q = (arr, p) => {
+  const s = [...arr].sort((x, y) => x - y);
+  return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0;
+};
+let lo = q(cross, 0.5);
+let hi = q(same, 0.75);
+if (!(hi > lo + 0.05)) {
+  lo = 0.15;
+  hi = 0.55;
+}
+console.log(
+  `calibration: lo=${lo.toFixed(3)} (cross-doc median), hi=${hi.toFixed(3)} (same-doc p75), ` +
+    `${same.length} same / ${cross.length} cross pairs`
+);
+
+const index = { dims: model.dims, calib: { lo: +lo.toFixed(4), hi: +hi.toFixed(4) }, entries };
 const json = JSON.stringify(index);
 await mkdir(join(DIST, "search"), { recursive: true });
 await writeFile(join(DIST, "search", "index.json"), json);
