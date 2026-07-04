@@ -1011,7 +1011,7 @@ $$
 \end{pmatrix}
 $$
 
-### Extremely Tall Display Math (should get a vertical scrollbar at 75vh)
+## Extremely Tall Display Math (should get a vertical scrollbar at 75vh)
 
 $$
 f(\mathbf{x}, \theta) = \begin{cases}
@@ -1057,7 +1057,7 @@ f(\mathbf{x}, \theta) = \begin{cases}
 \end{cases}
 $$
 
-### Short Code Block (should wrap, no scrollbar)
+#### Short Code Block (should wrap, no scrollbar)
 
 ```python
 # print(f"LR at step 50000: {cosine_schedule(50000, train_config.warmup_steps, train_config.learning_rate):.6f}")
@@ -1073,7 +1073,7 @@ print([fibonacci(i) for i in range(20)])
 # print(f"LR at step 50000: {cosine_schedule(50000, train_config.warmup_steps, train_config.learning_rate):.6f}")
 ```
 
-### Long Code Block (30+ lines, should scroll)
+#### Long Code Block (30+ lines, should scroll)
 
 ```python
 import numpy as np

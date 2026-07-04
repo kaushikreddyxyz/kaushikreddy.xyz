@@ -7,9 +7,17 @@ interface Props {
   pubDate: Date;
   updatedDate?: Date;
   tags?: string[];
+  sidebarCompression?: "auto" | number;
 }
 
-const { title, description, pubDate, updatedDate, tags = [] } = Astro.props;
+const {
+  title,
+  description,
+  pubDate,
+  updatedDate,
+  tags = [],
+  sidebarCompression = "auto",
+} = Astro.props;
 const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
 ---
 
@@ -32,7 +40,7 @@ const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
         </div>
       )}
     </header>
-    <div class="post-content">
+    <div class="post-content" data-sidebar-compression={String(sidebarCompression)}>
       <slot />
     </div>
   </article>
