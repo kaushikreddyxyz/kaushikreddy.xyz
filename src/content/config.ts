@@ -17,4 +17,19 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+// Standalone pages (home, now, …): each page is a wrapper over one .md file.
+const pages = defineCollection({
+  type: "content",
+  schema: z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    updated: z.coerce.date().optional(),
+    name: z.string().optional(),
+    portrait: z.string().optional(),
+    social: z
+      .array(z.object({ label: z.string(), url: z.string() }))
+      .default([]),
+  }),
+});
+
+export const collections = { blog, pages };

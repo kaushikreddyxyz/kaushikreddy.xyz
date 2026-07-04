@@ -1,0 +1,27 @@
+---
+import { getEntry, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+
+const now = await getEntry("pages", "now");
+if (!now) throw new Error("Missing src/content/pages/now.md");
+const { Content } = await render(now);
+const formatDate = (dt: Date): string => dt.toISOString().slice(0, 10);
+---
+
+<Base title={`${now.data.title} — Kaushik Reddy`} description={now.data.description}>
+  <article class="page">
+    <header class="page-header">
+      <h1>{now.data.title}</h1>
+      {
+        now.data.updated && (
+          <p class="page-updated">
+            Updated <time datetime={now.data.updated.toISOString()}>{formatDate(now.data.updated)}</time>
+          </p>
+        )
+      }
+    </header>
+    <div class="post-content page-content">
+      <Content />
+    </div>
+  </article>
+</Base>

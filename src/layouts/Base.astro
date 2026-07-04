@@ -28,6 +28,7 @@ const path = Astro.url.pathname;
           <a class="site-name" href="/">Kaushik Reddy</a>
           <div class="nav-links">
             <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
+            <a href="/now" class:list={[{ active: path.startsWith("/now") }]}>Now</a>
           </div>
         </nav>
       </header>

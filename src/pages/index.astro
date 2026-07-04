@@ -1,20 +1,29 @@
 ---
+import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
+import SocialIcons from "../components/SocialIcons.astro";
+
+const home = await getEntry("pages", "home");
+if (!home) throw new Error("Missing src/content/pages/home.md");
+const { Content } = await render(home);
+const d = home.data;
 ---
 
-<Base title="Kaushik Reddy" description="AI safety researcher working on mechanistic interpretability.">
-  <section class="hero">
-    <h1>Kaushik Reddy</h1>
-    <p class="hero-text">
-      Researcher working on <strong>AI safety</strong> and <strong>mechanistic
-      interpretability</strong> — trying to understand how neural networks
-      represent and process information internally so we can build AI systems
-      that are transparent and trustworthy.
-    </p>
-    <div class="hero-links">
-      <a href="/blog">Blog</a>
-      <a href="https://github.com/kaushikreddyxyz" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://scholar.google.com" target="_blank" rel="noopener">Scholar</a>
+<Base title={d.title} description={d.description}>
+  <section class="home">
+    <div class="home-head">
+      {d.portrait && <img class="portrait" src={d.portrait} alt={d.name} />}
+      <div class="home-id">
+        <h1>{d.name}</h1>
+        <SocialIcons links={d.social} />
+      </div>
     </div>
+    <div class="home-bio">
+      <Content />
+    </div>
+    <nav class="home-nav" aria-label="Site sections">
+      <a href="/blog">Writing</a>
+      <a href="/now">Now</a>
+    </nav>
   </section>
 </Base>
