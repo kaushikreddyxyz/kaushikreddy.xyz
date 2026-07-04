@@ -59,9 +59,17 @@ Everything content-editable via .md files. Filler content OK for now.
       header/hover-labels stay; confidence bars stay. Round 2 verdict:
       CONVERGED; applied its 4 polish items (accent footnote refs, LW mark
       weight, warm scrim, Now date format).
-- [ ] Phase 5 (next session): real content (bio, links, portrait, now),
-      deploy pipeline check (public/fonts gitignored — copy on deploy),
-      optional: OG/social meta, RSS, favicon, 404 page, sitemap.
+- [x] Phase 5 (v2, commit 7f6054d): white/Obsidian theme; IA = Home,
+      Notes, Blog, Research (+Now, 404); real usernames @kaushikreddyxyz;
+      also-on icon rows; search v2 (rerank stage, #tag/@scope/@external
+      commands + typeahead, bold matches, blur scrim, CCW confidence
+      rings, arrival flash); font lab (Cmd+Shift+F / ?fonts); Astro hover
+      prefetch; lazy content images.
+- [ ] Phase 6 (next): pick fonts via lab and bake choice into tokens;
+      LQIP/multi-res image pipeline once real images exist; real content
+      (bio/portrait/now/papers PDFs); OG meta, RSS, favicon, sitemap;
+      deploy pipeline (public/fonts gitignored — copy on deploy);
+      design-critic round 3 on the white theme.
 
 ## Open questions for Kaushik (non-blocking, filler used meanwhile)
 
