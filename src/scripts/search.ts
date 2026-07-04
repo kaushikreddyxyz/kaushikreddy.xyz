@@ -139,11 +139,17 @@ function runSearch(query: string): Result[] {
   let results: Result[];
   if (sem) {
     const maxSem = Math.max(...sem, 1e-6);
+    // conf displays the blended score normalized to the top hit, so the
+    // shown confidences are monotone with the displayed order.
+    const blended = scored.map(
+      (r) => 0.75 * Math.max(0, r.sem! / maxSem) + 0.25 * r.lex
+    );
+    const maxBlend = Math.max(...blended, 1e-6);
     results = scored
-      .map((r) => ({
+      .map((r, i) => ({
         entry: r.entry,
-        score: 0.75 * Math.max(0, r.sem! / maxSem) + 0.25 * r.lex,
-        conf: Math.max(0, r.sem! / maxSem),
+        score: blended[i],
+        conf: blended[i] / maxBlend,
       }))
       .filter((r) => r.score > 0.05);
   } else {
@@ -298,7 +304,7 @@ function render(): void {
             </div>
             ${
               conf !== null
-                ? `<span class="kbar-conf" title="relative similarity"><i style="width:${conf}%"></i><em>${conf}</em></span>`
+                ? `<span class="kbar-conf" title="relative confidence ${conf}%" aria-label="relative confidence ${conf}%"><i style="width:${conf}%"></i></span>`
                 : ''
             }
           </li>`;

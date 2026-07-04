@@ -43,12 +43,25 @@ Everything content-editable via .md files. Filler content OK for now.
 
 - [x] Phase 0: blog reading experience (sidebar invariants, Gambetta,
       copy buttons) — committed febc289.
-- [ ] Phase 1: pages-as-md architecture + front page + now page + icons +
-      placeholder portrait + nav update.
-- [ ] Phase 2: search index build + palette UI + lexical fallback.
-- [ ] Phase 3: semantic embeddings (lazy model), confidence UI.
-- [ ] Phase 4: design-critic iteration loop over all pages; polish pass.
-- [ ] Phase 5: final robustness sweep (zoom, mobile, stress post), commit.
+- [x] Phase 1: pages-as-md architecture + home + now + icons + placeholder
+      portrait + nav — committed 1dd4562.
+- [x] Phase 2+3: search — Model2Vec potion-base-8M int8 (~7.7MB, lazy,
+      Data-Saver aware), index from dist HTML, isomorphic embedder,
+      Cmd+K palette w/ keyword fallback + progress + confidence bars —
+      committed c9155bd. Verified: throttled upgrade path works.
+- [x] Phase 4: design-critic loop. Round 1 (3 critics + synthesis,
+      24 findings → 12-item plan): unified column (container = --measure),
+      serif bio + list descriptions, human dates, title+date list rows,
+      Blog→Writing naming, de-chromed search trigger, icon normalization,
+      smartypants + em-dash remark plugin, sup/cite micro-typography,
+      search snippet fix (mid-tag slice bug) + monotone confidence.
+      Skipped by owner preference: tag chips stay bordered-rect; rail
+      header/hover-labels stay; confidence bars stay. Round 2 verdict:
+      CONVERGED; applied its 4 polish items (accent footnote refs, LW mark
+      weight, warm scrim, Now date format).
+- [ ] Phase 5 (next session): real content (bio, links, portrait, now),
+      deploy pipeline check (public/fonts gitignored — copy on deploy),
+      optional: OG/social meta, RSS, favicon, 404 page, sitemap.
 
 ## Open questions for Kaushik (non-blocking, filler used meanwhile)
 

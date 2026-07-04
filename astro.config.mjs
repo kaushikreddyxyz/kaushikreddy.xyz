@@ -3,9 +3,21 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
+// " --- " in prose becomes a spaced em dash (smartypants leaves it alone).
+function remarkEmDash() {
+  const walk = (node) => {
+    if (node.type === "text" && typeof node.value === "string") {
+      node.value = node.value.replace(/ --- /g, " — ");
+    }
+    if (node.children) node.children.forEach(walk);
+  };
+  return (tree) => walk(tree);
+}
+
 export default defineConfig({
   markdown: {
-    remarkPlugins: [remarkGfm, remarkMath],
+    smartypants: true,
+    remarkPlugins: [remarkGfm, remarkMath, remarkEmDash],
     rehypePlugins: [rehypeKatex],
     syntaxHighlight: "shiki",
     shikiConfig: {

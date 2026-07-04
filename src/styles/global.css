@@ -57,7 +57,7 @@ h6 {
 /* ── Layout ── */
 
 .container {
-  max-width: var(--width);
+  max-width: var(--measure);
   margin: 0 auto;
   padding: 0 1.5rem;
   min-height: 100dvh;
@@ -67,6 +67,7 @@ h6 {
 
 main {
   flex: 1;
+  padding-top: clamp(1rem, 6vh, 3.5rem);
 }
 
 /* ── Nav ── */
@@ -126,9 +127,7 @@ a:hover {
 /* ── Homepage ── */
 
 .home {
-  max-width: 42rem;
-  margin: 0 auto;
-  padding: 2.5rem 0 4rem;
+  padding: 0 0 4rem;
 }
 
 .home-head {
@@ -167,14 +166,20 @@ a:hover {
   transition: color 130ms;
 }
 
+.icon-link svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
 .icon-link:hover {
   color: var(--text);
 }
 
 .home-bio {
-  font-size: 1.02rem;
-  line-height: 1.75;
-  max-width: 38rem;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.7;
 }
 
 .home-bio p {
@@ -213,7 +218,6 @@ a:hover {
 /* ── Standalone pages (now, …) ── */
 
 .page {
-  max-width: var(--measure);
   margin: 0 auto;
 }
 
@@ -240,9 +244,7 @@ a:hover {
 /* ── Blog listing ── */
 
 .blog-list {
-  padding: 1rem 0;
-  max-width: 42rem;
-  margin: 0 auto;
+  padding: 0;
 }
 
 .blog-list h1 {
@@ -253,7 +255,14 @@ a:hover {
 }
 
 .blog-entry {
-  margin-bottom: 2rem;
+  margin-bottom: 2.8rem;
+}
+
+.blog-entry header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
 }
 
 .blog-entry h2 {
@@ -273,25 +282,25 @@ a:hover {
 }
 
 .blog-entry time {
-  display: block;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-family: var(--font);
   color: var(--muted);
-  opacity: 0.7;
-  margin-top: 0.15rem;
+  opacity: 0.75;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .blog-entry p {
-  margin: 0.3rem 0 0;
+  margin: 0.35rem 0 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-family: var(--serif);
+  font-size: 1rem;
   line-height: 1.6;
 }
 
 /* ── Post header ── */
 
 .post {
-  max-width: var(--measure);
   margin: 0 auto;
 }
 
@@ -624,13 +633,29 @@ a:hover {
 
 .post-content a[data-footnote-ref] {
   font-size: 0.75em;
+  font-family: var(--font);
+  font-weight: 500;
+  color: var(--accent);
   text-decoration: none;
   vertical-align: super;
   line-height: 1;
 }
 
 .post-content sup {
+  font-size: 0.68em;
   line-height: 0;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.45em;
+  margin-left: 1px;
+}
+
+.post-content blockquote cite {
+  display: block;
+  margin-top: 0.5rem;
+  font-style: normal;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
 /* ── Sidenotes ── */
@@ -877,33 +902,37 @@ a:hover {
 .nav-search {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   background: none;
-  border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border: none;
   color: var(--muted);
   font-family: var(--font);
-  font-size: 0.78rem;
-  padding: 0.18rem 0.55rem;
+  font-size: 0.88rem;
+  padding: 0;
   cursor: pointer;
-  transition: color 130ms, border-color 130ms;
+  transition: color 130ms;
 }
 
 .nav-search:hover {
   color: var(--text);
-  border-color: var(--muted);
 }
 
 .nav-search kbd {
   font-family: var(--font);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   opacity: 0.75;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .nav-search kbd {
+    display: none;
+  }
 }
 
 .kbar-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(45, 45, 45, 0.28);
+  background: rgba(28, 25, 18, 0.45);
   z-index: 200;
   display: none;
 }
@@ -1037,9 +1066,8 @@ a:hover {
 .kbar-conf {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
   flex-shrink: 0;
-  width: 74px;
+  width: 46px;
 }
 
 .kbar-conf i {

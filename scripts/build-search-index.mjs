@@ -39,9 +39,12 @@ function contentRegion(html) {
     const m = html.indexOf(`class="${cls}`);
     const m2 = m === -1 ? html.indexOf(`${cls}"`) : m;
     if (m2 !== -1) {
-      // slice from marker to the footer as a pragmatic region bound
-      const end = html.indexOf("<footer", m2);
-      return html.slice(m2, end === -1 ? undefined : end);
+      // slice from AFTER the marker's opening tag (a mid-tag start would
+      // leak attribute fragments into the first chunk's text)
+      const tagEnd = html.indexOf(">", m2);
+      const start = tagEnd === -1 ? m2 : tagEnd + 1;
+      const end = html.indexOf("<footer", start);
+      return html.slice(start, end === -1 ? undefined : end);
     }
   }
   return null;
