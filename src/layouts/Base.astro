@@ -29,6 +29,10 @@ const path = Astro.url.pathname;
           <div class="nav-links">
             <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
             <a href="/now" class:list={[{ active: path.startsWith("/now") }]}>Now</a>
+            <button class="nav-search" type="button" data-open-search aria-label="Search (Cmd+K)">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <kbd>⌘K</kbd>
+            </button>
           </div>
         </nav>
       </header>
@@ -39,5 +43,8 @@ const path = Astro.url.pathname;
         <p>&copy; {new Date().getFullYear()} Kaushik Reddy</p>
       </footer>
     </div>
+    <script>
+      import "../scripts/search";
+    </script>
   </body>
 </html>

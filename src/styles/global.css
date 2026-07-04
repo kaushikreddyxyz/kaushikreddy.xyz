@@ -872,6 +872,208 @@ a:hover {
   font-weight: 600;
 }
 
+/* ── Search palette ── */
+
+.nav-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 0.78rem;
+  padding: 0.18rem 0.55rem;
+  cursor: pointer;
+  transition: color 130ms, border-color 130ms;
+}
+
+.nav-search:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.nav-search kbd {
+  font-family: var(--font);
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+.kbar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(45, 45, 45, 0.28);
+  z-index: 200;
+  display: none;
+}
+
+.kbar-overlay.open {
+  display: block;
+}
+
+.kbar {
+  position: absolute;
+  left: 50%;
+  top: 14vh;
+  transform: translateX(-50%);
+  width: min(600px, 92vw);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.kbar-progress {
+  height: 2px;
+  position: relative;
+  background: transparent;
+}
+
+.kbar-progress span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+.kbar-progress.busy:not(.determinate) span {
+  width: 40%;
+  animation: kbarSlide 900ms ease-in-out infinite;
+}
+
+@keyframes kbarSlide {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}
+
+.kbar-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font);
+  font-size: 1.05rem;
+  color: var(--text);
+  padding: 1rem 1.15rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kbar-input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.kbar-status {
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 0.45rem 1.15rem 0.15rem;
+}
+
+.kbar-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.kbar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.55rem 1.15rem;
+  cursor: pointer;
+}
+
+.kbar-item.active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.kbar-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.kbar-title {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kbar-crumb {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.kbar-snippet {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.1rem;
+}
+
+.kbar-kind {
+  font-size: 0.7rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  flex-shrink: 0;
+}
+
+.kbar-conf {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  width: 74px;
+}
+
+.kbar-conf i {
+  display: block;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  opacity: 0.75;
+  min-width: 2px;
+  max-width: 44px;
+}
+
+.kbar-conf em {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kbar-empty {
+  padding: 1.1rem 1.15rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.kbar-hints {
+  display: flex;
+  gap: 1.1rem;
+  padding: 0.5rem 1.15rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
 /* ── Overflow safety ── */
 
 .post-content p,
