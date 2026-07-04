@@ -1,13 +1,13 @@
 /* ── Design tokens ── */
 
 :root {
-  --bg: #f8f7f4;
-  --text: #2d2d2d;
-  --muted: #888;
+  --bg: #ffffff;
+  --text: #1f1f1f;
+  --muted: #848484;
   --accent: #2a7a57;
   --accent-pop: #ff563f;
-  --border: #e8e6e1;
-  --code-bg: #f0efeb;
+  --border: #e7e7e7;
+  --code-bg: #f7f7f6;
   --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Gambetta", "Suisse Works", Georgia, serif;
   --heading: var(--serif);
@@ -932,7 +932,9 @@ a:hover {
 .kbar-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(28, 25, 18, 0.45);
+  background: rgba(255, 255, 255, 0.4);
+  -webkit-backdrop-filter: blur(7px) saturate(1.05);
+  backdrop-filter: blur(7px) saturate(1.05);
   z-index: 200;
   display: none;
 }
@@ -950,10 +952,30 @@ a:hover {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 0.6rem;
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07), 0 24px 70px rgba(0, 0, 0, 0.14);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.kbar-chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 1.15rem 0;
+}
+
+.kbar-chips:empty {
+  display: none;
+}
+
+.kbar-chip {
+  font-size: 0.72rem;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .kbar-progress {
@@ -1063,28 +1085,45 @@ a:hover {
   flex-shrink: 0;
 }
 
+/* Confidence ring: hollow faint circle whose outline fills counter-
+   clockwise in proportion to relative confidence, number inside. */
 .kbar-conf {
-  display: flex;
-  align-items: center;
   flex-shrink: 0;
-  width: 46px;
+  width: 26px;
+  height: 26px;
+  position: relative;
 }
 
-.kbar-conf i {
+.kbar-conf svg {
   display: block;
-  height: 3px;
-  background: var(--accent);
-  border-radius: 2px;
-  opacity: 0.75;
-  min-width: 2px;
-  max-width: 44px;
+  width: 26px;
+  height: 26px;
 }
 
-.kbar-conf em {
-  font-style: normal;
-  font-size: 0.72rem;
-  color: var(--muted);
+.kbar-conf .ring-bg {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.6;
+}
+
+.kbar-conf .ring-fg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.kbar-conf .ring-num {
+  font-family: var(--font);
+  font-size: 8px;
+  fill: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.kbar-snippet b {
+  font-weight: 600;
+  color: var(--text);
 }
 
 .kbar-empty {
@@ -1100,6 +1139,142 @@ a:hover {
   border-top: 1px solid var(--border);
   font-size: 0.72rem;
   color: var(--muted);
+}
+
+/* ── Font lab ── */
+
+.fontlab {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 300;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.14);
+  padding: 0.8rem 1rem 0.9rem;
+  width: 230px;
+  font-family: var(--font);
+  font-size: 0.85rem;
+}
+
+.fontlab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.fontlab-head button {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fontlab-group p {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0.6rem 0 0.25rem;
+}
+
+.fontlab-group label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.12rem 0;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+
+.fontlab-reset {
+  margin-top: 0.7rem;
+  width: 100%;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.3rem 0;
+  font-family: var(--font);
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fontlab-reset:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.kbar-cmd {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+/* ── Arrival highlight (from search) ── */
+
+.flash-target {
+  animation: flashTarget 1.6s ease-out;
+  border-radius: 0.25rem;
+}
+
+@keyframes flashTarget {
+  0% { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  100% { background: transparent; }
+}
+
+/* ── Also-on row (post footer) ── */
+
+.post-alsoon {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 2.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.post-alsoon-label {
+  font-family: var(--font);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* ── 404 ── */
+
+.notfound {
+  padding: 3rem 0;
+}
+
+.notfound-code {
+  font-family: var(--heading);
+  font-size: 4.6rem;
+  line-height: 1;
+  color: var(--border);
+  margin: 0 0 0.6rem;
+  font-weight: 500;
+}
+
+.notfound h1 {
+  font-size: 1.7rem;
+  font-weight: 500;
+  margin: 0 0 0.8rem;
+}
+
+.notfound-hint {
+  color: var(--muted);
+  max-width: 30rem;
+}
+
+.notfound-hint kbd {
+  font-family: var(--font);
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.35rem;
 }
 
 /* ── Overflow safety ── */

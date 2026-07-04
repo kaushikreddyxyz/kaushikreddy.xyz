@@ -1,5 +1,11 @@
 ---
 import Base from "./Base.astro";
+import SocialIcons from "../components/SocialIcons.astro";
+
+interface AlsoOn {
+  kind: string;
+  url: string;
+}
 
 interface Props {
   title: string;
@@ -7,7 +13,10 @@ interface Props {
   pubDate: Date;
   updatedDate?: Date;
   tags?: string[];
+  alsoOn?: AlsoOn[];
   sidebarCompression?: "auto" | number;
+  backHref?: string;
+  backLabel?: string;
 }
 
 const {
@@ -16,17 +25,30 @@ const {
   pubDate,
   updatedDate,
   tags = [],
+  alsoOn = [],
   sidebarCompression = "auto",
+  backHref = "/blog",
+  backLabel = "Blog",
 } = Astro.props;
 const formatDate = (d: Date): string =>
   d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
+const kindLabels: Record<string, string> = {
+  lesswrong: "LessWrong",
+  substack: "Substack",
+  pdf: "PDF",
+  scholar: "Scholar",
+  arxiv: "arXiv",
+  x: "X",
+  github: "GitHub",
+};
+const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url: a.url }));
 ---
 
 <Base title={`${title} — Kaushik Reddy`} description={description}>
   <article class="post">
     <header class="post-header">
-      <a class="back" href="/blog">&larr; Writing</a>
+      <a class="back" href={backHref}>&larr; {backLabel}</a>
       <h1>{title}</h1>
       <div class="post-meta">
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
@@ -45,6 +67,12 @@ const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
     <div class="post-content" data-sidebar-compression={String(sidebarCompression)}>
       <slot />
     </div>
+    {alsoLinks.length > 0 && (
+      <footer class="post-alsoon">
+        <span class="post-alsoon-label">Also on</span>
+        <SocialIcons links={alsoLinks} size={17} />
+      </footer>
+    )}
   </article>
 </Base>
 
@@ -67,6 +95,12 @@ const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
     if (katex.scrollHeight > vhThreshold) {
       katex.classList.add('tall-math');
     }
+  });
+
+  // Content images load lazily and decode off the main thread.
+  document.querySelectorAll('.post-content img').forEach((img) => {
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
   });
 
   initTooltips();

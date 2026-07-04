@@ -15,6 +15,12 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
+  // Speculative loading: prefetch same-site links on hover/focus (desktop)
+  // and on touchstart (mobile) for near-instant navigations.
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: "hover",
+  },
   markdown: {
     smartypants: true,
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash],

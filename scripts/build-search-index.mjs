@@ -84,14 +84,24 @@ for await (const file of htmlFiles(DIST)) {
   const html = await readFile(file, "utf8");
   const url = "/" + file.slice(DIST.length + 1).replace(/index\.html$/, "");
   if (url.startsWith("/search")) continue;
+  // listing pages only duplicate post descriptions; 404 isn't content
+  if (["/blog/", "/notes/", "/research/", "/404/"].includes(url)) continue;
   const title = strip((html.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || url).replace(
     / — Kaushik Reddy$/,
     ""
   );
+  const tagsMatch = html.match(/<div class="tags">([\s\S]*?)<\/div>/);
+  const tags = tagsMatch
+    ? [...tagsMatch[1].matchAll(/<span>([\s\S]*?)<\/span>/g)].map((m) => strip(m[1]).toLowerCase())
+    : [];
   const region = contentRegion(html);
   if (!region) continue;
   for (const c of chunks(region)) {
-    const textForVec = `${title}. ${c.heading ? c.heading + ". " : ""}${c.text}`;
+    // Title and heading are repeated to weight them in the mean-pooled
+    // embedding — cheap and measurably improves section-level retrieval.
+    const textForVec = `${title}. ${title}. ${
+      c.heading ? c.heading + ". " + c.heading + ". " : ""
+    }${c.text}`;
     const v = embed(model, textForVec);
     // int8-quantize the doc vector (unit norm, so a shared scale works)
     const q = new Int8Array(model.dims);
@@ -102,6 +112,7 @@ for await (const file of htmlFiles(DIST)) {
       u: c.anchor ? `${url}#${c.anchor}` : url,
       s: c.text.slice(0, 180),
       x: `${title} ${c.heading || ""} ${c.text}`.toLowerCase(),
+      g: tags,
       v: Buffer.from(q.buffer).toString("base64"),
     });
   }

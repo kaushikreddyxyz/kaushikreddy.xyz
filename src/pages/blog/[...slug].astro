@@ -22,7 +22,10 @@ const { Content } = await render(post);
   pubDate={post.data.pubDate}
   updatedDate={post.data.updatedDate}
   tags={post.data.tags}
+  alsoOn={post.data.alsoOn}
   sidebarCompression={post.data.sidebarCompression}
+  backHref="/blog"
+  backLabel="Blog"
 >
   <Content />
 </Post>

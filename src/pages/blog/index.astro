@@ -1,30 +1,9 @@
 ---
-import { getCollection } from "astro:content";
-import Base from "../../layouts/Base.astro";
-
-const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
-
-const formatDate = (d: Date): string =>
-  d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const getPostSlug = (id: string): string => id.replace(/\.mdx?$/, "");
+import Listing from "../../layouts/Listing.astro";
 ---
 
-<Base title="Writing — Kaushik Reddy" description="Essays and research notes on AI safety, mechanistic interpretability, and deep learning.">
-  <section class="blog-list">
-    <h1>Writing</h1>
-    {posts.length === 0 && (
-      <p>No posts yet.</p>
-    )}
-    {posts.map((post) => (
-      <article class="blog-entry">
-        <header>
-          <h2><a href={`/blog/${getPostSlug(post.id)}/`}>{post.data.title}</a></h2>
-          <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-        </header>
-        {post.data.description && <p>{post.data.description}</p>}
-      </article>
-    ))}
-  </section>
-</Base>
+<Listing
+  collection="blog"
+  title="Blog"
+  description="Essays on AI safety, mechanistic interpretability, and deep learning."
+/>

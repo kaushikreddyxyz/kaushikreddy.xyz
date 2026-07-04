@@ -1,9 +1,11 @@
 ---
 // Inline SVG icon row — no external requests, currentColor throughout.
+// Used for the home social row and the "also on" row below posts.
 interface Props {
   links: { label: string; url: string }[];
+  size?: number;
 }
-const { links } = Astro.props;
+const { links, size = 19 } = Astro.props;
 
 const paths: Record<string, string> = {
   github:
@@ -13,13 +15,22 @@ const paths: Record<string, string> = {
   x: "M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z",
   substack:
     "M22.539 8.242H1.46V5.406h21.08v2.836zM1.46 10.812V24L12 18.11 22.54 24V10.812H1.46zM22.54 0H1.46v2.836h21.08V0z",
+  scholar:
+    "M5.242 13.769L0 9.5 12 0l12 9.5-5.242 4.269C17.548 11.249 14.978 9.5 12 9.5c-2.977 0-5.548 1.749-6.758 4.269zM12 10a7 7 0 1 0 0 14 7 7 0 0 0 0-14z",
+  cal: "M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm-2 8h14v10H5V10zm3 2v2h2v-2H8zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2z",
+  pdf: "M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6zm7 1.5L18.5 9H13V3.5zM8 13h1.2c.9 0 1.55.6 1.55 1.5S10.1 16 9.2 16H9v1.5H8V13zm1 2.1h.2c.35 0 .55-.25.55-.6s-.2-.6-.55-.6H9v1.2zm2.6-2.1h1.3c1.1 0 1.85.85 1.85 2.25S14 17.5 12.9 17.5h-1.3V13zm1 3.6h.25c.55 0 .9-.5.9-1.35s-.35-1.35-.9-1.35h-.25v2.7zm2.9-3.6H18v.9h-1.5v.9h1.3v.9h-1.3v1.8h-1V13z",
+};
+
+const textMarks: Record<string, string> = {
+  lesswrong: "LW",
+  arxiv: "χ",
 };
 ---
 
 <div class="icon-row">
   {
     links.map((l) => {
-      const key = l.label.toLowerCase();
+      const key = l.label.toLowerCase().replace(/\s/g, "");
       return (
         <a
           class="icon-link"
@@ -29,23 +40,23 @@ const paths: Record<string, string> = {
           aria-label={l.label}
           data-tooltip={l.label}
         >
-          {key === "lesswrong" ? (
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          {textMarks[key] ? (
+            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <text
                 x="12"
                 y="17.6"
                 text-anchor="middle"
                 font-family="Georgia, 'Times New Roman', serif"
-                font-size="15"
+                font-size={key === "lesswrong" ? "15" : "19"}
                 font-weight="700"
                 letter-spacing="-0.8"
                 fill="currentColor"
               >
-                LW
+                {textMarks[key]}
               </text>
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <path d={paths[key] || ""} fill="currentColor" />
             </svg>
           )}

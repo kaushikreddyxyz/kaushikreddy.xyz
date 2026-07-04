@@ -4,16 +4,18 @@ description: "AI safety researcher working on mechanistic interpretability."
 name: "Kaushik Reddy"
 portrait: "/portrait.svg"
 social:
+  - label: Cal
+    url: "https://cal.com/kaushikreddyxyz"
   - label: GitHub
     url: "https://github.com/kaushikreddyxyz"
-  - label: LinkedIn
-    url: "https://linkedin.com/in/kaushikreddy"
   - label: X
-    url: "https://x.com/kaushikreddy"
+    url: "https://x.com/kaushikreddyxyz"
   - label: LessWrong
-    url: "https://lesswrong.com/users/kaushikreddy"
-  - label: Substack
-    url: "https://kaushikreddy.substack.com"
+    url: "https://lesswrong.com/users/kaushikreddyxyz"
+  - label: Scholar
+    url: "https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en"
+  - label: LinkedIn
+    url: "https://linkedin.com/in/kaushikreddyxyz"
 ---
 
 I'm a researcher working on **AI safety** and **mechanistic

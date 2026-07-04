@@ -1,0 +1,27 @@
+---
+import { getCollection, render } from "astro:content";
+import Post from "../../layouts/Post.astro";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("notes", ({ data }) => !data.draft);
+  const getPostSlug = (id: string): string => id.replace(/\.mdx?$/, "");
+  return posts.map((post) => ({ params: { slug: getPostSlug(post.id) }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+
+<Post
+  title={post.data.title}
+  description={post.data.description}
+  pubDate={post.data.pubDate}
+  updatedDate={post.data.updatedDate}
+  tags={post.data.tags}
+  alsoOn={post.data.alsoOn}
+  sidebarCompression={post.data.sidebarCompression}
+  backHref="/notes"
+  backLabel="Notes"
+>
+  <Content />
+</Post>
