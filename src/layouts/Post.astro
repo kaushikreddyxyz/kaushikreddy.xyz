@@ -1,6 +1,7 @@
 ---
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
+import { formatDate, formatDuration, readingMinutes } from "../lib/format";
 
 interface AlsoOn {
   kind: string;
@@ -14,6 +15,7 @@ interface Props {
   updatedDate?: Date;
   tags?: string[];
   alsoOn?: AlsoOn[];
+  wordCount?: number;
   sidebarCompression?: "auto" | number;
   backHref?: string;
   backLabel?: string;
@@ -26,12 +28,12 @@ const {
   updatedDate,
   tags = [],
   alsoOn = [],
+  wordCount = 0,
   sidebarCompression = "auto",
   backHref = "/blog",
   backLabel = "Blog",
 } = Astro.props;
-const formatDate = (d: Date): string =>
-  d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const minutes = readingMinutes(wordCount);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
   lesswrong: "LessWrong",
@@ -52,6 +54,14 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       <h1>{title}</h1>
       <div class="post-meta">
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+        {wordCount > 0 && (
+          <>
+            <span class="meta-dot">·</span>
+            <span class="meta-read">{formatDuration(minutes)} read</span>
+            <span class="meta-dot">·</span>
+            <span class="meta-words">{wordCount.toLocaleString("en-US")} words</span>
+          </>
+        )}
         {updatedDate && (
           <span>
             · Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
@@ -79,6 +89,8 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
 <script>
   import '../scripts/sidenotes';
   import '../scripts/sidebar';
+  import '../scripts/anchors';
+  import '../scripts/copytex';
   import { initTooltips } from '../scripts/tooltip';
   import { initCopyButtons } from '../scripts/copy-button';
 

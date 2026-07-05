@@ -776,7 +776,8 @@ a:hover {
 .sidebar-header {
   position: absolute;
   top: 2rem;
-  left: 28px;
+  /* flush with the TOC label column (dot 11px + 13px + 12px gap) */
+  left: 36px;
   max-width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
@@ -1558,6 +1559,36 @@ a:hover {
   font-family: var(--mono);
   font-size: 0.85rem;
   color: var(--accent);
+}
+
+/* ── Section links (click a heading / sidenote to copy its link) ── */
+
+.post-content .anchorable {
+  cursor: pointer;
+}
+
+.post-content .anchorable:hover::after {
+  content: " #";
+  color: var(--muted);
+  opacity: 0.55;
+  font-weight: 400;
+  font-size: 0.8em;
+}
+
+.post-content .anchorable.link-copied::after {
+  content: " link copied";
+  color: var(--accent);
+  opacity: 1;
+  font-family: var(--font);
+  font-style: normal;
+  font-size: 0.55em;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.meta-dot {
+  opacity: 0.6;
+  margin: 0 0.15rem;
 }
 
 /* ── Arrival highlight (from search) ── */

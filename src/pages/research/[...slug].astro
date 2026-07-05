@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import Post from "../../layouts/Post.astro";
+import { countWords } from "../../lib/format";
 
 export async function getStaticPaths() {
   const posts = await getCollection("research", ({ data }) => !data.draft);
@@ -19,6 +20,7 @@ const { Content } = await render(post);
   updatedDate={post.data.updatedDate}
   tags={post.data.tags}
   alsoOn={post.data.alsoOn}
+  wordCount={countWords(post.body || "")}
   sidebarCompression={post.data.sidebarCompression}
   backHref="/research"
   backLabel="Research"

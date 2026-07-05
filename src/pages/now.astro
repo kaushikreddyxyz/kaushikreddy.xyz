@@ -5,8 +5,7 @@ import Base from "../layouts/Base.astro";
 const now = await getEntry("pages", "now");
 if (!now) throw new Error("Missing src/content/pages/now.md");
 const { Content } = await render(now);
-const formatDate = (dt: Date): string =>
-  dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+import { formatDate } from "../lib/format";
 ---
 
 <Base title={`${now.data.title} — Kaushik Reddy`} description={now.data.description}>

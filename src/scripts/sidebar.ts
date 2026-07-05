@@ -1,5 +1,3 @@
-import { estimateReadingTime } from './reading-time';
-
 function initSidebar(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
@@ -30,11 +28,12 @@ function initSidebar(): void {
   const submeta = document.createElement('div');
   submeta.className = 'sidebar-submeta';
 
-  const reading = estimateReadingTime(content.innerHTML);
-  if (reading.minutes > 0) {
+  // Reading time comes from the post-meta line so both always agree.
+  const readEl = document.querySelector('.post-meta .meta-read');
+  if (readEl?.textContent) {
     const rt = document.createElement('span');
     rt.className = 'sidebar-readtime';
-    rt.textContent = `${reading.short} read`;
+    rt.textContent = readEl.textContent;
     submeta.appendChild(rt);
   }
 

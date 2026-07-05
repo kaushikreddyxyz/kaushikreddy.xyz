@@ -47,6 +47,23 @@ function initSidenotes(): void {
       aside.prepend(numSpan);
     }
 
+    // Clicking a sidenote copies a deep link to its reference point.
+    const refAnchor = ref.id || ref.closest('sup')?.id || '';
+    if (refAnchor) {
+      aside.setAttribute('title', 'Click to copy a link to this note');
+      aside.style.cursor = 'pointer';
+      aside.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('a')) return;
+        const url = `${location.origin}${location.pathname}#${refAnchor}`;
+        history.replaceState(null, '', `#${refAnchor}`);
+        navigator.clipboard?.writeText(url);
+        aside.classList.remove('flash-target');
+        void aside.offsetWidth;
+        aside.classList.add('flash-target');
+        setTimeout(() => aside.classList.remove('flash-target'), 1800);
+      });
+    }
+
     content.appendChild(aside);
     sidenotes.push(aside);
   });
