@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#f4f4f2"/>
+<g stroke="#d8d8d4" stroke-width="2" fill="none">
+<path d="M0 700 C 300 640, 500 520, 800 560 S 1300 700, 1600 600"/>
+<path d="M0 760 C 300 700, 500 600, 800 640 S 1300 780, 1600 690" opacity="0.6"/>
+</g>
+<g fill="#2a7a57">
+<circle cx="380" cy="590" r="7"/><circle cx="820" cy="560" r="7"/><circle cx="1240" cy="668" r="7"/>
+</g>
+<g fill="#9a9a96" font-family="Helvetica,Arial" font-size="30">
+<text x="60" y="90">Figure: wide panel (1600 x 900)</text>
+</g>
+<line x1="60" y1="820" x2="1540" y2="820" stroke="#c9c9c5" stroke-width="2"/>
+</svg>

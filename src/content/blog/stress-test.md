@@ -1204,6 +1204,59 @@ share retrieval mechanisms remains open.[^icl]
     $\left(\dfrac{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}{\sqrt{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}+\epsilon}\right)^{\!2}$.
     This exercises vertical rhythm when math is taller than surrounding text.
 
+## Images and Figures
+
+A full-width markdown image with no caption, exactly as `![...](...)` renders it:
+
+![A wide diagram spanning the full text measure](/media/fig-wide.svg)
+
+The same mechanics with an explicit figure and caption, the recommended form for anything that deserves a label:
+
+<figure>
+  <img src="/media/fig-wide.svg" alt="Wide panel figure" />
+  <figcaption>Figure 1: A wide panel at 1600 x 900. It should span the full measure and its caption should sit centered beneath it in the small UI face.</figcaption>
+</figure>
+
+### Odd Sizes
+
+A square figure narrower than the measure should center itself rather than hug the left edge:
+
+<figure>
+  <img src="/media/fig-square.svg" alt="Square figure" width="420" />
+  <figcaption>Figure 2: A square figure constrained to 420px. Captions can run a little longer than the image itself without looking unbalanced, which this sentence exists to demonstrate.</figcaption>
+</figure>
+
+A tall, portrait-orientation figure — the awkward case for vertical rhythm:
+
+<figure>
+  <img src="/media/fig-tall.svg" alt="Tall flowchart figure" width="340" />
+  <figcaption>Figure 3: A tall flowchart at 500 x 820, constrained to 340px.</figcaption>
+</figure>
+
+And a small inline-scale image dropped mid-paragraph flow, uncaptioned:
+
+![Small bar chart](/media/fig-small.svg)
+
+Prose continues immediately after the small image to check the spacing above and below bare images against paragraph rhythm.
+
+## Video
+
+A locally hosted clip served from the site's own files, with controls and a poster-free default frame:
+
+<figure>
+  <video src="/media/sample-clip.mp4" controls preload="metadata"></video>
+  <figcaption>Video 1: A locally hosted H.264 clip (6s, 960 x 540). It should never overflow the measure and the browser chrome should carry the interaction.</figcaption>
+</figure>
+
+An external YouTube embed, responsive at 16:9 regardless of viewport width:
+
+<figure>
+  <div class="embed-video">
+    <iframe src="https://www.youtube-nocookie.com/embed/aircAruvnKk" title="But what is a neural network?" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+  </div>
+  <figcaption>Video 2: An embedded YouTube video (3Blue1Brown). Uses the privacy-enhanced domain and lazy loading so it costs nothing until scrolled near.</figcaption>
+</figure>
+
 [^claim-a]: First densely-packed sidenote. Short and to the point.
 
 [^claim-b]: Second sidenote immediately below. Tests collision detection between closely-spaced

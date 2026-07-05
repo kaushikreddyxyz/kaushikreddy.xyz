@@ -37,7 +37,7 @@ export function initCopyButtons() {
       const code = codeEl?.textContent || pre.textContent || '';
       try {
         await navigator.clipboard.writeText(code);
-        copySuccess(button, 'Code copied');
+        copySuccess(button, 'Copied code');
       } catch (err) {
         console.error('Failed to copy:', err);
       }
@@ -65,7 +65,7 @@ export function initCopyButtons() {
 
       try {
         await navigator.clipboard.writeText(latex);
-        copySuccess(button, 'LaTeX copied');
+        copySuccess(button, 'Copied LaTeX');
       } catch (err) {
         console.error('Failed to copy:', err);
       }

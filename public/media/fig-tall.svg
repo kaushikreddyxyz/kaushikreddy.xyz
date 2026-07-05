@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="820" viewBox="0 0 500 820">
+<rect width="500" height="820" fill="#f4f4f2"/>
+<g stroke="#d8d8d4" stroke-width="2" fill="none">
+<rect x="90" y="120" width="320" height="90" rx="8"/>
+<rect x="90" y="280" width="320" height="90" rx="8"/>
+<rect x="90" y="440" width="320" height="90" rx="8"/>
+<rect x="90" y="600" width="320" height="90" rx="8"/>
+<path d="M250 210 v70 M250 370 v70 M250 530 v70" stroke="#2a7a57"/>
+</g>
+<text x="40" y="70" fill="#9a9a96" font-family="Helvetica,Arial" font-size="22">Figure: tall (500 x 820)</text>
+</svg>

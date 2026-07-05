@@ -561,7 +561,7 @@ function copyBibtex(): void {
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
   navigator.clipboard?.writeText(bib);
-  toast('BibTeX copied');
+  toast('Copied BibTeX');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -600,7 +600,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
       kind: 'run',
       run: () => {
         navigator.clipboard?.writeText(location.href.replace(/[?#].*$/, ''));
-        toast('Link copied');
+        toast('Copied link');
       },
     }),
   },
@@ -611,7 +611,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
       kind: 'run',
       run: () => {
         navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com');
-        toast('Email copied');
+        toast('Copied email');
       },
     }),
   },

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+<rect width="640" height="640" fill="#f4f4f2"/>
+<g fill="none" stroke="#d8d8d4" stroke-width="2">
+<circle cx="320" cy="320" r="200"/><circle cx="320" cy="320" r="130"/><circle cx="320" cy="320" r="60"/>
+</g>
+<circle cx="461" cy="320" r="8" fill="#2a7a57"/>
+<circle cx="320" cy="190" r="8" fill="#2a7a57"/>
+<text x="40" y="60" fill="#9a9a96" font-family="Helvetica,Arial" font-size="24">Figure: square (640 x 640)</text>
+</svg>

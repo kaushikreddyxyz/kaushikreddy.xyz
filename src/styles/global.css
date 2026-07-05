@@ -10,10 +10,13 @@
   --code-bg: #f7f7f6;
   --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Suisse Works", Georgia, serif;
-  --heading: var(--serif);
+  --heading: var(--font);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
+  /* Body prose is deliberately softer than headings (goodfire-style):
+     dark ink for structure, gray ink for reading. */
+  --prose: #5e5e5e;
   --width: 55rem;
-  --measure: 45rem;
+  --measure: 50.5rem;
 }
 
 /* ── Reset ── */
@@ -146,6 +149,7 @@ a:hover {
 }
 
 .home-id h1 {
+  font-family: var(--serif);
   font-size: 2.1rem;
   font-weight: 500;
   letter-spacing: 0;
@@ -222,15 +226,17 @@ a:hover {
 }
 
 .page-header {
+  margin-top: clamp(2rem, 9vh, 5.5rem);
   margin-bottom: 2rem;
 }
 
 .page-header h1 {
-  font-size: 2.2rem;
-  font-weight: 500;
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  font-weight: 400;
   letter-spacing: 0;
   margin: 0 0 0.4rem;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .page-updated {
@@ -251,7 +257,7 @@ a:hover {
   font-size: 1.6rem;
   font-weight: 500;
   letter-spacing: -0.02em;
-  margin: 0 0 2rem;
+  margin: clamp(1.5rem, 7vh, 4rem) 0 2rem;
 }
 
 .blog-entry {
@@ -305,7 +311,8 @@ a:hover {
 }
 
 .post-header {
-  margin-bottom: 2.5rem;
+  margin-top: clamp(2.5rem, 12vh, 7.5rem);
+  margin-bottom: 3rem;
 }
 
 .back {
@@ -322,11 +329,12 @@ a:hover {
 }
 
 .post-header h1 {
-  font-size: 2.2rem;
-  font-weight: 500;
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  font-weight: 400;
   letter-spacing: 0;
-  margin: 0 0 0.5rem;
-  line-height: 1.2;
+  margin: 0 0 0.7rem;
+  line-height: 1.15;
 }
 
 .post-meta {
@@ -356,35 +364,35 @@ a:hover {
 .post-content {
   font-family: var(--serif);
   font-size: 1.18rem;
-  line-height: 1.65;
+  line-height: 1.52;
+  color: var(--prose);
 }
 
 .post-content h2,
 .post-content h3,
 .post-content h4 {
-  margin-bottom: 0.6rem;
-  letter-spacing: 0;
-  line-height: 1.25;
+  margin-bottom: 0.7rem;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: var(--text);
 }
 
 .post-content h2 {
   font-size: 1.62rem;
-  font-weight: 500;
-  margin-top: 2.8rem;
+  font-weight: 700;
+  margin-top: 3.2rem;
 }
 
 .post-content h3 {
-  font-size: 1.32rem;
-  font-weight: 500;
-  margin-top: 2.2rem;
+  font-size: 1.26rem;
+  font-weight: 600;
+  margin-top: 2.4rem;
 }
 
 .post-content h4 {
-  font-size: 1.15rem;
-  font-weight: 500;
-  font-style: italic;
-  margin-top: 1.8rem;
-  color: var(--muted);
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 1.9rem;
 }
 
 .post-content p {
@@ -392,10 +400,12 @@ a:hover {
 }
 
 /* Bold prose uses the Medium cut (500), not Bold (700): with Suisse
-   Works, 700 inline emphasis outweighs the 500 headings and shouts. */
+   Works, 700 inline emphasis outweighs the headings and shouts. Dark
+   ink against the gray body carries the emphasis instead. */
 .post-content strong,
 .post-content b {
   font-weight: 500;
+  color: var(--text);
 }
 
 .post-content ul,
@@ -577,10 +587,56 @@ a:hover {
   to   { opacity: 1; }
 }
 
-/* ── Images ── */
+/* ── Images, figures, video ── */
 
 .post-content img {
   max-width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+}
+
+.post-content figure {
+  margin: 2.2rem 0;
+}
+
+/* Center images narrower than the measure so they don't hug the left edge */
+.post-content figure img,
+.post-content figure video {
+  display: block;
+  margin: 0 auto;
+}
+
+.post-content figcaption {
+  font-family: var(--font);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 0.65rem;
+  padding: 0 1.5rem;
+}
+
+.post-content video {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+  background: #000;
+}
+
+/* Responsive external embeds (YouTube etc.) */
+.post-content .embed-video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+}
+
+.post-content .embed-video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0.35rem;
 }
 
 /* ── Math ── */
@@ -789,10 +845,18 @@ a:hover {
   max-width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
+  /* revealed with the labels; space stays reserved so the track
+     geometry (and every invariant) is identical either way */
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.scroll-sidebar.hovering .sidebar-header {
+  opacity: 1;
 }
 
 .sidebar-title {
-  font-family: var(--heading);
+  font-family: var(--serif);
   font-size: 1.2rem;
   font-weight: 500;
   font-variant: small-caps;
@@ -872,8 +936,12 @@ a:hover {
 }
 
 .sidebar-dot-inner {
-  fill: var(--muted);
+  fill: #c4c4c4;
   transition: fill 150ms;
+}
+
+.sidebar-item:hover .sidebar-dot-inner {
+  fill: var(--muted);
 }
 
 .sidebar-item.active .sidebar-dot-inner {
