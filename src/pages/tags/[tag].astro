@@ -1,0 +1,53 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+
+export async function getStaticPaths() {
+  const collections = ["blog", "notes", "research"] as const;
+  const all = (
+    await Promise.all(
+      collections.map(async (c) =>
+        (await getCollection(c, ({ data }) => !data.draft)).map((post) => ({
+          collection: c,
+          post,
+        }))
+      )
+    )
+  ).flat();
+  const tags = new Set<string>();
+  all.forEach(({ post }) => post.data.tags.forEach((t: string) => tags.add(t.toLowerCase())));
+  return [...tags].map((tag) => ({
+    params: { tag },
+    props: {
+      tag,
+      items: all
+        .filter(({ post }) => post.data.tags.some((t: string) => t.toLowerCase() === tag))
+        .sort((a, b) => b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf()),
+    },
+  }));
+}
+
+const { tag, items } = Astro.props;
+const formatDate = (d: Date): string =>
+  d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const getPostSlug = (id: string): string => id.replace(/\.mdx?$/, "");
+---
+
+<Base title={`#${tag} — Kaushik Reddy`} description={`Everything tagged ${tag}.`}>
+  <section class="blog-list">
+    <h1>#{tag}</h1>
+    {
+      items.map(({ collection, post }) => (
+        <article class="blog-entry">
+          <header>
+            <h2>
+              <a href={`/${collection}/${getPostSlug(post.id)}/`}>{post.data.title}</a>
+            </h2>
+            <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+          </header>
+          {post.data.description && <p>{post.data.description}</p>}
+        </article>
+      ))
+    }
+  </section>
+</Base>

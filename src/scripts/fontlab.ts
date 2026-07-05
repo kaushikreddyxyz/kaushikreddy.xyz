@@ -113,4 +113,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Reachable from the search palette's /fonts command.
+(window as any).__fontlabToggle = togglePanel;
+
 if (new URLSearchParams(location.search).has('fonts')) togglePanel();

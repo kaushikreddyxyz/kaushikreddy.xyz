@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Search — Kaushik Reddy" description="Search everything on this site.">
+  <section class="search-page" id="search-page">
+    <h1>Search</h1>
+    <input
+      class="sp-input"
+      id="sp-input"
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Search everything…"
+      aria-label="Search"
+    />
+    <p class="sp-status" id="sp-status"></p>
+    <ul class="sp-results" id="sp-results"></ul>
+  </section>
+</Base>

@@ -932,9 +932,9 @@ a:hover {
 .kbar-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(255, 255, 255, 0.4);
-  -webkit-backdrop-filter: blur(7px) saturate(1.05);
-  backdrop-filter: blur(7px) saturate(1.05);
+  background: rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2.5px);
   z-index: 200;
   display: none;
 }
@@ -1015,14 +1015,19 @@ a:hover {
   transition: width 200ms ease;
 }
 
-.kbar-progress.busy:not(.determinate) span {
-  width: 40%;
-  animation: kbarSlide 900ms ease-in-out infinite;
+.kbar-banner {
+  margin: 0.55rem 1.15rem 0.1rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--accent-pop) 4%, transparent);
 }
 
-@keyframes kbarSlide {
-  0% { left: -40%; }
-  100% { left: 100%; }
+.kbar-banner b {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .kbar-input {
@@ -1152,6 +1157,79 @@ a:hover {
   padding: 1.1rem 1.15rem;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.kbar-more {
+  font-size: 0.85rem;
+  color: var(--accent);
+  border-top: 1px solid var(--border);
+  margin-top: 0.3rem;
+  padding-top: 0.55rem;
+}
+
+.kbar-more + .kbar-more {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0.45rem;
+}
+
+.kbar-more-arrow {
+  opacity: 0.6;
+}
+
+/* ── Full search page ── */
+
+.search-page h1 {
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin: 0 0 1.2rem;
+}
+
+.sp-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background: transparent;
+  font-family: var(--font);
+  font-size: 1rem;
+  color: var(--text);
+  padding: 0.6rem 0.85rem;
+  outline: none;
+}
+
+.sp-input:focus {
+  border-color: var(--muted);
+}
+
+.sp-status {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0.6rem 0 1.4rem;
+}
+
+.sp-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sp-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sp-item a {
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.sp-item .kbar-snippet {
+  white-space: normal;
 }
 
 .kbar-hints {

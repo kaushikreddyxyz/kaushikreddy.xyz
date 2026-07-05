@@ -173,6 +173,13 @@ function bestCompletion(pending: string): { token: string; chip: Chip } | null {
   return tag ? { token: `#${tag}`, chip: { kind: 'tag', value: tag } } : null;
 }
 
+// Inline completion for slash commands ("/ra" -> "/random").
+function bestCommand(raw: string): string | null {
+  if (!raw.startsWith('/') || /\s/.test(raw)) return null;
+  const cmd = COMMANDS.find((c) => c.c.startsWith(raw.toLowerCase()));
+  return cmd && cmd.c.length > raw.length ? cmd.c : null;
+}
+
 function sectionOf(e: Entry): string {
   const seg = e.u.split('/')[1] || '';
   if (['blog', 'notes', 'research', 'now'].includes(seg)) return seg;
@@ -185,13 +192,61 @@ function terms(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
 }
 
-// Light stemming so plurals and simple suffixes still match.
+// Light stemming so plurals and simple suffixes still match — used only
+// until the model is ready; embedding expansion below is strictly better.
 function stemOf(t: string): string | null {
   if (t.length < 5) return null;
   if (t.endsWith('ing')) return t.slice(0, -3);
   if (t.endsWith('es')) return t.slice(0, -2);
   if (t.endsWith('s') || t.endsWith('d')) return t.slice(0, -1);
   return null;
+}
+
+// Embedding-based query expansion: each query term pulls in its nearest
+// vocabulary neighbours ("editing" → "edit", "edits") which contribute to
+// BM25 at reduced weight. Subsumes stemming with actual semantics; ~5ms
+// per new term against the 29k-row static matrix, cached thereafter.
+let rowNorms: Float32Array | null = null;
+let vocabTokens: { tok: string; id: number }[] | null = null;
+const expCache = new Map<string, { w: string; wt: number }[]>();
+
+function expansionsOf(term: string): { w: string; wt: number }[] {
+  if (!model) return [];
+  const hit = expCache.get(term);
+  if (hit) return hit;
+  const { mat, scales, dims, vocab } = model;
+  if (!vocabTokens) {
+    vocabTokens = Object.entries(vocab)
+      .filter(([t]) => /^[a-z]{3,}$/.test(t))
+      .map(([tok, id]) => ({ tok, id: id as number }));
+  }
+  if (!rowNorms) {
+    const rows = model.scales.length;
+    rowNorms = new Float32Array(rows);
+    for (let r = 0; r < rows; r++) {
+      let n = 0;
+      const off = r * dims;
+      for (let d = 0; d < dims; d++) {
+        const v = mat[off + d] * scales[r];
+        n += v * v;
+      }
+      rowNorms[r] = Math.sqrt(n) || 1;
+    }
+  }
+  const qv = embed(model, term); // unit-normalized
+  const scored: { w: string; sim: number }[] = [];
+  for (const { tok, id } of vocabTokens) {
+    if (tok === term) continue;
+    const off = id * dims;
+    let dot = 0;
+    for (let d = 0; d < dims; d++) dot += qv[d] * mat[off + d];
+    const sim = (dot * scales[id]) / rowNorms[id];
+    if (sim >= 0.6) scored.push({ w: tok, sim });
+  }
+  scored.sort((a, b) => b.sim - a.sim);
+  const out = scored.slice(0, 2).map((s) => ({ w: s.w, wt: 0.6 }));
+  expCache.set(term, out);
+  return out;
 }
 
 function countHits(x: string, term: string, cap = 8): number {
@@ -201,19 +256,26 @@ function countHits(x: string, term: string, cap = 8): number {
   return hits;
 }
 
-function tf(entry: Entry, term: string): number {
-  const direct = countHits(entry.x, term);
+function variantsOf(term: string): { w: string; wt: number }[] {
+  if (model && modelState === 'ready') {
+    return [{ w: term, wt: 1 }, ...expansionsOf(term)];
+  }
   const stem = stemOf(term);
-  if (!stem) return direct;
-  return Math.max(direct, 0.85 * countHits(entry.x, stem));
+  return stem ? [{ w: term, wt: 1 }, { w: stem, wt: 0.85 }] : [{ w: term, wt: 1 }];
+}
+
+function tf(entry: Entry, variants: { w: string; wt: number }[]): number {
+  let best = 0;
+  for (const v of variants) best = Math.max(best, v.wt * countHits(entry.x, v.w));
+  return best;
 }
 
 function bm25(entries: Entry[], qTerms: string[]): number[] {
   const N = entries.length;
-  const idf = qTerms.map((term) => {
-    const stem = stemOf(term);
+  const allVariants = qTerms.map(variantsOf);
+  const idf = allVariants.map((vars) => {
     const df = entries.reduce(
-      (n, e) => n + (e.x.includes(term) || (stem !== null && e.x.includes(stem)) ? 1 : 0),
+      (n, e) => n + (vars.some((v) => e.x.includes(v.w)) ? 1 : 0),
       0
     );
     return Math.log(1 + (N - df + 0.5) / (df + 0.5));
@@ -221,7 +283,7 @@ function bm25(entries: Entry[], qTerms: string[]): number[] {
   return entries.map((e) => {
     let s = 0;
     for (let i = 0; i < qTerms.length; i++) {
-      const f = tf(e, qTerms[i]);
+      const f = tf(e, allVariants[i]);
       s += idf[i] * (f / (f + 1.2));
     }
     return s;
@@ -239,7 +301,7 @@ interface Result {
   conf: number | null; // calibrated absolute confidence, null if lexical-only
 }
 
-function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
+function runSearch(text: string, scopes: string[], tags: string[], limit = 5): Result[] {
   if (!index) return [];
   let pool = index.entries;
   if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
@@ -254,7 +316,7 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
         seen.add(key);
         return true;
       })
-      .slice(0, 5)
+      .slice(0, limit)
       .map((e) => ({ entry: e, score: 1, conf: null }));
   }
 
@@ -272,7 +334,8 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
       return dot / 127;
     });
     const maxSem = Math.max(...sem, 1e-6);
-    const order = pool.map((_, i) => i).sort((a, b) => sem[b] - sem[a]).slice(0, 20);
+    const depth = Math.max(30, limit * 4);
+    const order = pool.map((_, i) => i).sort((a, b) => sem[b] - sem[a]).slice(0, depth);
     const phrase = text.trim().toLowerCase();
     ranked = order.map((i) => {
       const e = pool[i];
@@ -299,9 +362,18 @@ function runSearch(text: string, scopes: string[], tags: string[]): Result[] {
       score: r.score,
       conf: r.cos !== null ? calibrate(r.cos) : null,
     });
-    if (out.length === 5) break;
+    if (out.length === limit) break;
   }
   return out;
+}
+
+// URL of the full-results page for the current query state.
+function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
+  const p = new URLSearchParams();
+  if (text) p.set('q', text);
+  if (scopes.length) p.set('in', scopes.join(','));
+  if (tags.length) p.set('tags', tags.join(','));
+  return `/search/?${p.toString()}`;
 }
 
 // ── UI ──
@@ -316,7 +388,58 @@ const QUICK = [
 type Row =
   | { kind: 'nav'; u: string }
   | { kind: 'external'; url: string }
-  | { kind: 'commit'; chip: Chip };
+  | { kind: 'commit'; chip: Chip }
+  | { kind: 'run'; run: () => void };
+
+// Slash commands: available when the input starts with "/".
+const COMMANDS: { c: string; d: string; make: () => Row }[] = [
+  { c: '/blog', d: 'Go to Blog', make: () => ({ kind: 'nav', u: '/blog' }) },
+  { c: '/notes', d: 'Go to Notes', make: () => ({ kind: 'nav', u: '/notes' }) },
+  { c: '/research', d: 'Go to Research', make: () => ({ kind: 'nav', u: '/research' }) },
+  { c: '/now', d: 'Go to Now', make: () => ({ kind: 'nav', u: '/now' }) },
+  { c: '/home', d: 'Go home', make: () => ({ kind: 'nav', u: '/' }) },
+  {
+    c: '/random',
+    d: 'Open a random post',
+    make: () => ({
+      kind: 'run',
+      run: () => {
+        const docs = [
+          ...new Set(
+            (index?.entries || [])
+              .map((e) => e.u.split('#')[0])
+              .filter((u) => /^\/(blog|notes|research)\//.test(u))
+          ),
+        ];
+        if (docs.length) location.assign(docs[Math.floor(Math.random() * docs.length)]);
+      },
+    }),
+  },
+  {
+    c: '/fonts',
+    d: 'Open the font lab',
+    make: () => ({
+      kind: 'run',
+      run: () => (window as any).__fontlabToggle?.(),
+    }),
+  },
+  {
+    c: '/copy-link',
+    d: 'Copy this page’s URL',
+    make: () => ({
+      kind: 'run',
+      run: () => navigator.clipboard?.writeText(location.href.replace(/[?#].*$/, '')),
+    }),
+  },
+  {
+    c: '/email',
+    d: 'Email me',
+    make: () => ({
+      kind: 'run',
+      run: () => location.assign('mailto:kr.reddy.kaushik@gmail.com'),
+    }),
+  },
+];
 
 let overlay: HTMLDivElement | null = null;
 let input: HTMLInputElement;
@@ -406,9 +529,10 @@ function buildUI(): void {
       <div class="kbar-inputrow">
         <span class="kbar-chiprow"></span>
         <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Search — try #tag, @notes, or @gh…" aria-label="Search" />
+               placeholder="Search — try #tag, @notes, /commands…" aria-label="Search" />
       </div>
       <div class="kbar-status" aria-live="polite"></div>
+      <div class="kbar-banner" hidden></div>
       <ul class="kbar-results" role="listbox"></ul>
       <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit filter</span><span>esc close</span></div>
     </div>`;
@@ -431,6 +555,19 @@ function buildUI(): void {
       input.focus();
     }
   });
+  const commitPending = (): boolean => {
+    const pending = pendingToken(input.value);
+    const best = pending ? bestCompletion(pending) : null;
+    if (!best) return false;
+    addChip(best.chip);
+    const parts = input.value.split(/\s+/);
+    parts.pop();
+    input.value = parts.join(' ') + (parts.length ? ' ' : '');
+    renderChips();
+    render();
+    return true;
+  };
+
   let deb: ReturnType<typeof setTimeout>;
   let deleting = false;
   input.addEventListener('input', () => {
@@ -439,6 +576,7 @@ function buildUI(): void {
     // accepts it. Suppressed while deleting.
     if (!deleting && input.selectionStart === input.value.length) {
       const pending = pendingToken(input.value);
+      const cmdFull = bestCommand(input.value);
       if (pending && pending.length > 1) {
         const best = bestCompletion(pending);
         if (best && best.token.length > pending.length && best.token.startsWith(pending)) {
@@ -446,10 +584,13 @@ function buildUI(): void {
           input.value = base + best.token.slice(pending.length);
           input.setSelectionRange(base.length, input.value.length);
         }
+      } else if (cmdFull && input.value.length > 1) {
+        const base = input.value;
+        input.value = cmdFull;
+        input.setSelectionRange(base.length, cmdFull.length);
       }
     }
     deleting = false;
-    progressEl.classList.add('busy');
     clearTimeout(deb);
     deb = setTimeout(render, 90);
   });
@@ -466,17 +607,7 @@ function buildUI(): void {
       activateRow(current[active], e.metaKey || e.ctrlKey);
     } else if (e.key === 'Tab') {
       // Accept the inline completion / commit the pending filter.
-      const pending = pendingToken(input.value);
-      const best = pending ? bestCompletion(pending) : null;
-      if (best) {
-        e.preventDefault();
-        addChip(best.chip);
-        const parts = input.value.split(/\s+/);
-        parts.pop();
-        input.value = parts.join(' ') + (parts.length ? ' ' : '');
-        renderChips();
-        render();
-      } else {
+      if (!commitPending()) {
         const firstCommit = current.findIndex((r) => r.kind === 'commit');
         if (firstCommit !== -1) {
           e.preventDefault();
@@ -485,7 +616,17 @@ function buildUI(): void {
             false
           );
         }
+      } else {
+        e.preventDefault();
       }
+    } else if (
+      e.key === ' ' &&
+      input.selectionEnd === input.value.length &&
+      input.selectionStart !== null &&
+      input.selectionStart < (input.selectionEnd ?? 0)
+    ) {
+      // A ghost completion is highlighted: space commits it, same as Tab.
+      if (commitPending()) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
       input.selectionStart === 0 &&
@@ -501,6 +642,11 @@ function buildUI(): void {
 }
 
 function activateRow(row: Row, newTab: boolean): void {
+  if (row.kind === 'run') {
+    row.run();
+    closePalette();
+    return;
+  }
   if (row.kind === 'commit') {
     addChip(row.chip);
     // remove the pending token from the input
@@ -596,6 +742,31 @@ function render(): void {
   const rows: Row[] = [];
   const html: string[] = [];
 
+  // slash-command mode
+  if (raw.startsWith('/') && !/\s/.test(raw.trim())) {
+    const part = raw.trim().toLowerCase();
+    COMMANDS.filter((c) => c.c.startsWith(part)).forEach((c) => {
+      rows.push(c.make());
+      html.push(
+        rowHTML(
+          rows.length - 1,
+          `<span class="kbar-cmd">${esc(c.c)}</span>`,
+          esc(c.d),
+          '<span class="kbar-kind">↵</span>'
+        )
+      );
+    });
+    if (rows.length) {
+      current = rows;
+      list.innerHTML = html.join('');
+      statusEl.textContent = 'Commands';
+      setBanner(null);
+      wireRows();
+      paintActive();
+      return;
+    }
+  }
+
   // completion suggestions for a filter being typed
   if (pending) {
     if (pending.startsWith('@')) {
@@ -671,10 +842,25 @@ function render(): void {
       if (results.length === 0 && rows.length === 0) {
         html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
       }
-      weak = results.length > 0 && results[0].conf !== null && results[0].conf < 0.3;
+      // No-BS tiers: if nothing on the site genuinely associates with the
+      // query, say so plainly instead of dressing up noise; borderline
+      // matches get an explicit "weak" banner.
       const semantic = results.length > 0 && results[0].conf !== null;
-      const pcts = semantic ? shares(results.map((r) => r.conf as number)) : [];
-      results.forEach((r, ri) => {
+      const topConf = semantic ? (results[0].conf as number) : 1;
+      const noMatch = semantic && topConf < 0.22;
+      weak = semantic && !noMatch && topConf < 0.35;
+      if (noMatch) {
+        setBanner(
+          `Nothing on this site really matches <b>“${esc(text)}”</b> — no result associates strongly.`
+        );
+      } else if (weak) {
+        setBanner('Only weak matches — nothing associates strongly with this query.');
+      } else {
+        setBanner(null);
+      }
+      const shown = noMatch ? [] : results;
+      const pcts = semantic ? shares(shown.map((r) => r.conf as number)) : [];
+      shown.forEach((r, ri) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
           rowHTML(
@@ -686,13 +872,55 @@ function render(): void {
           )
         );
       });
+      // escape hatches: full results page, and browse links for active
+      // scopes/tags — so a dead-end search always has a next step.
+      if (text) {
+        rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) });
+        html.push(
+          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+             See all results for “${esc(text)}” <span class="kbar-more-arrow">→</span>
+           </li>`
+        );
+      }
+      scopes.forEach((s) => {
+        rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
+        html.push(
+          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+             Browse all of ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
+           </li>`
+        );
+      });
+      tags.forEach((t) => {
+        rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
+        html.push(
+          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+             Browse everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
+           </li>`
+        );
+      });
     }
   }
 
   current = rows;
   list.innerHTML = html.join('');
-  statusEl.textContent = statusText(weak ? ' — weak matches' : '');
-  progressEl.classList.remove('busy');
+  statusEl.textContent = statusText();
+  if (!raw.trim() && chips.length === 0) setBanner(null);
+  wireRows();
+  paintActive();
+}
+
+function setBanner(msg: string | null): void {
+  const banner = overlay?.querySelector('.kbar-banner') as HTMLDivElement | null;
+  if (!banner) return;
+  if (msg) {
+    banner.innerHTML = msg;
+    banner.hidden = false;
+  } else {
+    banner.hidden = true;
+  }
+}
+
+function wireRows(): void {
   Array.from(list.children).forEach((li, i) => {
     li.addEventListener('mouseenter', () => {
       active = i;
@@ -701,7 +929,6 @@ function render(): void {
     li.addEventListener('mousedown', (e) => e.preventDefault());
     li.addEventListener('click', () => current[i] && activateRow(current[i], false));
   });
-  paintActive();
 }
 
 // ── arrival flash ──
@@ -773,10 +1000,84 @@ document.addEventListener('click', (e) => {
   }
 });
 
-const idle = (fn: () => void, timeout: number) =>
-  'requestIdleCallback' in window
-    ? (window as any).requestIdleCallback(fn, { timeout })
-    : setTimeout(fn, timeout);
-idle(() => loadIndex(), 2500);
+// Platform-aware shortcut label (⌘K on Mac, Ctrl K elsewhere — the
+// handler itself accepts either modifier everywhere).
+const isMac = /Mac|iPhone|iPad/i.test(
+  (navigator as any).userAgentData?.platform || navigator.platform || ''
+);
+document.querySelectorAll('.nav-search kbd').forEach((k) => {
+  k.textContent = isMac ? '⌘K' : 'Ctrl K';
+});
+
+// ── full results page (/search) ──
+
+function initSearchPage(): void {
+  const root = document.getElementById('search-page');
+  if (!root) return;
+  const spInput = document.getElementById('sp-input') as HTMLInputElement;
+  const spStatus = document.getElementById('sp-status')!;
+  const spResults = document.getElementById('sp-results')!;
+  const params = new URLSearchParams(location.search);
+  const scopes = (params.get('in') || '').split(',').filter(Boolean);
+  const tags = (params.get('tags') || '').split(',').filter(Boolean);
+  spInput.value = params.get('q') || '';
+
+  const label = [
+    ...scopes.map((s) => `@${s}`),
+    ...tags.map((t) => `#${t}`),
+  ].join(' ');
+
+  const paint = () => {
+    if (!index) {
+      spStatus.textContent = 'Loading index…';
+      return;
+    }
+    const text = spInput.value.trim();
+    const results = runSearch(text, scopes, tags, 50);
+    const qTerms = terms(text);
+    spStatus.textContent =
+      `${results.length} result${results.length === 1 ? '' : 's'}` +
+      (label ? ` in ${label}` : '') +
+      (modelState === 'ready' ? ' · semantic' : ' · keyword');
+    spResults.innerHTML = results
+      .map(
+        (r) => `
+        <li class="sp-item">
+          <a href="${esc(r.entry.u)}">
+            <span class="kbar-title">${esc(r.entry.t)}${
+              r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
+            }</span>
+            <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
+          </a>
+          ${r.conf !== null ? ring(Math.round(r.conf * 100)) : ''}
+        </li>`
+      )
+      .join('');
+  };
+
+  let deb: ReturnType<typeof setTimeout>;
+  spInput.addEventListener('input', () => {
+    clearTimeout(deb);
+    deb = setTimeout(paint, 120);
+  });
+
+  Promise.resolve(loadIndex()).then(paint);
+  loadModel().then(paint);
+  spInput.focus();
+}
+initSearchPage();
+
+// Warm-up is lazy for real: wait a minimum delay AFTER load, then wait
+// for browser idle (requestIdleCallback's timeout is a deadline, not a
+// delay — without the outer timer the fetch would start ~immediately).
+const lazily = (fn: () => void, minDelay: number) =>
+  setTimeout(
+    () =>
+      'requestIdleCallback' in window
+        ? (window as any).requestIdleCallback(fn, { timeout: 4000 })
+        : fn(),
+    minDelay
+  );
+lazily(() => loadIndex(), 2000);
 const saveData = (navigator as any).connection?.saveData === true;
-if (!saveData) idle(() => loadModel(), 6000);
+if (!saveData) lazily(() => loadModel(), 6000);
