@@ -814,7 +814,7 @@ a:hover {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--border);
+  background: #c2c2c2;
 }
 
 /* If no legal layout exists (see sidebar.ts invariants), hide entirely. */
@@ -915,15 +915,16 @@ a:hover {
   position: absolute;
   left: 17px;
   width: 1px;
-  background: var(--border);
+  background: #c2c2c2;
   z-index: 0;
 }
 
 .sidebar-progress {
   position: absolute;
-  left: 17px;
-  width: 1px;
-  background: var(--muted);
+  /* 2px dark bar centered on the 1px line, like LW's progress overlay */
+  left: 16.5px;
+  width: 2px;
+  background: #565656;
   z-index: 1;
 }
 
@@ -954,24 +955,20 @@ a:hover {
   overflow: visible;
 }
 
+/* LW mechanism (ForumMagnum FixedPositionToC): the halo is OPAQUE page
+   background — it cleanly eats a window out of the line/progress bar —
+   and the kernel is a small dark dot on top. No translucency. */
 .sidebar-dot-halo {
-  fill: var(--muted);
-  opacity: 0.13;
-  transition: fill 150ms, opacity 150ms;
+  fill: var(--bg);
 }
 
 .sidebar-dot-inner {
-  fill: #b3b3b3;
+  fill: #6e6e6e;
   transition: fill 150ms;
 }
 
 .sidebar-item:hover .sidebar-dot-inner {
-  fill: var(--muted);
-}
-
-.sidebar-item.active .sidebar-dot-halo {
-  fill: var(--accent);
-  opacity: 0.16;
+  fill: #444444;
 }
 
 .sidebar-item.active .sidebar-dot-inner {
