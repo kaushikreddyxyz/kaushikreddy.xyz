@@ -921,9 +921,9 @@ a:hover {
 
 .sidebar-progress {
   position: absolute;
-  /* 2px dark bar centered on the 1px line, like LW's progress overlay */
-  left: 16.5px;
-  width: 2px;
+  /* dark overlay sitting exactly on the 1px line */
+  left: 17px;
+  width: 1px;
   background: #565656;
   z-index: 1;
 }
@@ -1497,15 +1497,26 @@ a:hover {
 }
 
 .kbar-mode {
+  /* Fixed box, flex-centered: every pill (text or icon) is the same size
+     and its content is geometrically centered, not baseline-aligned. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.4rem;
+  padding: 0;
   background: none;
   border: none;
   border-radius: 0.3rem;
-  padding: 0.14rem 0.32rem;
   font-family: var(--mono);
   font-size: 0.74rem;
-  line-height: 1.25;
+  line-height: 1;
   color: var(--muted);
   cursor: pointer;
+}
+
+.kbar-mode svg {
+  display: block;
 }
 
 .kbar-mode:hover {
