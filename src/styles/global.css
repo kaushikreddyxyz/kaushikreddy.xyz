@@ -391,6 +391,13 @@ a:hover {
   margin: 1.2rem 0;
 }
 
+/* Bold prose uses the Medium cut (500), not Bold (700): with Suisse
+   Works, 700 inline emphasis outweighs the 500 headings and shouts. */
+.post-content strong,
+.post-content b {
+  font-weight: 500;
+}
+
 .post-content ul,
 .post-content ol {
   margin: 1rem 0;
