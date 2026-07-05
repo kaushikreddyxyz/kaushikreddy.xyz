@@ -415,7 +415,27 @@ type Row =
   | { kind: 'nav'; u: string }
   | { kind: 'external'; url: string }
   | { kind: 'commit'; chip: Chip }
-  | { kind: 'run'; run: () => void };
+  | { kind: 'run'; run: () => void; keep?: boolean };
+
+// BibTeX for the current page (title/date/url are already in the DOM).
+function copyBibtex(): void {
+  const title =
+    document.querySelector('.post-header h1')?.textContent?.trim() ||
+    document.title.replace(/ — Kaushik Reddy$/, '');
+  const dt = document.querySelector('.post-meta time')?.getAttribute('datetime');
+  const year = dt ? dt.slice(0, 4) : String(new Date().getFullYear());
+  const slug = (location.pathname.split('/').filter(Boolean).pop() || 'site').replace(
+    /[^a-z0-9]/gi,
+    ''
+  );
+  const bib = `@misc{reddy${year}${slug},
+  author = {Reddy, Kaushik},
+  title = {${title}},
+  year = {${year}},
+  howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
+}`;
+  navigator.clipboard?.writeText(bib);
+}
 
 // Slash commands are ACTIONS only; anything that merely moves you
 // somewhere lives in the @ command space (which doubles as focused
@@ -460,6 +480,17 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     make: () => ({
       kind: 'run',
       run: () => navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com'),
+    }),
+  },
+  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
+  {
+    c: '/sudo',
+    d: 'Execute with elevated privileges',
+    make: () => ({
+      kind: 'run',
+      keep: true,
+      run: () =>
+        setBanner('kaushik is not in the sudoers file. This incident will be reported.'),
     }),
   },
   {
@@ -511,17 +542,32 @@ function boldTerms(snippet: string, qTerms: string[]): string {
 function ring(pct: number): string {
   const r = 11;
   const C = 2 * Math.PI * r;
-  // Mirror + rotate: the arc starts at 12 o'clock and fills
-  // counterclockwise in proportion to this result's share of confidence.
+  // Unit-circle convention: the arc starts at (0,1) — 12 o'clock — and
+  // fills counterclockwise. SVG dashes run clockwise from 3 o'clock, so
+  // mirror across x (start → 9 o'clock, direction → CCW) then rotate +90°
+  // (9 o'clock → 12 o'clock, direction preserved).
   return `<span class="kbar-conf" title="${pct}% of confidence across these results">
     <svg viewBox="0 0 26 26" aria-label="confidence share ${pct}%">
       <circle class="ring-bg" cx="13" cy="13" r="${r}"></circle>
       <circle class="ring-fg" cx="13" cy="13" r="${r}"
         stroke-dasharray="${((pct / 100) * C).toFixed(2)} ${C.toFixed(2)}"
-        transform="rotate(-90 13 13) translate(26 0) scale(-1 1)"></circle>
+        transform="rotate(90 13 13) translate(26 0) scale(-1 1)"></circle>
       <text class="ring-num" x="13" y="16" text-anchor="middle">${pct}</text>
     </svg>
   </span>`;
+}
+
+// Shares with the ≤1% noise floor applied: prune, then redistribute so
+// the displayed numbers always sum to exactly 100.
+function pruneShares(confs: number[]): { keep: boolean[]; pcts: number[] } {
+  let pcts = shares(confs);
+  const keep = pcts.map((p) => p > 1);
+  if (keep.some((k) => !k)) {
+    const kept = shares(confs.filter((_, i) => keep[i]));
+    let j = 0;
+    pcts = confs.map((_, i) => (keep[i] ? kept[j++] : 0));
+  }
+  return { keep, pcts };
 }
 
 // Distribute confidence across the shown results so the numbers sum to
@@ -575,7 +621,7 @@ function buildUI(): void {
       <div class="kbar-status" aria-live="polite"></div>
       <div class="kbar-banner" hidden></div>
       <ul class="kbar-results" role="listbox"></ul>
-      <div class="kbar-hints"><span>↑↓ or ^J ^L navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span><button class="kbar-ranktoggle" type="button"></button></div>
+      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span><button class="kbar-ranktoggle" type="button"></button></div>
     </div>`;
   document.body.appendChild(overlay);
   input = overlay.querySelector('.kbar-input')!;
@@ -676,9 +722,6 @@ function buildUI(): void {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       move(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.ctrlKey && (e.key === 'j' || e.key === 'l')) {
-      e.preventDefault();
-      move(e.key === 'j' ? 1 : -1);
     } else if (e.key === 'Enter' && current[active]) {
       activateRow(current[active], e.metaKey || e.ctrlKey);
     } else if (e.key === 'Tab') {
@@ -724,7 +767,7 @@ function buildUI(): void {
 function activateRow(row: Row, newTab: boolean): void {
   if (row.kind === 'run') {
     row.run();
-    closePalette();
+    if (!row.keep) closePalette();
     return;
   }
   if (row.kind === 'commit') {
@@ -962,13 +1005,11 @@ function render(): void {
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
       let shown = noMatch ? [] : results;
-      let pcts = semantic ? shares(shown.map((r) => r.conf as number)) : [];
+      let pcts: number[] = [];
       if (semantic && shown.length) {
-        const kept = shown.filter((_, i) => pcts[i] > 1);
-        if (kept.length !== shown.length) {
-          shown = kept;
-          pcts = shares(shown.map((r) => r.conf as number));
-        }
+        const pruned = pruneShares(shown.map((r) => r.conf as number));
+        shown = shown.filter((_, i) => pruned.keep[i]);
+        pcts = pruned.pcts.filter((p) => p > 0);
       }
       shown.forEach((r, ri) => {
         rows.push({ kind: 'nav', u: r.entry.u });
@@ -1189,7 +1230,7 @@ function initSearchPage(): void {
       modelState === 'loading' ? ` · improving — ${Math.round(modelProgress * 100)}%` : '';
     spView.hidden = results.length === 0;
 
-    const itemHTML = (r: Result) => `
+    const itemHTML = (r: Result, pct: number | null) => `
       <li class="sp-item">
         <a href="${esc(r.entry.u)}">
           <span class="kbar-title">${esc(r.entry.t)}${
@@ -1197,13 +1238,22 @@ function initSearchPage(): void {
           }</span>
           <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
         </a>
-        ${r.conf !== null ? ring(Math.round(r.conf * 100)) : ''}
+        ${pct !== null ? ring(pct) : ''}
       </li>`;
 
+    // Both views show confidence SHARES that sum to 100 across the rows
+    // actually displayed, with the ≤1% floor applied.
     if (!grouped) {
-      spStatus.textContent =
-        `${results.length} result${results.length === 1 ? '' : 's'}` + improving;
-      spResults.innerHTML = results.map(itemHTML).join('');
+      let shown = results;
+      let pcts: number[] = [];
+      const sem = shown.length > 0 && shown[0].conf !== null;
+      if (sem) {
+        const pruned = pruneShares(shown.map((r) => r.conf as number));
+        shown = shown.filter((_, i) => pruned.keep[i]);
+        pcts = pruned.pcts.filter((p) => p > 0);
+      }
+      spStatus.textContent = `${shown.length} result${shown.length === 1 ? '' : 's'}` + improving;
+      spResults.innerHTML = shown.map((r, i) => itemHTML(r, sem ? pcts[i] : null)).join('');
       return;
     }
     // Grouped: ONE row per article — its best-matching section provides
@@ -1221,14 +1271,22 @@ function initSearchPage(): void {
         }
       }
     });
+    let arr = [...groups.entries()].sort((a, b) => b[1].score - a[1].score);
+    let pcts: number[] = [];
+    const sem = arr.length > 0 && arr[0][1].best.conf !== null;
+    if (sem) {
+      const pruned = pruneShares(arr.map(([, g]) => g.best.conf as number));
+      arr = arr.filter((_, i) => pruned.keep[i]);
+      pcts = pruned.pcts.filter((p) => p > 0);
+    }
+    const matches = arr.reduce((a, [, g]) => a + g.n, 0);
     spStatus.textContent =
-      `${groups.size} article${groups.size === 1 ? '' : 's'}` +
-      (results.length > groups.size ? ` · ${results.length} matches` : '') +
+      `${arr.length} article${arr.length === 1 ? '' : 's'}` +
+      (matches > arr.length ? ` · ${matches} matches` : '') +
       improving;
-    spResults.innerHTML = [...groups.entries()]
-      .sort((a, b) => b[1].score - a[1].score)
+    spResults.innerHTML = arr
       .map(
-        ([doc, g]) => `
+        ([doc, g], i) => `
         <li class="sp-item">
           <a href="${esc(text ? g.best.entry.u : doc)}">
             <span class="kbar-title">${esc(g.title)}</span>
@@ -1237,7 +1295,7 @@ function initSearchPage(): void {
             }${boldTerms(g.best.entry.s, qTerms)}</span>
           </a>
           ${g.n > 1 && text ? `<span class="sp-count">${g.n} matches</span>` : ''}
-          ${g.best.conf !== null ? ring(Math.round(g.best.conf * 100)) : ''}
+          ${sem ? ring(pcts[i]) : ''}
         </li>`
       )
       .join('');
