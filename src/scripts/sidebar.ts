@@ -61,13 +61,13 @@ function initSidebar(): void {
     const halo = document.createElementNS(NS, 'circle');
     halo.setAttribute('cx', '6.5');
     halo.setAttribute('cy', '6.5');
-    halo.setAttribute('r', '4');
+    halo.setAttribute('r', '5');
     halo.setAttribute('class', 'sidebar-dot-halo');
     dot.appendChild(halo);
     const inner = document.createElementNS(NS, 'circle');
     inner.setAttribute('cx', '6.5');
     inner.setAttribute('cy', '6.5');
-    inner.setAttribute('r', '2.2');
+    inner.setAttribute('r', '1.6');
     inner.setAttribute('class', 'sidebar-dot-inner');
     dot.appendChild(inner);
     return dot;

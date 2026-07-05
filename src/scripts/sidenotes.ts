@@ -49,14 +49,14 @@ function initSidenotes(): void {
       aside.prepend(numSpan);
     }
 
-    // Clicking a sidenote — or its superscript marker in the text —
-    // copies a deep link to the reference point.
+    // Clicking the sidenote's NUMBER — or its superscript marker in the
+    // text — copies a deep link to the reference point. The note's text
+    // itself stays inert so selecting/reading never triggers a copy.
     const refAnchor = ref.id || ref.closest('sup')?.id || '';
     if (refAnchor) {
-      aside.setAttribute('title', 'Click to copy a link to this note');
-      aside.style.cursor = 'pointer';
-      aside.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('a')) return;
+      numSpan.setAttribute('title', 'Click to copy a link to this note');
+      numSpan.addEventListener('click', (e) => {
+        e.stopPropagation();
         copySectionLink(refAnchor);
       });
       ref.addEventListener('click', (e) => {

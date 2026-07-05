@@ -232,7 +232,7 @@ a:hover {
 
 .page-header h1 {
   font-family: var(--serif);
-  font-size: 2.6rem;
+  font-size: 3rem;
   font-weight: 400;
   letter-spacing: 0;
   margin: 0 0 0.4rem;
@@ -330,7 +330,7 @@ a:hover {
 
 .post-header h1 {
   font-family: var(--serif);
-  font-size: 2.6rem;
+  font-size: 3rem;
   font-weight: 400;
   letter-spacing: 0;
   margin: 0 0 0.7rem;
@@ -363,8 +363,11 @@ a:hover {
 
 .post-content {
   font-family: var(--serif);
-  font-size: 1.18rem;
-  line-height: 1.52;
+  font-size: 1.28rem;
+  /* line-height chosen so the ABSOLUTE line spacing is unchanged from
+     the previous 1.18rem x 1.52 — bigger glyphs, same rhythm, denser
+     texture */
+  line-height: 1.4;
   color: var(--prose);
 }
 
@@ -378,21 +381,21 @@ a:hover {
 }
 
 .post-content h2 {
-  font-size: 1.62rem;
+  font-size: 2rem;
   font-weight: 700;
-  margin-top: 3.2rem;
+  margin-top: 3.4rem;
 }
 
 .post-content h3 {
-  font-size: 1.26rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  margin-top: 2.4rem;
+  margin-top: 2.5rem;
 }
 
 .post-content h4 {
-  font-size: 1.05rem;
+  font-size: 1.18rem;
   font-weight: 600;
-  margin-top: 1.9rem;
+  margin-top: 2rem;
 }
 
 .post-content p {
@@ -428,7 +431,7 @@ a:hover {
 
 .post-content hr {
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid #d4d4d4;
   margin: 2.5rem 0;
 }
 
@@ -595,6 +598,13 @@ a:hover {
   border-radius: 0.35rem;
 }
 
+/* A paragraph whose sole content is an image is a standalone figure
+   without a caption — center it like captioned figures. */
+.post-content p > img:only-child {
+  display: block;
+  margin: 0 auto;
+}
+
 .post-content figure {
   margin: 2.2rem 0;
 }
@@ -753,6 +763,7 @@ a:hover {
 }
 
 .sidenote-number {
+  cursor: pointer;
   font-family: var(--mono);
   font-size: 0.7rem;
   font-weight: 600;
@@ -791,6 +802,19 @@ a:hover {
 
 .scroll-sidebar.visible {
   display: block;
+}
+
+/* LessWrong-style anchor: the guide line runs the full viewport height,
+   so the track never looks like it floats mid-air. Track contents (dots,
+   labels, progress) slide along it. */
+.scroll-sidebar::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
 }
 
 /* If no legal layout exists (see sidebar.ts invariants), hide entirely. */
@@ -839,9 +863,8 @@ a:hover {
 .sidebar-header {
   position: absolute;
   top: 2rem;
-  /* flush with the rail column: the dots are what you see at rest
-     (dot glyph's visual left edge ≈ 14px) */
-  left: 14px;
+  /* right of the guide line, flush with the label column (LW-style) */
+  left: 36px;
   max-width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
@@ -932,16 +955,23 @@ a:hover {
 }
 
 .sidebar-dot-halo {
-  fill: var(--bg);
+  fill: var(--muted);
+  opacity: 0.13;
+  transition: fill 150ms, opacity 150ms;
 }
 
 .sidebar-dot-inner {
-  fill: #c4c4c4;
+  fill: #b3b3b3;
   transition: fill 150ms;
 }
 
 .sidebar-item:hover .sidebar-dot-inner {
   fill: var(--muted);
+}
+
+.sidebar-item.active .sidebar-dot-halo {
+  fill: var(--accent);
+  opacity: 0.16;
 }
 
 .sidebar-item.active .sidebar-dot-inner {
