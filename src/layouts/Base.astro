@@ -28,28 +28,32 @@ const path = Astro.url.pathname;
     <title>{title}</title>
   </head>
   <body>
+    <header class="topbar">
+      <a class="site-name" href="/">Kaushik Reddy</a>
+      <nav class="nav-links" aria-label="Site">
+        <a href="/notes" class:list={[{ active: path.startsWith("/notes") }]}>Notes</a>
+        <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
+        <a href="/research" class:list={[{ active: path.startsWith("/research") }]}>Research</a>
+        <button class="nav-search" type="button" data-open-search aria-label="Search (Cmd+K)">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <kbd>⌘K</kbd>
+        </button>
+      </nav>
+    </header>
     <div class="container">
-      <header>
-        <nav>
-          <a class="site-name" href="/">Kaushik Reddy</a>
-          <div class="nav-links">
-            <a href="/notes" class:list={[{ active: path.startsWith("/notes") }]}>Notes</a>
-            <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
-            <a href="/research" class:list={[{ active: path.startsWith("/research") }]}>Research</a>
-            <button class="nav-search" type="button" data-open-search aria-label="Search (Cmd+K)">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <kbd>⌘K</kbd>
-            </button>
-          </div>
-        </nav>
-      </header>
       <main>
         <slot />
       </main>
-      <footer>
-        <p>&copy; {new Date().getFullYear()} Kaushik Reddy</p>
-      </footer>
     </div>
+    <footer class="site-footer">
+      <p>&copy; {new Date().getFullYear()} Kaushik Reddy</p>
+      <nav class="footer-links" aria-label="Elsewhere">
+        <a href="https://github.com/kaushikreddyxyz" rel="me">github</a>
+        <a href="https://x.com/kaushikreddyxyz" rel="me">x</a>
+        <a href="https://www.lesswrong.com/users/kaushikreddyxyz" rel="me">lesswrong</a>
+        <a href="mailto:kr.reddy.kaushik@gmail.com">email</a>
+      </nav>
+    </footer>
     <script>
       import "../scripts/search";
       import "../scripts/fontlab";
