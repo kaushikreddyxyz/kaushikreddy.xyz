@@ -1,52 +1,107 @@
-// Font A/B lab: press Cmd/Ctrl+Shift+F (or visit any page with ?fonts) to
-// open a small panel that live-swaps the site's serif (prose/headings) and
-// sans (UI) tokens. The choice persists in localStorage until Reset, so
-// you can browse the whole site in a candidate pairing.
+// Font A/B lab: Cmd/Ctrl+Shift+F (or ?fonts, or the /fonts command).
+// Fine-grained per-role control: prose, headings, UI, and code each get
+// their own typeface, applied live via the CSS tokens (--serif,
+// --heading, --font, --mono) and persisted until Reset.
 
-const SERIFS: [string, string][] = [
-  ['Gambetta', '"Gambetta", Georgia, serif'],
-  ['Sentient', '"Sentient", Georgia, serif'],
-  ['Erode', '"Erode", Georgia, serif'],
-  ['Suisse Works', '"Suisse Works", Georgia, serif'],
-];
-
-const SANSES: [string, string][] = [
-  ['Suisse Intl', '"Suisse Intl", -apple-system, system-ui, sans-serif'],
-  ['General Sans', '"General Sans", -apple-system, system-ui, sans-serif'],
-  ['Switzer', '"Switzer", -apple-system, system-ui, sans-serif'],
-  ['Work Sans', '"Work Sans", -apple-system, system-ui, sans-serif'],
-];
-
-const KEY = 'fontlab';
-
-interface Choice {
-  serif: string;
-  sans: string;
+interface Face {
+  name: string;
+  stack: string;
+  kind: 'serif' | 'sans' | 'mono';
 }
 
-function apply(choice: Choice | null): void {
-  const root = document.documentElement.style;
-  if (!choice) {
-    root.removeProperty('--serif');
-    root.removeProperty('--heading');
-    root.removeProperty('--font');
-    return;
-  }
-  const serif = SERIFS.find(([n]) => n === choice.serif)?.[1];
-  const sans = SANSES.find(([n]) => n === choice.sans)?.[1];
-  if (serif) {
-    root.setProperty('--serif', serif);
-    root.setProperty('--heading', serif);
-  }
-  if (sans) root.setProperty('--font', sans);
+const FACES: Face[] = [
+  { name: 'Suisse Works', stack: '"Suisse Works", Georgia, serif', kind: 'serif' },
+  { name: 'Gambetta', stack: '"Gambetta", Georgia, serif', kind: 'serif' },
+  { name: 'Sentient', stack: '"Sentient", Georgia, serif', kind: 'serif' },
+  { name: 'Erode', stack: '"Erode", Georgia, serif', kind: 'serif' },
+  { name: 'Suisse Intl', stack: '"Suisse Intl", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'General Sans', stack: '"General Sans", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'Switzer', stack: '"Switzer", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'Satoshi', stack: '"Satoshi", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'Supreme', stack: '"Supreme", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'Work Sans', stack: '"Work Sans", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'Suisse Intl Mono', stack: '"Suisse Intl Mono", "SF Mono", Menlo, monospace', kind: 'mono' },
+  { name: 'Geist Mono', stack: '"Geist Mono Variable", "SF Mono", Menlo, monospace', kind: 'mono' },
+  { name: 'System Mono', stack: '"SF Mono", ui-monospace, Menlo, monospace', kind: 'mono' },
+];
+
+const SAME = 'Same as prose';
+
+interface Role {
+  key: 'prose' | 'heading' | 'ui' | 'mono';
+  label: string;
+  cssVar: string;
+  kinds: ('serif' | 'sans' | 'mono')[];
+  def: string;
+  sample: string;
+  extra?: string[]; // special options
 }
 
-function stored(): Choice | null {
+const ROLES: Role[] = [
+  {
+    key: 'prose',
+    label: 'Prose',
+    cssVar: '--serif',
+    kinds: ['serif', 'sans'],
+    def: 'Suisse Works',
+    sample: 'The quick brown fox jumps over the lazy dog.',
+  },
+  {
+    key: 'heading',
+    label: 'Headings',
+    cssVar: '--heading',
+    kinds: ['serif', 'sans'],
+    def: SAME,
+    sample: 'Localizing Factual Recall',
+    extra: [SAME],
+  },
+  {
+    key: 'ui',
+    label: 'UI',
+    cssVar: '--font',
+    kinds: ['sans'],
+    def: 'Suisse Intl',
+    sample: 'Notes · Blog · Research — Feb 7, 2026',
+  },
+  {
+    key: 'mono',
+    label: 'Code',
+    cssVar: '--mono',
+    kinds: ['mono'],
+    def: 'Suisse Intl Mono',
+    sample: 'const editing = rome(model, 17);',
+  },
+];
+
+const KEY = 'fontlab2';
+type Choice = Record<string, string>;
+
+function stackFor(name: string): string | null {
+  return FACES.find((f) => f.name === name)?.stack ?? null;
+}
+
+function stored(): Choice {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : null;
+    return JSON.parse(localStorage.getItem(KEY) || '{}');
   } catch {
-    return null;
+    return {};
+  }
+}
+
+function apply(choice: Choice): void {
+  const root = document.documentElement.style;
+  for (const role of ROLES) {
+    const picked = choice[role.key] || role.def;
+    if (picked === role.def) {
+      root.removeProperty(role.cssVar);
+      continue;
+    }
+    if (picked === SAME) {
+      root.removeProperty(role.cssVar);
+      continue;
+    }
+    const stack = stackFor(picked);
+    if (stack) root.setProperty(role.cssVar, stack);
   }
 }
 
@@ -54,15 +109,36 @@ apply(stored());
 
 let panel: HTMLDivElement | null = null;
 
-function group(title: string, names: [string, string][], sel: string, kind: string): string {
-  return `<div class="fontlab-group"><p>${title}</p>${names
-    .map(
-      ([n]) =>
-        `<label><input type="radio" name="fl-${kind}" value="${n}" ${
-          n === sel ? 'checked' : ''
-        }/><span style="font-family:${names.find(([m]) => m === n)?.[1]}">${n}</span></label>`
-    )
-    .join('')}</div>`;
+function roleHTML(role: Role, choice: Choice): string {
+  const picked = choice[role.key] || role.def;
+  const opts = [
+    ...(role.extra || []),
+    ...FACES.filter((f) => role.kinds.includes(f.kind)).map((f) => f.name),
+  ];
+  const pickedStack =
+    picked === SAME ? stackFor(choice['prose'] || 'Suisse Works') : stackFor(picked);
+  return `<div class="fontlab-group" data-role="${role.key}">
+    <p>${role.label}</p>
+    <select aria-label="${role.label} font">
+      ${opts
+        .map(
+          (o) => `<option value="${o}" ${o === picked ? 'selected' : ''}>${o}${
+            o === role.def && o !== SAME ? ' (default)' : ''
+          }</option>`
+        )
+        .join('')}
+    </select>
+    <span class="fontlab-sample" style="font-family:${pickedStack}">${role.sample}</span>
+  </div>`;
+}
+
+function paintPanel(): void {
+  if (!panel) return;
+  const choice = stored();
+  panel.innerHTML = `
+    <div class="fontlab-head"><strong>Font lab</strong><button type="button" data-fl-close aria-label="Close">×</button></div>
+    ${ROLES.map((r) => roleHTML(r, choice)).join('')}
+    <button type="button" class="fontlab-reset" data-fl-reset>Reset all to defaults</button>`;
 }
 
 function togglePanel(): void {
@@ -71,27 +147,22 @@ function togglePanel(): void {
     panel = null;
     return;
   }
-  const cur = stored() || { serif: 'Gambetta', sans: 'Suisse Intl' };
   panel = document.createElement('div');
   panel.className = 'fontlab';
-  panel.innerHTML = `
-    <div class="fontlab-head"><strong>Font lab</strong><button type="button" data-fl-close aria-label="Close">×</button></div>
-    ${group('Prose & headings', SERIFS, cur.serif, 'serif')}
-    ${group('UI', SANSES, cur.sans, 'sans')}
-    <button type="button" class="fontlab-reset" data-fl-reset>Reset to default</button>`;
+  paintPanel();
   document.body.appendChild(panel);
-  panel.addEventListener('change', () => {
-    const serif =
-      (panel!.querySelector('input[name="fl-serif"]:checked') as HTMLInputElement)?.value ||
-      cur.serif;
-    const sans =
-      (panel!.querySelector('input[name="fl-sans"]:checked') as HTMLInputElement)?.value ||
-      cur.sans;
-    const choice = { serif, sans };
+
+  panel.addEventListener('change', (e) => {
+    const sel = e.target as HTMLSelectElement;
+    const role = sel.closest('.fontlab-group')?.getAttribute('data-role');
+    if (!role) return;
+    const choice = stored();
+    choice[role] = sel.value;
     try {
       localStorage.setItem(KEY, JSON.stringify(choice));
     } catch {}
     apply(choice);
+    paintPanel();
   });
   panel.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -100,8 +171,8 @@ function togglePanel(): void {
       try {
         localStorage.removeItem(KEY);
       } catch {}
-      apply(null);
-      togglePanel();
+      apply({});
+      paintPanel();
     }
   });
 }

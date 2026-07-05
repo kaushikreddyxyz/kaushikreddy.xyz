@@ -9,9 +9,9 @@
   --border: #e7e7e7;
   --code-bg: #f7f7f6;
   --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
-  --serif: "Gambetta", "Suisse Works", Georgia, serif;
+  --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
-  --mono: "Suisse Mono", "SF Mono", Menlo, monospace;
+  --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
   --width: 55rem;
   --measure: 45rem;
 }
@@ -1514,13 +1514,26 @@ a:hover {
   margin: 0.6rem 0 0.25rem;
 }
 
-.fontlab-group label {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.12rem 0;
-  cursor: pointer;
-  font-size: 0.92rem;
+.fontlab-group select {
+  width: 100%;
+  font-family: var(--font);
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.fontlab-sample {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fontlab-reset {
