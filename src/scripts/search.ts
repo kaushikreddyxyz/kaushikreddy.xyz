@@ -45,16 +45,73 @@ let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let indexPromise: Promise<void> | null = null;
 
-// Ranking mode: smart (embedding + rerank) vs plain keyword, toggleable.
-let smartRanking = true;
+// Search MODES (not rankings): smart (embedding + rerank), keyword
+// (BM25), grep (literal/regex). Shared by the palette and /search page,
+// persisted, and switched via grep.app-style icons in the bar itself.
+type SearchMode = 'smart' | 'keyword' | 'grep';
+let searchMode: SearchMode = 'smart';
 try {
-  smartRanking = localStorage.getItem('search-ranking') !== 'keyword';
+  const m = localStorage.getItem('search-mode');
+  if (m === 'keyword' || m === 'grep') searchMode = m;
 } catch {}
-function setRanking(smart: boolean): void {
-  smartRanking = smart;
+function setMode(m: SearchMode): void {
+  searchMode = m;
   try {
-    localStorage.setItem('search-ranking', smart ? 'smart' : 'keyword');
+    localStorage.setItem('search-mode', m);
   } catch {}
+}
+
+const grepOpts = { regex: false, case: false, word: false };
+
+function buildGrepRegex(text: string): RegExp | null {
+  let src = grepOpts.regex ? text : text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (grepOpts.word) src = `\\b(?:${src})\\b`;
+  try {
+    return new RegExp(src, grepOpts.case ? 'g' : 'gi');
+  } catch {
+    return null;
+  }
+}
+
+// In-bar mode icons (grep.app style): option glyphs appear only in grep.
+function modeBarHTML(): string {
+  return `<span class="kbar-modes" role="group" aria-label="Search mode">
+    <button type="button" data-gopt="case" class="kbar-mode" title="Match case" aria-label="Match case">Aa</button>
+    <button type="button" data-gopt="word" class="kbar-mode" title="Whole words" aria-label="Whole words"><u>ab</u></button>
+    <button type="button" data-gopt="regex" class="kbar-mode" title="Regular expression" aria-label="Regular expression">.*</button>
+    <span class="kbar-mode-sep"></span>
+    <button type="button" data-mode="smart" class="kbar-mode" title="Smart search" aria-label="Smart search">✦</button>
+    <button type="button" data-mode="keyword" class="kbar-mode" title="Keyword search" aria-label="Keyword search">“”</button>
+    <button type="button" data-mode="grep" class="kbar-mode" title="Grep" aria-label="Grep">&gt;_</button>
+  </span>`;
+}
+
+function wireModeBar(container: HTMLElement, onChange: () => void): () => void {
+  const paint = () => {
+    container.querySelectorAll('[data-mode]').forEach((b) => {
+      b.classList.toggle('active', (b as HTMLElement).dataset.mode === searchMode);
+    });
+    container.querySelectorAll('[data-gopt]').forEach((b) => {
+      const k = (b as HTMLElement).dataset.gopt as keyof typeof grepOpts;
+      b.classList.toggle('active', grepOpts[k]);
+      (b as HTMLButtonElement).hidden = searchMode !== 'grep';
+    });
+    const sep = container.querySelector('.kbar-mode-sep') as HTMLElement | null;
+    if (sep) sep.hidden = searchMode !== 'grep';
+  };
+  container.addEventListener('click', (e) => {
+    const mb = (e.target as HTMLElement).closest('[data-mode]') as HTMLElement | null;
+    const gb = (e.target as HTMLElement).closest('[data-gopt]') as HTMLElement | null;
+    if (mb) setMode(mb.dataset.mode as SearchMode);
+    else if (gb) {
+      const k = gb.dataset.gopt as keyof typeof grepOpts;
+      grepOpts[k] = !grepOpts[k];
+    } else return;
+    paint();
+    onChange();
+  });
+  paint();
+  return paint;
 }
 
 // Ghost-completion helpers: the highlighted suffix (plus its trailing
@@ -413,7 +470,7 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   const maxLex = Math.max(...lex, 1e-6);
 
   let ranked: { e: Entry; score: number; cos: number | null }[];
-  if (model && modelState === 'ready' && smartRanking) {
+  if (model && modelState === 'ready' && searchMode === 'smart') {
     const qv = embed(model, text);
     const sem = pool.map((e) => {
       const v = decodeVec(e);
@@ -697,11 +754,12 @@ function buildUI(): void {
         <span class="kbar-chiprow"></span>
         <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
                placeholder="Search — try #tag, @notes, /commands…" aria-label="Search" />
+        ${modeBarHTML()}
       </div>
       <div class="kbar-status" aria-live="polite"></div>
       <div class="kbar-banner" hidden></div>
       <ul class="kbar-results" role="listbox"></ul>
-      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span><button class="kbar-ranktoggle" type="button"></button></div>
+      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span></div>
     </div>`;
   document.body.appendChild(overlay);
   input = overlay.querySelector('.kbar-input')!;
@@ -713,14 +771,7 @@ function buildUI(): void {
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
   });
-  const rankBtn = overlay.querySelector('.kbar-ranktoggle') as HTMLButtonElement;
-  const paintRank = () => {
-    rankBtn.textContent = `ranking: ${smartRanking ? 'smart' : 'keyword'}`;
-  };
-  paintRank();
-  rankBtn.addEventListener('click', () => {
-    setRanking(!smartRanking);
-    paintRank();
+  wireModeBar(overlay.querySelector('.kbar-modes') as HTMLElement, () => {
     render();
     input.focus();
   });
@@ -890,7 +941,7 @@ function paintActive(): void {
 // Search should just work — the only state worth narrating is the one
 // real wait, while better ranking is still downloading.
 function statusText(): string {
-  if (modelState === 'loading')
+  if (searchMode === 'smart' && modelState === 'loading')
     return `Improving results — ${Math.round(modelProgress * 100)}%`;
   return '';
 }
@@ -1037,6 +1088,46 @@ function render(): void {
     if (!index) {
       html.push('<li class="kbar-empty">Loading index…</li>');
       loadIndex().then(() => open && render());
+    } else if (searchMode === 'grep' && text) {
+      // grep mode in the palette: literal/regex matches, ranked by count
+      const re = buildGrepRegex(text);
+      if (!re) {
+        setBanner('Invalid pattern.');
+      } else {
+        setBanner(null);
+        let pool = index.entries;
+        if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
+        if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
+        const hits = pool
+          .map((entry) => ({ entry, count: findMatches(entry.o, [re]).length }))
+          .filter((h) => h.count > 0)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+        if (hits.length === 0) {
+          html.push(`<li class="kbar-empty">No matches for “${esc(text)}”.</li>`);
+        }
+        hits.forEach((h) => {
+          rows.push({ kind: 'nav', u: h.entry.u });
+          const ex = excerptsOf(h.entry.o, [re], 1);
+          html.push(
+            rowHTML(
+              rows.length - 1,
+              esc(h.entry.t),
+              ex.length ? markMatches(ex[0], [re]) : esc(h.entry.s),
+              `<span class="kbar-kind">${h.count}</span>`,
+              h.entry.h ? `<span class="kbar-crumb"> › ${esc(h.entry.h)}</span>` : ''
+            )
+          );
+        });
+        if (hits.length) {
+          rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) + '&mode=grep' });
+          html.push(
+            `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+               See all matches for “${esc(text)}” <span class="kbar-more-arrow">→</span>
+             </li>`
+          );
+        }
+      }
     } else {
       const results = runSearch(text, scopes, tags);
       const qTerms = terms(text);
@@ -1254,7 +1345,7 @@ function initSearchPage(): void {
   const spChips = document.getElementById('sp-chips')!;
   const spView = document.getElementById('sp-view')!;
   const spFacets = document.getElementById('sp-facets')!;
-  const spGrepOpts = document.getElementById('sp-grepopts')!;
+  const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
   let pageChips: Chip[] = [
     ...(params.get('in') || '').split(',').filter(Boolean).map(
@@ -1265,10 +1356,9 @@ function initSearchPage(): void {
     ),
   ];
   let grouped = true;
-  let mode: 'smart' | 'keyword' | 'grep' = smartRanking ? 'smart' : 'keyword';
+  const urlMode = params.get('mode');
+  if (urlMode === 'keyword' || urlMode === 'grep' || urlMode === 'smart') setMode(urlMode);
   spInput.value = params.get('q') || '';
-
-  const grepOpt = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
 
   const pageCompletion = (pending: string): { token: string; chip: Chip } | null => {
     const best = bestCompletion(pending);
@@ -1291,6 +1381,7 @@ function initSearchPage(): void {
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
+    if (searchMode !== 'smart') p.set('mode', searchMode);
     history.replaceState(null, '', `/search/${p.toString() ? '?' + p.toString() : ''}`);
   };
 
@@ -1353,14 +1444,13 @@ function initSearchPage(): void {
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     syncUrl(text);
-    spGrepOpts.hidden = mode !== 'grep';
     const improving =
-      mode === 'smart' && modelState === 'loading'
+      searchMode === 'smart' && modelState === 'loading'
         ? ` · improving — ${Math.round(modelProgress * 100)}%`
         : '';
 
     // ── grep mode: literal/regex matching over the original text ──
-    if (mode === 'grep') {
+    if (searchMode === 'grep') {
       spView.hidden = true;
       if (!text) {
         spStatus.textContent = 'Type a pattern to grep the whole site.';
@@ -1368,12 +1458,8 @@ function initSearchPage(): void {
         paintFacets(filteredPool().map((entry) => ({ entry })));
         return;
       }
-      let source = grepOpt('sp-regex') ? text : text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (grepOpt('sp-word')) source = `\\b(?:${source})\\b`;
-      let re: RegExp;
-      try {
-        re = new RegExp(source, grepOpt('sp-case') ? 'g' : 'gi');
-      } catch {
+      const re = buildGrepRegex(text);
+      if (!re) {
         spStatus.textContent = 'Invalid pattern.';
         spResults.innerHTML = '';
         return;
@@ -1509,23 +1595,8 @@ function initSearchPage(): void {
     spView.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
     paint();
   });
-  const spRank = document.getElementById('sp-rank');
-  if (spRank) {
-    const paintRankBtns = () =>
-      spRank.querySelectorAll('button').forEach((b) =>
-        b.classList.toggle('active', (b as HTMLElement).dataset.rank === mode)
-      );
-    paintRankBtns();
-    spRank.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest('[data-rank]') as HTMLElement | null;
-      if (!btn) return;
-      mode = btn.dataset.rank as typeof mode;
-      if (mode !== 'grep') setRanking(mode === 'smart');
-      paintRankBtns();
-      paint();
-    });
-  }
-  spGrepOpts.addEventListener('change', paint);
+  spModes.innerHTML = modeBarHTML();
+  wireModeBar(spModes, paint);
 
   const commitPagePending = (): boolean => {
     const typed = typedOf(spInput);
@@ -1546,7 +1617,7 @@ function initSearchPage(): void {
   let deleting = false;
   spInput.addEventListener('input', () => {
     // no ghost autocomplete in grep mode — patterns are literal text
-    if (mode !== 'grep' && !deleting && spInput.selectionStart === spInput.value.length) {
+    if (searchMode !== 'grep' && !deleting && spInput.selectionStart === spInput.value.length) {
       const pending = pendingToken(spInput.value);
       if (pending && pending.length > 1) {
         const best = pageCompletion(pending);
@@ -1563,7 +1634,7 @@ function initSearchPage(): void {
   });
   spInput.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
-    if (mode === 'grep') return;
+    if (searchMode === 'grep') return;
     if (e.key === 'Tab') {
       if (commitPagePending()) e.preventDefault();
     } else if (e.key === ' ') {

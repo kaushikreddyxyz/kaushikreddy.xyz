@@ -16,22 +16,11 @@ import Base from "../layouts/Base.astro";
         placeholder="Search — try #tag or @notes…"
         aria-label="Search"
       />
+      <span id="sp-modes"></span>
     </div>
     <p class="sp-status">
       <span id="sp-status"></span>
       <span class="sp-controls">
-        <span class="sp-view" id="sp-grepopts" hidden>
-          <label><input type="checkbox" id="sp-regex" /> regex</label>
-          <label><input type="checkbox" id="sp-case" /> case</label>
-          <label><input type="checkbox" id="sp-word" /> word</label>
-        </span>
-        <span class="sp-view" id="sp-rank">
-          <button type="button" data-rank="smart" class="active">Smart</button>
-          ·
-          <button type="button" data-rank="keyword">Keyword</button>
-          ·
-          <button type="button" data-rank="grep">Grep</button>
-        </span>
         <span class="sp-view" id="sp-view" hidden>
           <button type="button" data-view="grouped" class="active">Grouped</button>
           ·

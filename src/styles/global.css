@@ -1320,9 +1320,7 @@ a:hover {
 }
 
 .sp-facets p {
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.76rem;
   color: var(--muted);
   margin: 1.1rem 0 0.35rem;
 }
@@ -1348,7 +1346,7 @@ a:hover {
 }
 
 .sp-facet:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 
 .sp-facet.active {
@@ -1386,14 +1384,45 @@ a:hover {
   padding: 0 1px;
 }
 
-#sp-grepopts label {
+/* In-bar mode icons (grep.app style) */
+.kbar-modes {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  margin-right: 0.6rem;
-  font-size: 0.78rem;
+  gap: 0.2rem;
+  margin-left: auto;
+}
+
+.kbar-mode {
+  background: none;
+  border: none;
+  border-radius: 0.3rem;
+  padding: 0.14rem 0.32rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  line-height: 1.25;
   color: var(--muted);
   cursor: pointer;
+}
+
+.kbar-mode:hover {
+  color: var(--accent);
+}
+
+.kbar-mode.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.kbar-mode u {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.kbar-mode-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  margin: 0 0.25rem;
 }
 
 @media (max-width: 800px) {
