@@ -5,10 +5,8 @@ the missing scaffolding.
 
 ## Slash commands awaiting scaffolding
 
-- **/md** — open the current post's raw Markdown in a new tab.
-  Needs: a build step that publishes `src/content/**.md` to
-  `dist/raw/<collection>/<slug>.md` (trivial copy in
-  `scripts/build-search-index.mjs` or a small sibling script).
+- ~~/md~~ — DONE: raw mirrors published at /raw/<collection>/<slug>.md
+  each build; /md opens the current page's mirror in a new tab.
 - **/pdf** — open the current post's PDF in a new tab.
   Needs: real PDF assets per post (`public/papers/*.pdf` are filler
   paths in `alsoOn` frontmatter today). Once present, the command reads

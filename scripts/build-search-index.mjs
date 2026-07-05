@@ -84,8 +84,9 @@ for await (const file of htmlFiles(DIST)) {
   const html = await readFile(file, "utf8");
   const url = "/" + file.slice(DIST.length + 1).replace(/index\.html$/, "");
   if (url.startsWith("/search")) continue;
-  // listing pages only duplicate post descriptions; 404 isn't content
+  // listing/aggregation pages only duplicate post content; 404 isn't content
   if (["/blog/", "/notes/", "/research/", "/404/"].includes(url)) continue;
+  if (url.startsWith("/tags/")) continue;
   const title = strip((html.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || url).replace(
     / — Kaushik Reddy$/,
     ""
@@ -112,8 +113,9 @@ for await (const file of htmlFiles(DIST)) {
       t: title,
       h: c.heading,
       u: c.anchor ? `${url}#${c.anchor}` : url,
-      s: c.text.slice(0, 180),
-      x: `${title} ${c.heading || ""} ${c.text}`.toLowerCase(),
+      // original-case text: grep-style excerpts render from this; the
+      // lowercase search copy and short snippet are derived client-side.
+      o: c.text,
       g: tags,
       d: date,
       v: Buffer.from(q.buffer).toString("base64"),
@@ -176,3 +178,63 @@ await writeFile(join(DIST, "search", "index.json"), json);
 await mkdir("public/search", { recursive: true });
 await writeFile("public/search/index.json", json);
 console.log(`search index: ${entries.length} chunks, ${(json.length / 1024).toFixed(0)}KB`);
+
+// ── Machine access: raw Markdown mirrors + llms.txt ──
+// Every page's source .md is published under /raw/, and llms.txt points
+// agents at the mirrors, the JSON index, and the search endpoint.
+const SITE = "https://kaushikreddy.xyz";
+const collections = ["blog", "notes", "research", "pages"];
+const rawLinks = new Map(); // url -> raw path
+for (const col of collections) {
+  const dir = join("src/content", col);
+  let files = [];
+  try {
+    files = (await readdir(dir)).filter((f) => /\.mdx?$/.test(f));
+  } catch {
+    continue;
+  }
+  await mkdir(join(DIST, "raw", col), { recursive: true });
+  for (const f of files) {
+    const slug = f.replace(/\.mdx?$/, "");
+    await writeFile(join(DIST, "raw", col, `${slug}.md`), await readFile(join(dir, f)));
+    const url =
+      col === "pages" ? (slug === "home" ? "/" : `/${slug}/`) : `/${col}/${slug}/`;
+    rawLinks.set(url, `/raw/${col}/${slug}.md`);
+  }
+}
+
+const docMeta = new Map(); // url -> {title, date, intro}
+for (const e of entries) {
+  const doc = e.u.split("#")[0];
+  if (!docMeta.has(doc)) docMeta.set(doc, { title: e.t, date: e.d, intro: e.o.slice(0, 140) });
+}
+const sectionOfUrl = (u) => (u.split("/")[1] || "home");
+const llmsSections = ["blog", "notes", "research"];
+let llms = `# Kaushik Reddy
+
+> Personal site of Kaushik Reddy — AI safety and mechanistic
+> interpretability research, essays, and notes.
+
+Machine-readable access:
+
+- Raw Markdown mirror of every page: see links below (same content as the HTML pages)
+- Search index (JSON; per-section chunks with title/heading/url/tags/date and int8 embedding vectors): ${SITE}/search/index.json
+- Embedding model for the vectors (Model2Vec potion-base-8M, int8 rows + f32 scales): ${SITE}/search/m2v.bin with vocab ${SITE}/search/vocab.json
+- Human search endpoint: ${SITE}/search/?q={query}
+`;
+for (const sec of llmsSections) {
+  const docs = [...docMeta.entries()].filter(([u]) => sectionOfUrl(u) === sec);
+  if (!docs.length) continue;
+  llms += `\n## ${sec[0].toUpperCase() + sec.slice(1)}\n\n`;
+  for (const [u, m] of docs.sort((a, b) => ((a[1].date || "") < (b[1].date || "") ? 1 : -1))) {
+    const raw = rawLinks.get(u);
+    llms += `- [${m.title}](${SITE}${raw || u})${m.date ? ` (${m.date})` : ""}: ${m.intro.replace(/\s+/g, " ").trim()}…\n`;
+  }
+}
+llms += `\n## Pages\n\n`;
+for (const [u, raw] of rawLinks) {
+  if (sectionOfUrl(u) !== "home" && !["now"].includes(sectionOfUrl(u))) continue;
+  llms += `- ${SITE}${raw}\n`;
+}
+await writeFile(join(DIST, "llms.txt"), llms);
+console.log(`raw mirrors: ${rawLinks.size} files, llms.txt written`);

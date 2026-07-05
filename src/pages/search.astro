@@ -20,18 +20,28 @@ import Base from "../layouts/Base.astro";
     <p class="sp-status">
       <span id="sp-status"></span>
       <span class="sp-controls">
-        <span class="sp-view" id="sp-view" hidden>
-          <button type="button" data-view="grouped" class="active">Grouped</button>
-          ·
-          <button type="button" data-view="flat">Flat</button>
+        <span class="sp-view" id="sp-grepopts" hidden>
+          <label><input type="checkbox" id="sp-regex" /> regex</label>
+          <label><input type="checkbox" id="sp-case" /> case</label>
+          <label><input type="checkbox" id="sp-word" /> word</label>
         </span>
         <span class="sp-view" id="sp-rank">
           <button type="button" data-rank="smart" class="active">Smart</button>
           ·
           <button type="button" data-rank="keyword">Keyword</button>
+          ·
+          <button type="button" data-rank="grep">Grep</button>
+        </span>
+        <span class="sp-view" id="sp-view" hidden>
+          <button type="button" data-view="grouped" class="active">Grouped</button>
+          ·
+          <button type="button" data-view="flat">Flat</button>
         </span>
       </span>
     </p>
-    <ul class="sp-results" id="sp-results"></ul>
+    <div class="sp-layout">
+      <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
+      <ul class="sp-results" id="sp-results"></ul>
+    </div>
   </section>
 </Base>

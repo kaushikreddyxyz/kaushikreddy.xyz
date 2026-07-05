@@ -22,12 +22,13 @@ interface Entry {
   t: string;
   h: string | null;
   u: string;
-  s: string;
-  x: string;
+  o: string; // original-case chunk text (excerpts render from this)
   g?: string[];
   d?: string | null;
   v: string;
   vec?: Int8Array;
+  x: string; // derived: lowercase search text
+  s: string; // derived: short snippet
 }
 
 interface Model {
@@ -84,6 +85,10 @@ function loadIndex(): Promise<void> {
     indexPromise = fetch('/search/index.json')
       .then((r) => r.json())
       .then((j) => {
+        j.entries.forEach((e: Entry) => {
+          e.x = `${e.t} ${e.h || ''} ${e.o}`.toLowerCase();
+          e.s = e.o.slice(0, 180);
+        });
         index = j;
       })
       .catch(() => {
@@ -91,6 +96,63 @@ function loadIndex(): Promise<void> {
       });
   }
   return indexPromise;
+}
+
+// ── grep-style excerpts: matched fragments of the original text ──
+
+function findMatches(o: string, regexes: RegExp[]): { i: number; len: number }[] {
+  const hits: { i: number; len: number }[] = [];
+  for (const re of regexes) {
+    for (const m of o.matchAll(re)) {
+      hits.push({ i: m.index ?? 0, len: Math.max(m[0].length, 1) });
+      if (hits.length > 40) break;
+    }
+  }
+  return hits.sort((a, b) => a.i - b.i);
+}
+
+function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
+  const hits = findMatches(o, regexes);
+  const out: string[] = [];
+  let last = -1;
+  for (const h of hits) {
+    if (h.i < last) continue;
+    let a = Math.max(0, h.i - 70);
+    let b = Math.min(o.length, h.i + h.len + 90);
+    while (a > 0 && !/\s/.test(o[a])) a--;
+    while (b < o.length && !/\s/.test(o[b])) b++;
+    out.push((a > 0 ? '… ' : '') + o.slice(a, b).trim() + (b < o.length ? ' …' : ''));
+    last = b;
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+function markMatches(fragment: string, regexes: RegExp[]): string {
+  if (!regexes.length) return esc(fragment);
+  // single combined pass so a match can never land inside inserted tags
+  const flags = regexes.some((r) => r.flags.includes('i')) ? 'gi' : 'g';
+  let combined: RegExp;
+  try {
+    combined = new RegExp(regexes.map((r) => `(?:${r.source})`).join('|'), flags);
+  } catch {
+    return esc(fragment);
+  }
+  let out = '';
+  let last = 0;
+  for (const m of fragment.matchAll(combined)) {
+    if (!m[0]) continue;
+    const i = m.index ?? 0;
+    out += esc(fragment.slice(last, i)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = i + m[0].length;
+  }
+  return out + esc(fragment.slice(last));
+}
+
+function termRegexes(qTerms: string[]): RegExp[] {
+  return qTerms
+    .filter((t) => t.length > 1)
+    .map((t) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'));
 }
 
 async function loadModel(): Promise<void> {
@@ -483,6 +545,24 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     }),
   },
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
+  {
+    c: '/md',
+    d: 'Open this page as Markdown (new tab)',
+    make: () => ({
+      kind: 'run',
+      run: () => {
+        const m = location.pathname.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
+        const raw = m
+          ? `/raw/${m[1]}/${m[2]}.md`
+          : location.pathname === '/'
+            ? '/raw/pages/home.md'
+            : location.pathname.startsWith('/now')
+              ? '/raw/pages/now.md'
+              : null;
+        if (raw) window.open(raw, '_blank', 'noopener');
+      },
+    }),
+  },
   {
     c: '/sudo',
     d: 'Execute with elevated privileges',
@@ -1173,6 +1253,8 @@ function initSearchPage(): void {
   const spResults = document.getElementById('sp-results')!;
   const spChips = document.getElementById('sp-chips')!;
   const spView = document.getElementById('sp-view')!;
+  const spFacets = document.getElementById('sp-facets')!;
+  const spGrepOpts = document.getElementById('sp-grepopts')!;
   const params = new URLSearchParams(location.search);
   let pageChips: Chip[] = [
     ...(params.get('in') || '').split(',').filter(Boolean).map(
@@ -1183,11 +1265,11 @@ function initSearchPage(): void {
     ),
   ];
   let grouped = true;
+  let mode: 'smart' | 'keyword' | 'grep' = smartRanking ? 'smart' : 'keyword';
   spInput.value = params.get('q') || '';
 
-  // Same filter language as the palette (chips, ghost autocomplete,
-  // Tab/space commit, verbatim+space commit, backspace pop) — minus
-  // slash commands, which are palette-only.
+  const grepOpt = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+
   const pageCompletion = (pending: string): { token: string; chip: Chip } | null => {
     const best = bestCompletion(pending);
     return best && best.chip.kind !== 'external' ? best : null;
@@ -1212,6 +1294,55 @@ function initSearchPage(): void {
     history.replaceState(null, '', `/search/${p.toString() ? '?' + p.toString() : ''}`);
   };
 
+  // grep.app-style facet rail: sections and tags with article counts,
+  // computed from the current result set; click to toggle the filter.
+  const paintFacets = (results: { entry: Entry }[]) => {
+    const docsBySection = new Map<string, Set<string>>();
+    const docsByTag = new Map<string, Set<string>>();
+    results.forEach(({ entry }) => {
+      const doc = entry.u.split('#')[0];
+      const sec = sectionOf(entry);
+      if (!docsBySection.has(sec)) docsBySection.set(sec, new Set());
+      docsBySection.get(sec)!.add(doc);
+      (entry.g || []).forEach((t) => {
+        if (!docsByTag.has(t)) docsByTag.set(t, new Set());
+        docsByTag.get(t)!.add(doc);
+      });
+    });
+    const has = (kind: string, value: string) =>
+      pageChips.some((c) => c.kind === kind && c.value === value);
+    const row = (kind: 'scope' | 'tag', value: string, n: number) =>
+      `<button type="button" class="sp-facet${has(kind, value) ? ' active' : ''}"
+        data-kind="${kind}" data-value="${esc(value)}">
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span><em>${n}</em></button>`;
+    const secRows = [...docsBySection.entries()]
+      .sort((a, b) => b[1].size - a[1].size)
+      .map(([s, d]) => row('scope', s, d.size))
+      .join('');
+    const tagRows = [...docsByTag.entries()]
+      .sort((a, b) => b[1].size - a[1].size)
+      .map(([t, d]) => row('tag', t, d.size))
+      .join('');
+    spFacets.innerHTML =
+      (secRows ? `<p>Section</p>${secRows}` : '') + (tagRows ? `<p>Tags</p>${tagRows}` : '');
+  };
+
+  const filteredPool = (): Entry[] => {
+    if (!index) return [];
+    const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
+    const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
+    let pool = index.entries;
+    if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
+    if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
+    return pool;
+  };
+
+  const excerptHTML = (o: string, regexes: RegExp[], max: number) => {
+    const ex = excerptsOf(o, regexes, max);
+    if (!ex.length) return `<span class="sp-line">${esc(o.slice(0, 160))}…</span>`;
+    return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`).join('');
+  };
+
   const paint = () => {
     if (!index) {
       spStatus.textContent = 'Loading…';
@@ -1222,13 +1353,65 @@ function initSearchPage(): void {
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     syncUrl(text);
+    spGrepOpts.hidden = mode !== 'grep';
+    const improving =
+      mode === 'smart' && modelState === 'loading'
+        ? ` · improving — ${Math.round(modelProgress * 100)}%`
+        : '';
+
+    // ── grep mode: literal/regex matching over the original text ──
+    if (mode === 'grep') {
+      spView.hidden = true;
+      if (!text) {
+        spStatus.textContent = 'Type a pattern to grep the whole site.';
+        spResults.innerHTML = '';
+        paintFacets(filteredPool().map((entry) => ({ entry })));
+        return;
+      }
+      let source = grepOpt('sp-regex') ? text : text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (grepOpt('sp-word')) source = `\\b(?:${source})\\b`;
+      let re: RegExp;
+      try {
+        re = new RegExp(source, grepOpt('sp-case') ? 'g' : 'gi');
+      } catch {
+        spStatus.textContent = 'Invalid pattern.';
+        spResults.innerHTML = '';
+        return;
+      }
+      const hits = filteredPool()
+        .map((entry) => ({ entry, count: findMatches(entry.o, [re]).length }))
+        .filter((h) => h.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 100);
+      const total = hits.reduce((a, h) => a + h.count, 0);
+      spStatus.textContent = `${total} match${total === 1 ? '' : 'es'} in ${hits.length} section${
+        hits.length === 1 ? '' : 's'
+      }`;
+      paintFacets(hits);
+      spResults.innerHTML = hits
+        .map(
+          (h) => `
+          <li class="sp-item sp-grep">
+            <a href="${esc(h.entry.u)}">
+              <span class="kbar-title">${esc(h.entry.t)}${
+                h.entry.h ? `<span class="kbar-crumb"> › ${esc(h.entry.h)}</span>` : ''
+              }</span>
+              ${excerptHTML(h.entry.o, [re], 4)}
+            </a>
+            <span class="sp-count">${h.count}</span>
+          </li>`
+        )
+        .join('');
+      return;
+    }
+
+    // ── smart / keyword modes ──
     let results = runSearch(text, scopes, tags, 50);
-    // ≤1% calibrated relevance is noise — drop it here too.
     results = results.filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
-    const improving =
-      modelState === 'loading' ? ` · improving — ${Math.round(modelProgress * 100)}%` : '';
+    const regexes = termRegexes(qTerms);
     spView.hidden = results.length === 0;
+    paintFacets(results);
 
     const itemHTML = (r: Result, pct: number | null) => `
       <li class="sp-item">
@@ -1236,13 +1419,11 @@ function initSearchPage(): void {
           <span class="kbar-title">${esc(r.entry.t)}${
             r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
           }</span>
-          <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
+          ${text ? excerptHTML(r.entry.o, regexes, 2) : `<span class="sp-line">${esc(r.entry.s)}…</span>`}
         </a>
         ${pct !== null ? ring(pct) : ''}
       </li>`;
 
-    // Both views show confidence SHARES that sum to 100 across the rows
-    // actually displayed, with the ≤1% floor applied.
     if (!grouped) {
       let shown = results;
       let pcts: number[] = [];
@@ -1256,8 +1437,6 @@ function initSearchPage(): void {
       spResults.innerHTML = shown.map((r, i) => itemHTML(r, sem ? pcts[i] : null)).join('');
       return;
     }
-    // Grouped: ONE row per article — its best-matching section provides
-    // the context line and the ring; sections stay in the Flat view.
     const groups = new Map<string, { title: string; best: Result; n: number; score: number }>();
     results.forEach((r) => {
       const doc = r.entry.u.split('#')[0];
@@ -1290,9 +1469,11 @@ function initSearchPage(): void {
         <li class="sp-item">
           <a href="${esc(text ? g.best.entry.u : doc)}">
             <span class="kbar-title">${esc(g.title)}</span>
-            <span class="kbar-snippet">${
-              text && g.best.entry.h ? `<i>${esc(g.best.entry.h)}</i> — ` : ''
-            }${boldTerms(g.best.entry.s, qTerms)}</span>
+            ${
+              text
+                ? excerptHTML(g.best.entry.o, regexes, 2)
+                : `<span class="sp-line">${esc(g.best.entry.s)}…</span>`
+            }
           </a>
           ${g.n > 1 && text ? `<span class="sp-count">${g.n} matches</span>` : ''}
           ${sem ? ring(pcts[i]) : ''}
@@ -1310,6 +1491,17 @@ function initSearchPage(): void {
       spInput.focus();
     }
   });
+  spFacets.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.sp-facet') as HTMLElement | null;
+    if (!btn) return;
+    const kind = btn.dataset.kind as 'scope' | 'tag';
+    const value = btn.dataset.value!;
+    const at = pageChips.findIndex((c) => c.kind === kind && c.value === value);
+    if (at !== -1) pageChips.splice(at, 1);
+    else pageChips.push({ kind, value });
+    paintChips();
+    paint();
+  });
   spView.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('[data-view]') as HTMLElement | null;
     if (!btn) return;
@@ -1321,17 +1513,19 @@ function initSearchPage(): void {
   if (spRank) {
     const paintRankBtns = () =>
       spRank.querySelectorAll('button').forEach((b) =>
-        b.classList.toggle('active', (b as HTMLElement).dataset.rank === (smartRanking ? 'smart' : 'keyword'))
+        b.classList.toggle('active', (b as HTMLElement).dataset.rank === mode)
       );
     paintRankBtns();
     spRank.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('[data-rank]') as HTMLElement | null;
       if (!btn) return;
-      setRanking(btn.dataset.rank === 'smart');
+      mode = btn.dataset.rank as typeof mode;
+      if (mode !== 'grep') setRanking(mode === 'smart');
       paintRankBtns();
       paint();
     });
   }
+  spGrepOpts.addEventListener('change', paint);
 
   const commitPagePending = (): boolean => {
     const typed = typedOf(spInput);
@@ -1351,7 +1545,8 @@ function initSearchPage(): void {
   let deb: ReturnType<typeof setTimeout>;
   let deleting = false;
   spInput.addEventListener('input', () => {
-    if (!deleting && spInput.selectionStart === spInput.value.length) {
+    // no ghost autocomplete in grep mode — patterns are literal text
+    if (mode !== 'grep' && !deleting && spInput.selectionStart === spInput.value.length) {
       const pending = pendingToken(spInput.value);
       if (pending && pending.length > 1) {
         const best = pageCompletion(pending);
@@ -1368,6 +1563,7 @@ function initSearchPage(): void {
   });
   spInput.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
+    if (mode === 'grep') return;
     if (e.key === 'Tab') {
       if (commitPagePending()) e.preventDefault();
     } else if (e.key === ' ') {
