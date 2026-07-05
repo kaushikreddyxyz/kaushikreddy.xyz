@@ -159,6 +159,20 @@ function pendingToken(raw: string): string | null {
   return last.startsWith('@') || last.startsWith('#') ? last : null;
 }
 
+// Best completion for a pending filter token ("@n" -> "@notes").
+function bestCompletion(pending: string): { token: string; chip: Chip } | null {
+  const part = pending.slice(1).toLowerCase();
+  if (pending.startsWith('@')) {
+    const scope = INTERNAL_SCOPES.find((s) => s.startsWith(part));
+    if (scope) return { token: `@${scope}`, chip: { kind: 'scope', value: scope } };
+    const ext = Object.keys(EXTERNAL).find((k) => k.startsWith(part));
+    if (ext) return { token: `@${ext}`, chip: { kind: 'external', value: ext } };
+    return null;
+  }
+  const tag = knownTags().find((t) => t.startsWith(part));
+  return tag ? { token: `#${tag}`, chip: { kind: 'tag', value: tag } } : null;
+}
+
 function sectionOf(e: Entry): string {
   const seg = e.u.split('/')[1] || '';
   if (['blog', 'notes', 'research', 'now'].includes(seg)) return seg;
@@ -330,14 +344,13 @@ function boldTerms(snippet: string, qTerms: string[]): string {
   return html;
 }
 
-function ring(conf: number): string {
-  const pct = Math.round(conf * 100);
+function ring(pct: number): string {
   const r = 11;
   const C = 2 * Math.PI * r;
   // Mirror + rotate: the arc starts at 12 o'clock and fills
-  // counterclockwise in proportion to confidence.
-  return `<span class="kbar-conf" title="calibrated similarity ${pct}%">
-    <svg viewBox="0 0 26 26" aria-label="confidence ${pct}%">
+  // counterclockwise in proportion to this result's share of confidence.
+  return `<span class="kbar-conf" title="${pct}% of confidence across these results">
+    <svg viewBox="0 0 26 26" aria-label="confidence share ${pct}%">
       <circle class="ring-bg" cx="13" cy="13" r="${r}"></circle>
       <circle class="ring-fg" cx="13" cy="13" r="${r}"
         stroke-dasharray="${((pct / 100) * C).toFixed(2)} ${C.toFixed(2)}"
@@ -345,6 +358,25 @@ function ring(conf: number): string {
       <text class="ring-num" x="13" y="16" text-anchor="middle">${pct}</text>
     </svg>
   </span>`;
+}
+
+// Distribute confidence across the shown results so the numbers sum to
+// exactly 100 — "which of these should I click". Softmax over calibrated
+// similarities: sharp when there's a clear winner, near-uniform when all
+// results are equally (ir)relevant. Largest-remainder rounding keeps the
+// sum at 100.
+function shares(confs: number[]): number[] {
+  const T = 0.18;
+  const exps = confs.map((c) => Math.exp(c / T));
+  const sum = exps.reduce((a, b) => a + b, 0) || 1;
+  const raw = exps.map((e) => (e / sum) * 100);
+  const floors = raw.map(Math.floor);
+  let left = 100 - floors.reduce((a, b) => a + b, 0);
+  const order = raw
+    .map((v, i) => ({ frac: v - floors[i], i }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let k = 0; k < order.length && left > 0; k++, left--) floors[order[k].i]++;
+  return floors;
 }
 
 function chipLabel(c: Chip): string {
@@ -400,12 +432,29 @@ function buildUI(): void {
     }
   });
   let deb: ReturnType<typeof setTimeout>;
+  let deleting = false;
   input.addEventListener('input', () => {
+    // Inline autocomplete (Zen-style): fill the rest of the best filter
+    // completion and keep it selected, so typing replaces it and Tab
+    // accepts it. Suppressed while deleting.
+    if (!deleting && input.selectionStart === input.value.length) {
+      const pending = pendingToken(input.value);
+      if (pending && pending.length > 1) {
+        const best = bestCompletion(pending);
+        if (best && best.token.length > pending.length && best.token.startsWith(pending)) {
+          const base = input.value;
+          input.value = base + best.token.slice(pending.length);
+          input.setSelectionRange(base.length, input.value.length);
+        }
+      }
+    }
+    deleting = false;
     progressEl.classList.add('busy');
     clearTimeout(deb);
     deb = setTimeout(render, 90);
   });
   input.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const n = list.children.length;
@@ -416,10 +465,26 @@ function buildUI(): void {
     } else if (e.key === 'Enter' && current[active]) {
       activateRow(current[active], e.metaKey || e.ctrlKey);
     } else if (e.key === 'Tab') {
-      const firstCommit = current.findIndex((r) => r.kind === 'commit');
-      if (firstCommit !== -1) {
+      // Accept the inline completion / commit the pending filter.
+      const pending = pendingToken(input.value);
+      const best = pending ? bestCompletion(pending) : null;
+      if (best) {
         e.preventDefault();
-        activateRow(current[active]?.kind === 'commit' ? current[active] : current[firstCommit], false);
+        addChip(best.chip);
+        const parts = input.value.split(/\s+/);
+        parts.pop();
+        input.value = parts.join(' ') + (parts.length ? ' ' : '');
+        renderChips();
+        render();
+      } else {
+        const firstCommit = current.findIndex((r) => r.kind === 'commit');
+        if (firstCommit !== -1) {
+          e.preventDefault();
+          activateRow(
+            current[active]?.kind === 'commit' ? current[active] : current[firstCommit],
+            false
+          );
+        }
       }
     } else if (
       e.key === 'Backspace' &&
@@ -607,14 +672,16 @@ function render(): void {
         html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
       }
       weak = results.length > 0 && results[0].conf !== null && results[0].conf < 0.3;
-      results.forEach((r) => {
+      const semantic = results.length > 0 && results[0].conf !== null;
+      const pcts = semantic ? shares(results.map((r) => r.conf as number)) : [];
+      results.forEach((r, ri) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
           rowHTML(
             rows.length - 1,
             esc(r.entry.t),
             boldTerms(r.entry.s, qTerms),
-            r.conf !== null ? ring(r.conf) : '',
+            semantic ? ring(pcts[ri]) : '',
             r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
           )
         );
