@@ -25,6 +25,7 @@ interface Entry {
   s: string;
   x: string;
   g?: string[];
+  d?: string | null;
   v: string;
   vec?: Int8Array;
 }
@@ -439,6 +440,42 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
       run: () => location.assign('mailto:kr.reddy.kaushik@gmail.com'),
     }),
   },
+  { c: '/search', d: 'Open the full search page', make: () => ({ kind: 'nav', u: '/search/' }) },
+  { c: '/tags', d: 'Browse all tags', make: () => ({ kind: 'nav', u: '/tags/' }) },
+  {
+    c: '/latest',
+    d: 'Open the newest post',
+    make: () => ({
+      kind: 'run',
+      run: () => {
+        const docs = new Map<string, string>();
+        (index?.entries || []).forEach((e) => {
+          const u = e.u.split('#')[0];
+          if (/^\/(blog|notes|research)\//.test(u) && e.d) {
+            if (!docs.has(u) || e.d > docs.get(u)!) docs.set(u, e.d);
+          }
+        });
+        const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
+        if (best) location.assign(best[0]);
+      },
+    }),
+  },
+  {
+    c: '/github',
+    d: 'Open my GitHub',
+    make: () => ({
+      kind: 'run',
+      run: () => window.open('https://github.com/kaushikreddyxyz', '_blank', 'noopener'),
+    }),
+  },
+  {
+    c: '/copy-email',
+    d: 'Copy my email address',
+    make: () => ({
+      kind: 'run',
+      run: () => navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com'),
+    }),
+  },
 ];
 
 let overlay: HTMLDivElement | null = null;
@@ -568,6 +605,20 @@ function buildUI(): void {
     return true;
   };
 
+  // Collapse a highlighted ghost completion (used by slash commands).
+  const acceptGhost = (): boolean => {
+    if (
+      input.selectionEnd === input.value.length &&
+      input.selectionStart !== null &&
+      input.selectionStart < (input.selectionEnd ?? 0)
+    ) {
+      input.setSelectionRange(input.value.length, input.value.length);
+      render();
+      return true;
+    }
+    return false;
+  };
+
   let deb: ReturnType<typeof setTimeout>;
   let deleting = false;
   input.addEventListener('input', () => {
@@ -606,8 +657,10 @@ function buildUI(): void {
     } else if (e.key === 'Enter' && current[active]) {
       activateRow(current[active], e.metaKey || e.ctrlKey);
     } else if (e.key === 'Tab') {
-      // Accept the inline completion / commit the pending filter.
-      if (!commitPending()) {
+      // Command ghost: Tab accepts the completion text (Enter then runs).
+      if (input.value.startsWith('/') && acceptGhost()) {
+        e.preventDefault();
+      } else if (!commitPending()) {
         const firstCommit = current.findIndex((r) => r.kind === 'commit');
         if (firstCommit !== -1) {
           e.preventDefault();
@@ -619,14 +672,20 @@ function buildUI(): void {
       } else {
         e.preventDefault();
       }
-    } else if (
-      e.key === ' ' &&
-      input.selectionEnd === input.value.length &&
-      input.selectionStart !== null &&
-      input.selectionStart < (input.selectionEnd ?? 0)
-    ) {
-      // A ghost completion is highlighted: space commits it, same as Tab.
-      if (commitPending()) e.preventDefault();
+    } else if (e.key === ' ') {
+      // Space is equivalent to Tab whenever a completion is highlighted,
+      // and also commits a filter typed out verbatim ("@blog" + space).
+      if (input.value.startsWith('/') && acceptGhost()) {
+        e.preventDefault();
+      } else {
+        const ghostActive =
+          input.selectionEnd === input.value.length &&
+          input.selectionStart !== null &&
+          input.selectionStart < (input.selectionEnd ?? 0);
+        const pending = pendingToken(input.value);
+        const exact = pending && bestCompletion(pending)?.token === pending;
+        if ((ghostActive || exact) && commitPending()) e.preventDefault();
+      }
     } else if (
       e.key === 'Backspace' &&
       input.selectionStart === 0 &&
@@ -684,14 +743,12 @@ function paintActive(): void {
   input.setAttribute('aria-activedescendant', `kbar-opt-${active}`);
 }
 
-function statusText(extra = ''): string {
-  let base: string;
-  if (modelState === 'ready') base = 'Semantic search';
-  else if (modelState === 'loading')
-    base = `Keyword search — semantic model loading ${Math.round(modelProgress * 100)}%`;
-  else if (modelState === 'failed') base = 'Keyword search';
-  else base = 'Keyword search — semantic model queued';
-  return base + extra;
+// Search should just work — the only state worth narrating is the one
+// real wait, while better ranking is still downloading.
+function statusText(): string {
+  if (modelState === 'loading')
+    return `Improving results — ${Math.round(modelProgress * 100)}%`;
+  return '';
 }
 
 function onModelProgress(): void {
@@ -858,8 +915,40 @@ function render(): void {
       } else {
         setBanner(null);
       }
-      const shown = noMatch ? [] : results;
-      const pcts = semantic ? shares(shown.map((r) => r.conf as number)) : [];
+      // Bare filters with no query: the primary action is the aggregate
+      // destination itself — the section page for @scope, the tag page
+      // for #tag — pre-highlighted so Enter goes straight there. The
+      // filtered entries below are a preview.
+      if (!text) {
+        scopes.forEach((s) => {
+          rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
+          html.push(
+            `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
+               Go to ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
+             </li>`
+          );
+        });
+        tags.forEach((t) => {
+          rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
+          html.push(
+            `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
+               Go to everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
+             </li>`
+          );
+        });
+      }
+
+      // Drop noise: anything whose share of confidence is ≤1% isn't worth
+      // a row; redistribute shares over what remains.
+      let shown = noMatch ? [] : results;
+      let pcts = semantic ? shares(shown.map((r) => r.conf as number)) : [];
+      if (semantic && shown.length) {
+        const kept = shown.filter((_, i) => pcts[i] > 1);
+        if (kept.length !== shown.length) {
+          shown = kept;
+          pcts = shares(shown.map((r) => r.conf as number));
+        }
+      }
       shown.forEach((r, ri) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
@@ -881,23 +970,23 @@ function render(): void {
              See all results for “${esc(text)}” <span class="kbar-more-arrow">→</span>
            </li>`
         );
+        scopes.forEach((s) => {
+          rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
+          html.push(
+            `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+               Browse all of ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
+             </li>`
+          );
+        });
+        tags.forEach((t) => {
+          rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
+          html.push(
+            `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
+               Browse everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
+             </li>`
+          );
+        });
       }
-      scopes.forEach((s) => {
-        rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
-        html.push(
-          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-             Browse all of ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
-           </li>`
-        );
-      });
-      tags.forEach((t) => {
-        rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
-        html.push(
-          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-             Browse everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
-           </li>`
-        );
-      });
     }
   }
 
@@ -1017,50 +1106,179 @@ function initSearchPage(): void {
   const spInput = document.getElementById('sp-input') as HTMLInputElement;
   const spStatus = document.getElementById('sp-status')!;
   const spResults = document.getElementById('sp-results')!;
+  const spChips = document.getElementById('sp-chips')!;
+  const spView = document.getElementById('sp-view')!;
   const params = new URLSearchParams(location.search);
-  const scopes = (params.get('in') || '').split(',').filter(Boolean);
-  const tags = (params.get('tags') || '').split(',').filter(Boolean);
+  let pageChips: Chip[] = [
+    ...(params.get('in') || '').split(',').filter(Boolean).map(
+      (s): Chip => ({ kind: 'scope', value: s })
+    ),
+    ...(params.get('tags') || '').split(',').filter(Boolean).map(
+      (t): Chip => ({ kind: 'tag', value: t })
+    ),
+  ];
+  let grouped = true;
   spInput.value = params.get('q') || '';
 
-  const label = [
-    ...scopes.map((s) => `@${s}`),
-    ...tags.map((t) => `#${t}`),
-  ].join(' ');
+  // Same filter language as the palette (chips, ghost autocomplete,
+  // Tab/space commit, verbatim+space commit, backspace pop) — minus
+  // slash commands, which are palette-only.
+  const pageCompletion = (pending: string): { token: string; chip: Chip } | null => {
+    const best = bestCompletion(pending);
+    return best && best.chip.kind !== 'external' ? best : null;
+  };
+
+  const paintChips = () => {
+    spChips.innerHTML = pageChips
+      .map(
+        (c, i) =>
+          `<span class="kbar-chip">${esc(chipLabel(c))}<button type="button" data-chip="${i}" aria-label="Remove">×</button></span>`
+      )
+      .join('');
+  };
+
+  const syncUrl = (text: string) => {
+    const p = new URLSearchParams();
+    if (text) p.set('q', text);
+    const sc = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
+    const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
+    if (sc.length) p.set('in', sc.join(','));
+    if (tg.length) p.set('tags', tg.join(','));
+    history.replaceState(null, '', `/search/${p.toString() ? '?' + p.toString() : ''}`);
+  };
 
   const paint = () => {
     if (!index) {
-      spStatus.textContent = 'Loading index…';
+      spStatus.textContent = 'Loading…';
       return;
     }
-    const text = spInput.value.trim();
-    const results = runSearch(text, scopes, tags, 50);
+    const text = spInput.value.trim().replace(/[@#]\S*\s*$/, '').replace(/[@#]/g, ' ').trim();
+    const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
+    const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
+    syncUrl(text);
+    let results = runSearch(text, scopes, tags, 50);
+    // ≤1% calibrated relevance is noise — drop it here too.
+    results = results.filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
     spStatus.textContent =
       `${results.length} result${results.length === 1 ? '' : 's'}` +
-      (label ? ` in ${label}` : '') +
-      (modelState === 'ready' ? ' · semantic' : ' · keyword');
-    spResults.innerHTML = results
+      (modelState === 'loading' ? ` · improving — ${Math.round(modelProgress * 100)}%` : '');
+    spView.hidden = results.length === 0;
+
+    const itemHTML = (r: Result, showTitle: boolean) => `
+      <li class="sp-item${showTitle ? '' : ' sp-item-sub'}">
+        <a href="${esc(r.entry.u)}">
+          <span class="kbar-title">${
+            showTitle
+              ? esc(r.entry.t) +
+                (r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : '')
+              : esc(r.entry.h || 'Introduction')
+          }</span>
+          <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
+        </a>
+        ${r.conf !== null ? ring(Math.round(r.conf * 100)) : ''}
+      </li>`;
+
+    if (!grouped) {
+      spResults.innerHTML = results.map((r) => itemHTML(r, true)).join('');
+      return;
+    }
+    // Grouped by article: order groups by their best result.
+    const groups = new Map<string, { title: string; best: number; items: Result[] }>();
+    results.forEach((r) => {
+      const doc = r.entry.u.split('#')[0];
+      if (!groups.has(doc)) groups.set(doc, { title: r.entry.t, best: r.score, items: [] });
+      const g = groups.get(doc)!;
+      g.items.push(r);
+      g.best = Math.max(g.best, r.score);
+    });
+    spResults.innerHTML = [...groups.entries()]
+      .sort((a, b) => b[1].best - a[1].best)
       .map(
-        (r) => `
-        <li class="sp-item">
-          <a href="${esc(r.entry.u)}">
-            <span class="kbar-title">${esc(r.entry.t)}${
-              r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
-            }</span>
-            <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
-          </a>
-          ${r.conf !== null ? ring(Math.round(r.conf * 100)) : ''}
+        ([doc, g]) => `
+        <li class="sp-group">
+          <a class="sp-group-title" href="${esc(doc)}">${esc(g.title)}</a>
+          <ul>${g.items.map((r) => itemHTML(r, false)).join('')}</ul>
         </li>`
       )
       .join('');
   };
 
+  spChips.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
+    if (btn) {
+      pageChips.splice(Number(btn.dataset.chip), 1);
+      paintChips();
+      paint();
+      spInput.focus();
+    }
+  });
+  spView.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('[data-view]') as HTMLElement | null;
+    if (!btn) return;
+    grouped = btn.dataset.view === 'grouped';
+    spView.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    paint();
+  });
+
+  const commitPagePending = (): boolean => {
+    const pending = pendingToken(spInput.value);
+    const best = pending ? pageCompletion(pending) : null;
+    if (!best) return false;
+    if (!pageChips.some((c) => c.kind === best.chip.kind && c.value === best.chip.value))
+      pageChips.push(best.chip);
+    const parts = spInput.value.split(/\s+/);
+    parts.pop();
+    spInput.value = parts.join(' ') + (parts.length ? ' ' : '');
+    paintChips();
+    paint();
+    return true;
+  };
+
   let deb: ReturnType<typeof setTimeout>;
+  let deleting = false;
   spInput.addEventListener('input', () => {
+    if (!deleting && spInput.selectionStart === spInput.value.length) {
+      const pending = pendingToken(spInput.value);
+      if (pending && pending.length > 1) {
+        const best = pageCompletion(pending);
+        if (best && best.token.length > pending.length && best.token.startsWith(pending)) {
+          const base = spInput.value;
+          spInput.value = base + best.token.slice(pending.length);
+          spInput.setSelectionRange(base.length, spInput.value.length);
+        }
+      }
+    }
+    deleting = false;
     clearTimeout(deb);
     deb = setTimeout(paint, 120);
   });
+  spInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
+    if (e.key === 'Tab') {
+      if (commitPagePending()) e.preventDefault();
+    } else if (e.key === ' ') {
+      const ghostActive =
+        spInput.selectionEnd === spInput.value.length &&
+        spInput.selectionStart !== null &&
+        spInput.selectionStart < (spInput.selectionEnd ?? 0);
+      const pending = pendingToken(spInput.value);
+      const exact = pending && pageCompletion(pending)?.token === pending;
+      if ((ghostActive || exact) && commitPagePending()) e.preventDefault();
+    } else if (
+      e.key === 'Backspace' &&
+      spInput.selectionStart === 0 &&
+      spInput.selectionEnd === 0 &&
+      pageChips.length
+    ) {
+      e.preventDefault();
+      pageChips.pop();
+      paintChips();
+      paint();
+    }
+  });
 
+  paintChips();
   Promise.resolve(loadIndex()).then(paint);
   loadModel().then(paint);
   spInput.focus();

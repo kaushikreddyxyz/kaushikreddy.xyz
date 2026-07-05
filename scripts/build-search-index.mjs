@@ -94,6 +94,8 @@ for await (const file of htmlFiles(DIST)) {
   const tags = tagsMatch
     ? [...tagsMatch[1].matchAll(/<span>([\s\S]*?)<\/span>/g)].map((m) => strip(m[1]).toLowerCase())
     : [];
+  const dateMatch = html.match(/<time datetime="([^"]+)"/);
+  const date = dateMatch ? dateMatch[1].slice(0, 10) : null;
   const region = contentRegion(html);
   if (!region) continue;
   for (const c of chunks(region)) {
@@ -113,6 +115,7 @@ for await (const file of htmlFiles(DIST)) {
       s: c.text.slice(0, 180),
       x: `${title} ${c.heading || ""} ${c.text}`.toLowerCase(),
       g: tags,
+      d: date,
       v: Buffer.from(q.buffer).toString("base64"),
     });
   }

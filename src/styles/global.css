@@ -1185,26 +1185,94 @@ a:hover {
   margin: 0 0 1.2rem;
 }
 
-.sp-input {
-  width: 100%;
+.sp-inputrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   border: 1px solid var(--border);
   border-radius: 0.35rem;
+  padding: 0.5rem 0.85rem;
+}
+
+.sp-inputrow:focus-within {
+  border-color: var(--muted);
+}
+
+.sp-chips {
+  display: contents;
+}
+
+.sp-input {
+  border: none;
   background: transparent;
   font-family: var(--font);
   font-size: 1rem;
   color: var(--text);
-  padding: 0.6rem 0.85rem;
+  padding: 0.1rem 0;
   outline: none;
-}
-
-.sp-input:focus {
-  border-color: var(--muted);
+  flex: 1;
+  min-width: 10rem;
 }
 
 .sp-status {
   font-size: 0.78rem;
   color: var(--muted);
   margin: 0.6rem 0 1.4rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sp-view button {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font);
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sp-view button.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sp-group {
+  list-style: none;
+  margin: 0 0 1.6rem;
+}
+
+.sp-group-title {
+  font-family: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sp-group-title:hover {
+  color: var(--accent);
+}
+
+.sp-group ul {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0 0 0 1rem;
+  border-left: 1px solid var(--border);
+}
+
+.sp-item-sub {
+  border-bottom: none !important;
+  padding: 0.35rem 0 !important;
+}
+
+.kbar-goto {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0.55rem;
+  font-weight: 500;
 }
 
 .sp-results {

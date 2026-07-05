@@ -1,0 +1,34 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+
+const collections = ["blog", "notes", "research"] as const;
+const all = (
+  await Promise.all(
+    collections.map(async (c) => await getCollection(c, ({ data }) => !data.draft))
+  )
+).flat();
+const counts = new Map<string, number>();
+all.forEach((post) =>
+  post.data.tags.forEach((t: string) => {
+    const k = t.toLowerCase();
+    counts.set(k, (counts.get(k) || 0) + 1);
+  })
+);
+const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+
+<Base title="Tags — Kaushik Reddy" description="Everything, by topic.">
+  <section class="blog-list">
+    <h1>Tags</h1>
+    <div class="tag-cloud">
+      {
+        tags.map(([tag, n]) => (
+          <a class="tag-cloud-item" href={`/tags/${tag}/`}>
+            #{tag} <span>{n}</span>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</Base>
