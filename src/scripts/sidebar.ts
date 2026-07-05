@@ -463,7 +463,9 @@ function initSidebar(): void {
     const contentLeft = content!.getBoundingClientRect().left;
     const visible = contentLeft > 60 && window.innerWidth >= 1024;
     sidebar.classList.toggle('visible', visible);
-    const safeWidth = Math.max(0, contentLeft - 70);
+    // generous clearance so labels never look about to collide with the
+    // main text column
+    const safeWidth = Math.max(0, contentLeft - 110);
     sidebar.style.setProperty('--sidebar-safe-width', `${safeWidth}px`);
   }
 

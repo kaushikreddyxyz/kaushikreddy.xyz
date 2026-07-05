@@ -17,6 +17,7 @@
 // that stratifies the search — otherwise @/# text is treated as plain
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
+import { toast } from './toast';
 
 interface Entry {
   t: string;
@@ -48,11 +49,12 @@ let indexPromise: Promise<void> | null = null;
 // Search MODES (not rankings): smart (embedding + rerank), keyword
 // (BM25), grep (literal/regex). Shared by the palette and /search page,
 // persisted, and switched via grep.app-style icons in the bar itself.
-type SearchMode = 'smart' | 'keyword' | 'grep';
+type SearchMode = 'smart' | 'grep';
 let searchMode: SearchMode = 'smart';
 try {
-  const m = localStorage.getItem('search-mode');
-  if (m === 'keyword' || m === 'grep') searchMode = m;
+  // legacy 'keyword' folds into smart: smart already IS keyword ranking
+  // until the model arrives, and blends it afterwards
+  if (localStorage.getItem('search-mode') === 'grep') searchMode = 'grep';
 } catch {}
 function setMode(m: SearchMode): void {
   searchMode = m;
@@ -74,15 +76,19 @@ function buildGrepRegex(text: string): RegExp | null {
 }
 
 // In-bar mode icons (grep.app style): option glyphs appear only in grep.
+const ICON_SPARKLE =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
+const ICON_REGEX =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M17 3v10"/><path d="m12.7 5.5 8.6 5"/><path d="m12.7 10.5 8.6-5"/><rect x="3.5" y="15.5" width="5.5" height="5.5" rx="1.4"/></svg>';
+
 function modeBarHTML(): string {
   return `<span class="kbar-modes" role="group" aria-label="Search mode">
     <button type="button" data-gopt="case" class="kbar-mode" title="Match case" aria-label="Match case">Aa</button>
     <button type="button" data-gopt="word" class="kbar-mode" title="Whole words" aria-label="Whole words"><u>ab</u></button>
     <button type="button" data-gopt="regex" class="kbar-mode" title="Regular expression" aria-label="Regular expression">.*</button>
     <span class="kbar-mode-sep"></span>
-    <button type="button" data-mode="smart" class="kbar-mode" title="Smart search" aria-label="Smart search">✦</button>
-    <button type="button" data-mode="keyword" class="kbar-mode" title="Keyword search" aria-label="Keyword search">“”</button>
-    <button type="button" data-mode="grep" class="kbar-mode" title="Grep" aria-label="Grep">&gt;_</button>
+    <button type="button" data-mode="smart" class="kbar-mode" title="Smart search (/smart)" aria-label="Smart search">${ICON_SPARKLE}</button>
+    <button type="button" data-mode="grep" class="kbar-mode" title="Grep (/grep)" aria-label="Grep">${ICON_REGEX}</button>
   </span>`;
 }
 
@@ -120,6 +126,7 @@ function hasGhost(el: HTMLInputElement): boolean {
   return (
     el.selectionEnd === el.value.length &&
     el.selectionStart !== null &&
+    (el.selectionStart ?? 0) > 0 && // select-all (e.g. restored query) is not a ghost
     (el.selectionStart ?? 0) < (el.selectionEnd ?? 0)
   );
 }
@@ -554,6 +561,7 @@ function copyBibtex(): void {
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
   navigator.clipboard?.writeText(bib);
+  toast('Copied');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -590,7 +598,10 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Copy this page’s URL',
     make: () => ({
       kind: 'run',
-      run: () => navigator.clipboard?.writeText(location.href.replace(/[?#].*$/, '')),
+      run: () => {
+        navigator.clipboard?.writeText(location.href.replace(/[?#].*$/, ''));
+        toast('Copied');
+      },
     }),
   },
   {
@@ -598,10 +609,23 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Copy my email address',
     make: () => ({
       kind: 'run',
-      run: () => navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com'),
+      run: () => {
+        navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com');
+        toast('Copied');
+      },
     }),
   },
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
+  {
+    c: '/grep',
+    d: 'Switch to grep mode',
+    make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('grep') }),
+  },
+  {
+    c: '/smart',
+    d: 'Switch to smart search',
+    make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('smart') }),
+  },
   {
     c: '/md',
     d: 'Open this page as Markdown (new tab)',
@@ -659,6 +683,22 @@ let chipsEl: HTMLSpanElement;
 let open = false;
 let active = 0;
 let current: Row[] = [];
+// Un-executed query text survives close/reopen (chips do not); it comes
+// back selected so one keystroke replaces it.
+let lastQuery = '';
+let executed = false;
+let paletteModeRepaint: (() => void) | null = null;
+
+function switchPaletteMode(m: SearchMode): void {
+  setMode(m);
+  paletteModeRepaint?.();
+  if (input) {
+    input.value = lastQuery;
+    render();
+    input.focus();
+    if (input.value) input.select();
+  }
+}
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -771,7 +811,7 @@ function buildUI(): void {
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
   });
-  wireModeBar(overlay.querySelector('.kbar-modes') as HTMLElement, () => {
+  paletteModeRepaint = wireModeBar(overlay.querySelector('.kbar-modes') as HTMLElement, () => {
     render();
     input.focus();
   });
@@ -898,7 +938,11 @@ function buildUI(): void {
 function activateRow(row: Row, newTab: boolean): void {
   if (row.kind === 'run') {
     row.run();
-    if (!row.keep) closePalette();
+    if (!row.keep) {
+      executed = true;
+      lastQuery = '';
+      closePalette();
+    }
     return;
   }
   if (row.kind === 'commit') {
@@ -914,12 +958,16 @@ function activateRow(row: Row, newTab: boolean): void {
   }
   if (row.kind === 'external') {
     window.open(row.url, '_blank', 'noopener');
+    executed = true;
+    lastQuery = '';
     closePalette();
     return;
   }
   try {
     sessionStorage.setItem('kbar-flash', row.u);
   } catch {}
+  executed = true;
+  lastQuery = '';
   if (newTab) window.open(row.u, '_blank');
   else {
     const [path] = row.u.split('#');
@@ -1281,19 +1329,22 @@ try {
 function openPalette(): void {
   buildUI();
   open = true;
+  executed = false;
   overlay!.classList.add('open');
   document.body.style.overflow = 'hidden';
-  input.value = '';
+  input.value = lastQuery;
   chips = [];
   renderChips();
   render();
   input.focus();
+  if (input.value) input.select();
   loadIndex();
   loadModel();
 }
 
 function closePalette(): void {
   if (!overlay) return;
+  if (!executed) lastQuery = typedOf(input);
   open = false;
   overlay.classList.remove('open');
   document.body.style.overflow = '';
@@ -1357,7 +1408,8 @@ function initSearchPage(): void {
   ];
   let grouped = true;
   const urlMode = params.get('mode');
-  if (urlMode === 'keyword' || urlMode === 'grep' || urlMode === 'smart') setMode(urlMode);
+  if (urlMode === 'grep') setMode('grep');
+  else if (urlMode === 'smart' || urlMode === 'keyword') setMode('smart');
   spInput.value = params.get('q') || '';
 
   const pageCompletion = (pending: string): { token: string; chip: Chip } | null => {

@@ -1,3 +1,5 @@
+import { copySectionLink } from './anchors';
+
 function initSidenotes(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
@@ -54,13 +56,7 @@ function initSidenotes(): void {
       aside.style.cursor = 'pointer';
       aside.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('a')) return;
-        const url = `${location.origin}${location.pathname}#${refAnchor}`;
-        history.replaceState(null, '', `#${refAnchor}`);
-        navigator.clipboard?.writeText(url);
-        aside.classList.remove('flash-target');
-        void aside.offsetWidth;
-        aside.classList.add('flash-target');
-        setTimeout(() => aside.classList.remove('flash-target'), 1800);
+        copySectionLink(refAnchor);
       });
     }
 

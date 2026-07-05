@@ -776,8 +776,9 @@ a:hover {
 .sidebar-header {
   position: absolute;
   top: 2rem;
-  /* flush with the TOC label column (dot 11px + 13px + 12px gap) */
-  left: 36px;
+  /* flush with the rail column: the dots are what you see at rest
+     (dot glyph's visual left edge ≈ 14px) */
+  left: 14px;
   max-width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
@@ -1567,23 +1568,28 @@ a:hover {
   cursor: pointer;
 }
 
-.post-content .anchorable:hover::after {
-  content: " #";
-  color: var(--muted);
-  opacity: 0.55;
-  font-weight: 400;
-  font-size: 0.8em;
+/* ── Copy toast (site-standard feedback for all click-to-copy) ── */
+
+.toast {
+  position: fixed;
+  right: 1.1rem;
+  bottom: 1.1rem;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font);
+  font-size: 0.8rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.35rem;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+  z-index: 400;
 }
 
-.post-content .anchorable.link-copied::after {
-  content: " link copied";
-  color: var(--accent);
+.toast.show {
   opacity: 1;
-  font-family: var(--font);
-  font-style: normal;
-  font-size: 0.55em;
-  font-weight: 500;
-  vertical-align: middle;
+  transform: none;
 }
 
 .meta-dot {
