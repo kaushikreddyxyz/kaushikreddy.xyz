@@ -49,7 +49,8 @@ function initSidenotes(): void {
       aside.prepend(numSpan);
     }
 
-    // Clicking a sidenote copies a deep link to its reference point.
+    // Clicking a sidenote — or its superscript marker in the text —
+    // copies a deep link to the reference point.
     const refAnchor = ref.id || ref.closest('sup')?.id || '';
     if (refAnchor) {
       aside.setAttribute('title', 'Click to copy a link to this note');
@@ -58,6 +59,14 @@ function initSidenotes(): void {
         if ((e.target as HTMLElement).closest('a')) return;
         copySectionLink(refAnchor);
       });
+      ref.addEventListener('click', (e) => {
+        // Only when sidenotes are displayed; on narrow layouts the marker
+        // keeps its normal jump-to-footnote behavior.
+        if (!content.classList.contains('has-sidenotes')) return;
+        e.preventDefault();
+        copySectionLink(refAnchor);
+      });
+      ref.setAttribute('title', 'Click to copy a link to this note');
     }
 
     content.appendChild(aside);

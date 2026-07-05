@@ -37,7 +37,7 @@ export function initCopyButtons() {
       const code = codeEl?.textContent || pre.textContent || '';
       try {
         await navigator.clipboard.writeText(code);
-        copySuccess(button);
+        copySuccess(button, 'Code copied');
       } catch (err) {
         console.error('Failed to copy:', err);
       }
@@ -65,7 +65,7 @@ export function initCopyButtons() {
 
       try {
         await navigator.clipboard.writeText(latex);
-        copySuccess(button);
+        copySuccess(button, 'LaTeX copied');
       } catch (err) {
         console.error('Failed to copy:', err);
       }
@@ -75,8 +75,8 @@ export function initCopyButtons() {
   });
 }
 
-function copySuccess(button: HTMLElement) {
-  toast('Copied');
+function copySuccess(button: HTMLElement, msg: string) {
+  toast(msg);
   // Cancel any prior reset timer for this button
   const prev = resetTimers.get(button);
   if (prev) clearTimeout(prev);

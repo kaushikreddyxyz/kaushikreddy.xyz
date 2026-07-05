@@ -14,7 +14,7 @@ export function copySectionLink(hash: string): void {
   const url = `${location.origin}${location.pathname}#${hash}`;
   history.replaceState(null, '', `#${hash}`);
   navigator.clipboard?.writeText(url);
-  toast('Copied');
+  toast('Link copied');
 }
 
 function initAnchors(): void {
