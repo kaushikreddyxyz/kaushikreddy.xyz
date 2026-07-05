@@ -130,6 +130,8 @@ main {
 }
 
 .site-footer {
+  position: relative;
+  z-index: 45; /* above the rail (40): the rail never draws over the footer */
   min-height: var(--chrome-h);
   display: flex;
   justify-content: space-between;
@@ -848,19 +850,6 @@ a:hover {
 
 .scroll-sidebar.visible {
   display: block;
-}
-
-/* LessWrong-style anchor: the guide line runs the full viewport height,
-   so the track never looks like it floats mid-air. Track contents (dots,
-   labels, progress) slide along it. */
-.scroll-sidebar::before {
-  content: '';
-  position: absolute;
-  left: 17px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: #c2c2c2;
 }
 
 /* If no legal layout exists (see sidebar.ts invariants), hide entirely. */
