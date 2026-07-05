@@ -19,10 +19,17 @@ import Base from "../layouts/Base.astro";
     </div>
     <p class="sp-status">
       <span id="sp-status"></span>
-      <span class="sp-view" id="sp-view" hidden>
-        <button type="button" data-view="grouped" class="active">Grouped</button>
-        ·
-        <button type="button" data-view="flat">Flat</button>
+      <span class="sp-controls">
+        <span class="sp-view" id="sp-view" hidden>
+          <button type="button" data-view="grouped" class="active">Grouped</button>
+          ·
+          <button type="button" data-view="flat">Flat</button>
+        </span>
+        <span class="sp-view" id="sp-rank">
+          <button type="button" data-rank="smart" class="active">Smart</button>
+          ·
+          <button type="button" data-rank="keyword">Keyword</button>
+        </span>
       </span>
     </p>
     <ul class="sp-results" id="sp-results"></ul>

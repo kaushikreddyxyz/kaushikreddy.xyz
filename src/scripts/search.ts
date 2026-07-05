@@ -44,6 +44,31 @@ let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let indexPromise: Promise<void> | null = null;
 
+// Ranking mode: smart (embedding + rerank) vs plain keyword, toggleable.
+let smartRanking = true;
+try {
+  smartRanking = localStorage.getItem('search-ranking') !== 'keyword';
+} catch {}
+function setRanking(smart: boolean): void {
+  smartRanking = smart;
+  try {
+    localStorage.setItem('search-ranking', smart ? 'smart' : 'keyword');
+  } catch {}
+}
+
+// Ghost-completion helpers: the highlighted suffix (plus its trailing
+// space) is not "typed" until accepted.
+function hasGhost(el: HTMLInputElement): boolean {
+  return (
+    el.selectionEnd === el.value.length &&
+    el.selectionStart !== null &&
+    (el.selectionStart ?? 0) < (el.selectionEnd ?? 0)
+  );
+}
+function typedOf(el: HTMLInputElement): string {
+  return hasGhost(el) ? el.value.slice(0, el.selectionStart!) : el.value;
+}
+
 function decodeVec(e: Entry): Int8Array {
   if (!e.vec) {
     const raw = atob(e.v);
@@ -326,7 +351,7 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   const maxLex = Math.max(...lex, 1e-6);
 
   let ranked: { e: Entry; score: number; cos: number | null }[];
-  if (model && modelState === 'ready') {
+  if (model && modelState === 'ready' && smartRanking) {
     const qv = embed(model, text);
     const sem = pool.map((e) => {
       const v = decodeVec(e);
@@ -392,13 +417,10 @@ type Row =
   | { kind: 'commit'; chip: Chip }
   | { kind: 'run'; run: () => void };
 
-// Slash commands: available when the input starts with "/".
+// Slash commands are ACTIONS only; anything that merely moves you
+// somewhere lives in the @ command space (which doubles as focused
+// search). Available when the input starts with "/".
 const COMMANDS: { c: string; d: string; make: () => Row }[] = [
-  { c: '/blog', d: 'Go to Blog', make: () => ({ kind: 'nav', u: '/blog' }) },
-  { c: '/notes', d: 'Go to Notes', make: () => ({ kind: 'nav', u: '/notes' }) },
-  { c: '/research', d: 'Go to Research', make: () => ({ kind: 'nav', u: '/research' }) },
-  { c: '/now', d: 'Go to Now', make: () => ({ kind: 'nav', u: '/now' }) },
-  { c: '/home', d: 'Go home', make: () => ({ kind: 'nav', u: '/' }) },
   {
     c: '/random',
     d: 'Open a random post',
@@ -434,14 +456,12 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   },
   {
     c: '/email',
-    d: 'Email me',
+    d: 'Copy my email address',
     make: () => ({
       kind: 'run',
-      run: () => location.assign('mailto:kr.reddy.kaushik@gmail.com'),
+      run: () => navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com'),
     }),
   },
-  { c: '/search', d: 'Open the full search page', make: () => ({ kind: 'nav', u: '/search/' }) },
-  { c: '/tags', d: 'Browse all tags', make: () => ({ kind: 'nav', u: '/tags/' }) },
   {
     c: '/latest',
     d: 'Open the newest post',
@@ -458,22 +478,6 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
         const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
         if (best) location.assign(best[0]);
       },
-    }),
-  },
-  {
-    c: '/github',
-    d: 'Open my GitHub',
-    make: () => ({
-      kind: 'run',
-      run: () => window.open('https://github.com/kaushikreddyxyz', '_blank', 'noopener'),
-    }),
-  },
-  {
-    c: '/copy-email',
-    d: 'Copy my email address',
-    make: () => ({
-      kind: 'run',
-      run: () => navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com'),
     }),
   },
 ];
@@ -571,7 +575,7 @@ function buildUI(): void {
       <div class="kbar-status" aria-live="polite"></div>
       <div class="kbar-banner" hidden></div>
       <ul class="kbar-results" role="listbox"></ul>
-      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit filter</span><span>esc close</span></div>
+      <div class="kbar-hints"><span>↑↓ or ^J ^L navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span><button class="kbar-ranktoggle" type="button"></button></div>
     </div>`;
   document.body.appendChild(overlay);
   input = overlay.querySelector('.kbar-input')!;
@@ -583,6 +587,17 @@ function buildUI(): void {
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
   });
+  const rankBtn = overlay.querySelector('.kbar-ranktoggle') as HTMLButtonElement;
+  const paintRank = () => {
+    rankBtn.textContent = `ranking: ${smartRanking ? 'smart' : 'keyword'}`;
+  };
+  paintRank();
+  rankBtn.addEventListener('click', () => {
+    setRanking(!smartRanking);
+    paintRank();
+    render();
+    input.focus();
+  });
   chipsEl.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
     if (btn) {
@@ -593,11 +608,12 @@ function buildUI(): void {
     }
   });
   const commitPending = (): boolean => {
-    const pending = pendingToken(input.value);
+    const typed = typedOf(input);
+    const pending = pendingToken(typed);
     const best = pending ? bestCompletion(pending) : null;
     if (!best) return false;
     addChip(best.chip);
-    const parts = input.value.split(/\s+/);
+    const parts = typed.split(/\s+/);
     parts.pop();
     input.value = parts.join(' ') + (parts.length ? ' ' : '');
     renderChips();
@@ -625,42 +641,53 @@ function buildUI(): void {
     // Inline autocomplete (Zen-style): fill the rest of the best filter
     // completion and keep it selected, so typing replaces it and Tab
     // accepts it. Suppressed while deleting.
+    // The ghost always ends with a trailing space, so the completed token
+    // stays highlighted "until the last second" and accepting it reads as
+    // a finished word.
     if (!deleting && input.selectionStart === input.value.length) {
       const pending = pendingToken(input.value);
       const cmdFull = bestCommand(input.value);
       if (pending && pending.length > 1) {
         const best = bestCompletion(pending);
-        if (best && best.token.length > pending.length && best.token.startsWith(pending)) {
+        if (best && best.token.length >= pending.length && best.token.startsWith(pending)) {
           const base = input.value;
-          input.value = base + best.token.slice(pending.length);
+          input.value = base + best.token.slice(pending.length) + ' ';
           input.setSelectionRange(base.length, input.value.length);
         }
       } else if (cmdFull && input.value.length > 1) {
         const base = input.value;
-        input.value = cmdFull;
-        input.setSelectionRange(base.length, cmdFull.length);
+        input.value = cmdFull + ' ';
+        input.setSelectionRange(base.length, input.value.length);
       }
     }
     deleting = false;
     clearTimeout(deb);
     deb = setTimeout(render, 90);
   });
+  const move = (dir: 1 | -1) => {
+    const n = list.children.length;
+    if (n) {
+      active = (active + (dir === 1 ? 1 : n - 1)) % n;
+      paintActive();
+    }
+  };
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const n = list.children.length;
-      if (n) {
-        active = (active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
-        paintActive();
-      }
+      move(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.ctrlKey && (e.key === 'j' || e.key === 'l')) {
+      e.preventDefault();
+      move(e.key === 'j' ? 1 : -1);
     } else if (e.key === 'Enter' && current[active]) {
       activateRow(current[active], e.metaKey || e.ctrlKey);
     } else if (e.key === 'Tab') {
       // Command ghost: Tab accepts the completion text (Enter then runs).
       if (input.value.startsWith('/') && acceptGhost()) {
         e.preventDefault();
-      } else if (!commitPending()) {
+      } else if (commitPending()) {
+        e.preventDefault();
+      } else {
         const firstCommit = current.findIndex((r) => r.kind === 'commit');
         if (firstCommit !== -1) {
           e.preventDefault();
@@ -669,8 +696,6 @@ function buildUI(): void {
             false
           );
         }
-      } else {
-        e.preventDefault();
       }
     } else if (e.key === ' ') {
       // Space is equivalent to Tab whenever a completion is highlighted,
@@ -678,13 +703,9 @@ function buildUI(): void {
       if (input.value.startsWith('/') && acceptGhost()) {
         e.preventDefault();
       } else {
-        const ghostActive =
-          input.selectionEnd === input.value.length &&
-          input.selectionStart !== null &&
-          input.selectionStart < (input.selectionEnd ?? 0);
-        const pending = pendingToken(input.value);
+        const pending = pendingToken(typedOf(input));
         const exact = pending && bestCompletion(pending)?.token === pending;
-        if ((ghostActive || exact) && commitPending()) e.preventDefault();
+        if ((hasGhost(input) || exact) && commitPending()) e.preventDefault();
       }
     } else if (
       e.key === 'Backspace' &&
@@ -784,7 +805,7 @@ function rowHTML(i: number, title: string, snippet: string, right: string, crumb
 }
 
 function render(): void {
-  const raw = input.value;
+  const raw = typedOf(input);
   const pending = pendingToken(raw);
   // Text = everything typed except a filter-in-progress; uncommitted @/#
   // tokens elsewhere are treated as plain text.
@@ -1075,7 +1096,10 @@ document.addEventListener('keydown', (e) => {
     open ? closePalette() : openPalette();
   } else if (e.key === '/' && !typing && !open) {
     e.preventDefault();
-    openPalette();
+    // On the search page, "/" focuses the page's own search bar.
+    const sp = document.getElementById('sp-input') as HTMLInputElement | null;
+    if (sp) sp.focus();
+    else openPalette();
   } else if (e.key === 'Escape' && open) {
     closePalette();
   }
@@ -1152,7 +1176,8 @@ function initSearchPage(): void {
       spStatus.textContent = 'Loading…';
       return;
     }
-    const text = spInput.value.trim().replace(/[@#]\S*\s*$/, '').replace(/[@#]/g, ' ').trim();
+    const typed = typedOf(spInput);
+    const text = typed.trim().replace(/[@#]\S*\s*$/, '').replace(/[@#]/g, ' ').trim();
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     syncUrl(text);
@@ -1160,19 +1185,15 @@ function initSearchPage(): void {
     // ≤1% calibrated relevance is noise — drop it here too.
     results = results.filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
-    spStatus.textContent =
-      `${results.length} result${results.length === 1 ? '' : 's'}` +
-      (modelState === 'loading' ? ` · improving — ${Math.round(modelProgress * 100)}%` : '');
+    const improving =
+      modelState === 'loading' ? ` · improving — ${Math.round(modelProgress * 100)}%` : '';
     spView.hidden = results.length === 0;
 
-    const itemHTML = (r: Result, showTitle: boolean) => `
-      <li class="sp-item${showTitle ? '' : ' sp-item-sub'}">
+    const itemHTML = (r: Result) => `
+      <li class="sp-item">
         <a href="${esc(r.entry.u)}">
-          <span class="kbar-title">${
-            showTitle
-              ? esc(r.entry.t) +
-                (r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : '')
-              : esc(r.entry.h || 'Introduction')
+          <span class="kbar-title">${esc(r.entry.t)}${
+            r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
           }</span>
           <span class="kbar-snippet">${boldTerms(r.entry.s, qTerms)}</span>
         </a>
@@ -1180,25 +1201,43 @@ function initSearchPage(): void {
       </li>`;
 
     if (!grouped) {
-      spResults.innerHTML = results.map((r) => itemHTML(r, true)).join('');
+      spStatus.textContent =
+        `${results.length} result${results.length === 1 ? '' : 's'}` + improving;
+      spResults.innerHTML = results.map(itemHTML).join('');
       return;
     }
-    // Grouped by article: order groups by their best result.
-    const groups = new Map<string, { title: string; best: number; items: Result[] }>();
+    // Grouped: ONE row per article — its best-matching section provides
+    // the context line and the ring; sections stay in the Flat view.
+    const groups = new Map<string, { title: string; best: Result; n: number; score: number }>();
     results.forEach((r) => {
       const doc = r.entry.u.split('#')[0];
-      if (!groups.has(doc)) groups.set(doc, { title: r.entry.t, best: r.score, items: [] });
-      const g = groups.get(doc)!;
-      g.items.push(r);
-      g.best = Math.max(g.best, r.score);
+      const g = groups.get(doc);
+      if (!g) groups.set(doc, { title: r.entry.t, best: r, n: 1, score: r.score });
+      else {
+        g.n++;
+        if (r.score > g.score) {
+          g.score = r.score;
+          g.best = r;
+        }
+      }
     });
+    spStatus.textContent =
+      `${groups.size} article${groups.size === 1 ? '' : 's'}` +
+      (results.length > groups.size ? ` · ${results.length} matches` : '') +
+      improving;
     spResults.innerHTML = [...groups.entries()]
-      .sort((a, b) => b[1].best - a[1].best)
+      .sort((a, b) => b[1].score - a[1].score)
       .map(
         ([doc, g]) => `
-        <li class="sp-group">
-          <a class="sp-group-title" href="${esc(doc)}">${esc(g.title)}</a>
-          <ul>${g.items.map((r) => itemHTML(r, false)).join('')}</ul>
+        <li class="sp-item">
+          <a href="${esc(text ? g.best.entry.u : doc)}">
+            <span class="kbar-title">${esc(g.title)}</span>
+            <span class="kbar-snippet">${
+              text && g.best.entry.h ? `<i>${esc(g.best.entry.h)}</i> — ` : ''
+            }${boldTerms(g.best.entry.s, qTerms)}</span>
+          </a>
+          ${g.n > 1 && text ? `<span class="sp-count">${g.n} matches</span>` : ''}
+          ${g.best.conf !== null ? ring(Math.round(g.best.conf * 100)) : ''}
         </li>`
       )
       .join('');
@@ -1220,14 +1259,30 @@ function initSearchPage(): void {
     spView.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
     paint();
   });
+  const spRank = document.getElementById('sp-rank');
+  if (spRank) {
+    const paintRankBtns = () =>
+      spRank.querySelectorAll('button').forEach((b) =>
+        b.classList.toggle('active', (b as HTMLElement).dataset.rank === (smartRanking ? 'smart' : 'keyword'))
+      );
+    paintRankBtns();
+    spRank.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('[data-rank]') as HTMLElement | null;
+      if (!btn) return;
+      setRanking(btn.dataset.rank === 'smart');
+      paintRankBtns();
+      paint();
+    });
+  }
 
   const commitPagePending = (): boolean => {
-    const pending = pendingToken(spInput.value);
+    const typed = typedOf(spInput);
+    const pending = pendingToken(typed);
     const best = pending ? pageCompletion(pending) : null;
     if (!best) return false;
     if (!pageChips.some((c) => c.kind === best.chip.kind && c.value === best.chip.value))
       pageChips.push(best.chip);
-    const parts = spInput.value.split(/\s+/);
+    const parts = typed.split(/\s+/);
     parts.pop();
     spInput.value = parts.join(' ') + (parts.length ? ' ' : '');
     paintChips();
@@ -1242,9 +1297,9 @@ function initSearchPage(): void {
       const pending = pendingToken(spInput.value);
       if (pending && pending.length > 1) {
         const best = pageCompletion(pending);
-        if (best && best.token.length > pending.length && best.token.startsWith(pending)) {
+        if (best && best.token.length >= pending.length && best.token.startsWith(pending)) {
           const base = spInput.value;
-          spInput.value = base + best.token.slice(pending.length);
+          spInput.value = base + best.token.slice(pending.length) + ' ';
           spInput.setSelectionRange(base.length, spInput.value.length);
         }
       }
@@ -1258,13 +1313,9 @@ function initSearchPage(): void {
     if (e.key === 'Tab') {
       if (commitPagePending()) e.preventDefault();
     } else if (e.key === ' ') {
-      const ghostActive =
-        spInput.selectionEnd === spInput.value.length &&
-        spInput.selectionStart !== null &&
-        spInput.selectionStart < (spInput.selectionEnd ?? 0);
-      const pending = pendingToken(spInput.value);
+      const pending = pendingToken(typedOf(spInput));
       const exact = pending && pageCompletion(pending)?.token === pending;
-      if ((ghostActive || exact) && commitPagePending()) e.preventDefault();
+      if ((hasGhost(spInput) || exact) && commitPagePending()) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
       spInput.selectionStart === 0 &&
