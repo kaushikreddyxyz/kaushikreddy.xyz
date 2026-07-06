@@ -14,7 +14,6 @@ function initSidebar(): void {
 
   // Header: title (Suisse Works) + reading-time and date (Suisse Intl).
   const titleEl = document.querySelector<HTMLElement>('.post-header h1');
-  const dateEl = document.querySelector<HTMLTimeElement>('.post-meta time');
   const header = document.createElement('div');
   header.className = 'sidebar-header';
 
@@ -25,29 +24,6 @@ function initSidebar(): void {
     header.appendChild(title);
   }
 
-  const submeta = document.createElement('div');
-  submeta.className = 'sidebar-submeta';
-
-  // Reading time comes from the post-meta line so both always agree.
-  const readEl = document.querySelector('.post-meta .meta-read');
-  if (readEl?.textContent) {
-    const rt = document.createElement('span');
-    rt.className = 'sidebar-readtime';
-    rt.textContent = readEl.textContent;
-    submeta.appendChild(rt);
-  }
-
-  if (dateEl) {
-    const dateText = dateEl.textContent?.trim();
-    if (dateText) {
-      const date = document.createElement('span');
-      date.className = 'sidebar-date';
-      date.textContent = dateText;
-      submeta.appendChild(date);
-    }
-  }
-
-  if (submeta.childElementCount > 0) header.appendChild(submeta);
   if (header.childElementCount > 0) sidebar.appendChild(header);
 
   function createDot(): SVGSVGElement {
@@ -95,6 +71,8 @@ function initSidebar(): void {
   const RAIL_PAD_TOP = 24;
   const RAIL_PAD_BOT = 28;
   const MIN_GAP_PX = 10;
+  // Gap kept between the track's end and the footer as it pushes in.
+  const FOOTER_GAP = 12;
   // Where a clicked heading lands, as a fraction of the viewport height.
   const LANDING_FRAC = 0.1;
   // Active-highlight threshold, derived from LANDING_FRAC so a clicked
@@ -265,12 +243,14 @@ function initSidebar(): void {
     docH = document.documentElement.scrollHeight;
     if (docH <= 0 || windowH <= 0) return;
 
-    // The rail viewport starts below the header, so the track can never
-    // paint over the title.
-    const headerBottom = header.parentNode
-      ? header.offsetTop + header.offsetHeight
-      : 0;
-    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, headerBottom + 16);
+    // The rail viewport starts just below the fixed menubar (LW-style:
+    // the track spans nearly the whole viewport). The hover title is an
+    // overlay painted ON TOP of the rail, so it reserves no space.
+    const chromeH =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--chrome-h')
+      ) || 34;
+    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, chromeH + 22);
     railView.style.top = `${railTop}px`;
     viewH = windowH - railTop;
 
@@ -453,9 +433,23 @@ function initSidebar(): void {
     // guaranteed-visible fallback. Dot↔bar correspondence is
     // pan-invariant either way.
     const scrollable = Math.max(0, trackH - viewH);
-    const pan = panCentered
+    let pan = panCentered
       ? Math.min(Math.max((pbarTop + pbarBot) / 2 - viewH / 2, 0), scrollable)
       : progressPan(pbarTop, pbarBot);
+    // Footer push: when the footer scrolls into view, it shoves the track
+    // up ahead of it — the rail rides the page out at the very bottom
+    // instead of being covered. The extra shift is bounded by the rail
+    // pads (RAIL_PAD_TOP + RAIL_PAD_BOT > footer height + gap), so the
+    // viewport bar itself is never clipped.
+    const footerEl = document.querySelector('.site-footer');
+    if (footerEl) {
+      const fTop = footerEl.getBoundingClientRect().top;
+      const bottomLimit = Math.min(vpH, fTop) - FOOTER_GAP;
+      const trackBottomScreen = railTop + trackH - pan;
+      if (trackBottomScreen > bottomLimit) {
+        pan += trackBottomScreen - bottomLimit;
+      }
+    }
     track.style.transform = `translateY(${-pan}px)`;
   }
 

@@ -897,14 +897,18 @@ a:hover {
 
 .sidebar-header {
   position: absolute;
-  top: calc(var(--chrome-h) + 1.4rem);
+  top: calc(var(--chrome-h) + 14px);
   /* right of the guide line, flush with the label column (LW-style) */
   left: 36px;
-  max-width: var(--sidebar-safe-width, 200px);
+  /* span the whole label column so the opaque backdrop fully covers any
+     labels beneath — no fragments peeking out beside the title */
+  width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
-  /* revealed with the labels; space stays reserved so the track
-     geometry (and every invariant) is identical either way */
+  /* an overlay painted over the rail on hover — it reserves no track
+     space; the solid background keeps it readable above the dots */
+  background: var(--bg);
+  padding: 0 10px 10px 0;
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -924,26 +928,6 @@ a:hover {
   margin: 0 0 0.4rem;
   hyphens: auto;
   overflow-wrap: break-word;
-}
-
-.sidebar-submeta {
-  font-family: var(--font);
-  line-height: 1.2;
-  font-size: 0.84rem;
-  color: var(--muted);
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.6rem;
-  row-gap: 0.1rem;
-  align-items: baseline;
-}
-
-.sidebar-submeta > span {
-  white-space: nowrap;
-}
-
-.sidebar-date {
-  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-line {
