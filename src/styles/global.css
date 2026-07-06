@@ -53,7 +53,8 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--accent);
+  color: #fff;
 }
 
 /* ── Headings ── */
@@ -167,12 +168,22 @@ main {
 
 a {
   color: var(--accent);
+  text-decoration-style: dotted;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
 }
 
 a:hover {
   color: color-mix(in srgb, var(--accent) 75%, black);
+}
+
+/* Prose links highlight with a soft accent block on hover
+   (tobyord-style); nav/rail/chrome links are exempt. */
+.post-content a:hover,
+.home-bio a:hover,
+.sidenote a:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 0.15em;
 }
 
 /* ── Homepage ── */
