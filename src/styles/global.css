@@ -895,35 +895,32 @@ a:hover {
   will-change: transform;
 }
 
-.sidebar-header {
-  position: absolute;
-  top: calc(var(--chrome-h) + 14px);
-  /* right of the guide line, flush with the label column (LW-style) */
-  left: 36px;
-  max-width: var(--sidebar-safe-width, 200px);
-  pointer-events: none;
-  z-index: 3;
-  /* revealed with the labels; its measured height is reserved above the
-     track (see sidebar.ts), so it can never cover a label */
-  opacity: 0;
-  transition: opacity 150ms;
+/* ── Sticky title row: part of the track, pinned at the rail top ── */
+
+.sidebar-item-title {
+  align-items: flex-start; /* top-anchored on the doc-start knot */
+  z-index: 3;              /* headings slide beneath it */
 }
 
-.scroll-sidebar.hovering .sidebar-header {
-  opacity: 1;
+.sidebar-item-title .sidebar-dot {
+  margin-top: 2px; /* optically center the dot on the title's first line */
 }
 
-.sidebar-title {
+.sidebar-item-title .sidebar-label {
   font-family: var(--serif);
-  font-size: 1.05rem;
-  font-weight: 500;
   font-variant: small-caps;
   letter-spacing: 0.02em;
-  line-height: 1.2;
+  font-size: 1.02rem;
+  font-weight: 500;
+  line-height: 1.25;
   color: var(--text);
-  margin: 0 0 0.4rem;
-  hyphens: auto;
-  overflow-wrap: break-word;
+  /* opaque backdrop: heading labels passing beneath stay hidden */
+  background: var(--bg);
+  padding: 0 8px 6px 0;
+}
+
+.sidebar-item-title.active .sidebar-label {
+  color: var(--accent);
 }
 
 .sidebar-line {
@@ -1530,8 +1527,16 @@ a:hover {
   cursor: pointer;
 }
 
+.kbar-mode[hidden] {
+  /* the explicit display above would otherwise override the hidden attr */
+  display: none;
+}
+
 .kbar-mode svg {
   display: block;
+  /* the cluster icon's artwork touches its viewBox edges; without this
+     the default svg clipping shaves off the outer antialiased pixels */
+  overflow: visible;
 }
 
 .kbar-mode:hover {
