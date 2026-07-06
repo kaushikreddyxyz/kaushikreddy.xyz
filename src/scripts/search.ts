@@ -1442,7 +1442,7 @@ function initSearchPage(): void {
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
-    if (searchMode !== 'smart') p.set('mode', searchMode);
+    if (searchMode !== 'smart') p.set('mode', 'standard');
     history.replaceState(null, '', `/search/${p.toString() ? '?' + p.toString() : ''}`);
   };
 

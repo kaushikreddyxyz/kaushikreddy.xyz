@@ -441,13 +441,18 @@ function initSidebar(): void {
     // instead of being covered. The extra shift is bounded by the rail
     // pads (RAIL_PAD_TOP + RAIL_PAD_BOT > footer height + gap), so the
     // viewport bar itself is never clipped.
+    // ONLY while the footer is actually inside the viewport — at every
+    // other scroll position the track pans freely (its overflow is
+    // clipped by the rail view, never clamped).
     const footerEl = document.querySelector('.site-footer');
     if (footerEl) {
       const fTop = footerEl.getBoundingClientRect().top;
-      const bottomLimit = Math.min(vpH, fTop) - FOOTER_GAP;
-      const trackBottomScreen = railTop + trackH - pan;
-      if (trackBottomScreen > bottomLimit) {
-        pan += trackBottomScreen - bottomLimit;
+      if (fTop < vpH) {
+        const bottomLimit = fTop - FOOTER_GAP;
+        const trackBottomScreen = railTop + trackH - pan;
+        if (trackBottomScreen > bottomLimit) {
+          pan += trackBottomScreen - bottomLimit;
+        }
       }
     }
     track.style.transform = `translateY(${-pan}px)`;
