@@ -919,8 +919,10 @@ a:hover {
   padding: 0 8px 6px 0;
 }
 
-.sidebar-item-title.active .sidebar-label {
+.scroll-sidebar .sidebar-item-title.active .sidebar-label {
   color: var(--accent);
+  /* the title may highlight green but must never bold */
+  font-weight: 500;
 }
 
 .sidebar-line {
@@ -1011,6 +1013,11 @@ a:hover {
 .sidebar-item.active .sidebar-label {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* Heading labels sliding through the pinned title text fade beneath it */
+.scroll-sidebar .sidebar-item.under-title .sidebar-label {
+  opacity: 0;
 }
 
 /* ── Search palette ── */

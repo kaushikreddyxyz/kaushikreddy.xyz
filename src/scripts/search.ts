@@ -955,8 +955,11 @@ function activateRow(row: Row, newTab: boolean): void {
   }
   if (row.kind === 'commit') {
     addChip(row.chip);
-    // remove the pending token from the input
-    const parts = input.value.split(/\s+/);
+    // Remove the pending token from the input. Work from typedOf (not the
+    // raw value): a highlighted ghost adds a trailing space, and splitting
+    // that yields an empty last element — pop() would remove it instead of
+    // the token, leaving "@notes" duplicated next to its own chip.
+    const parts = typedOf(input).split(/\s+/).filter(Boolean);
     parts.pop();
     input.value = parts.join(' ') + (parts.length ? ' ' : '');
     renderChips();

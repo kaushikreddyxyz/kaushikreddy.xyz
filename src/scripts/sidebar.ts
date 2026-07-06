@@ -53,6 +53,7 @@ function initSidebar(): void {
   // pinned at the rail top — its transform cancels the pan each frame,
   // so other headings slide underneath it instead of it scrolling away.
   let titleItem: HTMLAnchorElement | null = null;
+  let titleLabel: HTMLElement | null = null;
   if (titleEl) {
     titleItem = document.createElement('a');
     titleItem.className = 'sidebar-item sidebar-item-title';
@@ -61,6 +62,7 @@ function initSidebar(): void {
     const tLabel = document.createElement('span');
     tLabel.className = 'sidebar-label sidebar-title';
     tLabel.textContent = titleEl.textContent || '';
+    titleLabel = tLabel;
     titleItem.appendChild(tDot);
     titleItem.appendChild(tLabel);
     track.appendChild(titleItem);
@@ -476,9 +478,22 @@ function initSidebar(): void {
       }
     }
     track.style.transform = `translateY(${-pan}px)`;
-    // Sticky title: cancel the pan so it stays pinned at the rail top
-    // while the rest of the track slides beneath it.
-    if (titleItem) titleItem.style.transform = `translateY(${pan}px)`;
+    // Sticky title TEXT: cancel the pan on the label only, so the text
+    // stays pinned at the rail top while its dot (the doc-start knot)
+    // rides the track and slides out through the top fade like any
+    // other knot.
+    if (titleItem && titleLabel) {
+      titleLabel.style.transform = `translateY(${pan}px)`;
+      // Any heading label that would pass through the pinned title text
+      // fades out underneath it (track-coordinate test, pan-invariant).
+      const tTop = RAIL_PAD_TOP + pan;
+      const tBot = tTop + titleLabel.offsetHeight;
+      headings.forEach((h) => {
+        const half = h.link.offsetHeight / 2;
+        const under = h.pos - half < tBot + 4 && h.pos + half > tTop - 4;
+        h.link.classList.toggle('under-title', under);
+      });
+    }
   }
 
   function checkVisibility(): void {
