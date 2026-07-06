@@ -168,22 +168,35 @@ main {
 
 a {
   color: var(--accent);
-  text-decoration-style: dotted;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
+  /* solid rule, slightly thicker and set slightly lower than default */
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
 }
 
 a:hover {
   color: color-mix(in srgb, var(--accent) 75%, black);
 }
 
-/* Prose links highlight with a soft accent block on hover
-   (tobyord-style); nav/rail/chrome links are exempt. */
+/* Prose links: on hover a soft accent highlight rises quickly from the
+   underline to fill the link (bottom-anchored background-size
+   animation); nav/rail/chrome links are exempt. */
+.post-content a,
+.home-bio a,
+.sidenote a {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    color-mix(in srgb, var(--accent) 14%, transparent)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 0;
+  background-position: 0 100%;
+  transition: background-size 130ms ease-out;
+}
+
 .post-content a:hover,
 .home-bio a:hover,
 .sidenote a:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-radius: 0.15em;
+  background-size: 100% 100%;
 }
 
 /* ── Homepage ── */
