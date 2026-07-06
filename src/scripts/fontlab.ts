@@ -74,10 +74,10 @@ const ROLES: Role[] = [
 ];
 
 // Heading weight A/B: sets --hw, which every heading rule reads with its
-// own production default as fallback (h1s 400, h2-h6 500).
+// own production default as fallback (all headers 400 — never bold).
 const HW_DEFAULT = 'Default';
 const HWEIGHTS: [string, string][] = [
-  [HW_DEFAULT, 'Default (Medium / 500)'],
+  [HW_DEFAULT, 'Default (Regular / 400)'],
   ['350', 'Book · 350'],
   ['400', 'Regular · 400'],
   ['500', 'Medium · 500'],
@@ -85,7 +85,11 @@ const HWEIGHTS: [string, string][] = [
   ['700', 'Bold · 700'],
 ];
 
-const KEY = 'fontlab2';
+// KEY is versioned: bumping it invalidates stale per-browser experiments
+// whenever the production scheme is (re)decided — old overrides must not
+// silently shadow the shipped design. fontlab2 -> fontlab3 on 2026-07-06
+// (all headers Suisse Works 400, never bold).
+const KEY = 'fontlab3';
 type Choice = Record<string, string>;
 
 function stackFor(name: string): string | null {
@@ -152,7 +156,7 @@ function hweightHTML(choice: Choice): string {
   const headingPick = choice['heading'] || SAME;
   const stack =
     headingPick === SAME ? stackFor(choice['prose'] || 'Suisse Works') : stackFor(headingPick);
-  const weight = picked === HW_DEFAULT ? '500' : picked;
+  const weight = picked === HW_DEFAULT ? '400' : picked;
   return `<div class="fontlab-group" data-role="hweight">
     <p>Heading weight</p>
     <select aria-label="Heading weight">
