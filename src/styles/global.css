@@ -53,8 +53,7 @@ body {
 }
 
 ::selection {
-  background: var(--accent);
-  color: #fff;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 /* ── Headings ── */
