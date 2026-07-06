@@ -27,4 +27,4 @@ Previously I worked on _[filler: past role or lab]_, and studied
 _[filler: degree, university]_. Outside research I _[filler: a line with some
 personality — climbing, cooking, chess]_.
 
-The best ways to reach me are [email](mailto:kr.reddy.kaushik@gmail.com) or X.
+The best ways to reach me are email — <span data-copy data-copy-label="email">kr.reddy.kaushik@gmail.com</span> — or X.

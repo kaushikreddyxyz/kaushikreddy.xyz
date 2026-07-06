@@ -1204,6 +1204,17 @@ share retrieval mechanisms remains open.[^icl]
     $\left(\dfrac{\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}{\sqrt{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}+\epsilon}\right)^{\!2}$.
     This exercises vertical rhythm when math is taller than surrounding text.
 
+## Copyable Units
+
+An inline copyable — the button rides beside the text and copies it:
+reach me at <span data-copy data-copy-label="email">kr.reddy.kaushik@gmail.com</span> anytime.
+A second one with a custom payload (displays one thing, copies another):
+<span data-copy="npm install -g @kaushik/toolkit" data-copy-label="command">the install command</span>.
+
+The block form, for standalone copy targets:
+
+<div data-copy class="copy-block" data-copy-label="citation key">reddy2026localizing</div>
+
 ## Images and Figures
 
 A full-width markdown image with no caption, exactly as `![...](...)` renders it:
