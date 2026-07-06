@@ -243,14 +243,19 @@ function initSidebar(): void {
     docH = document.documentElement.scrollHeight;
     if (docH <= 0 || windowH <= 0) return;
 
-    // The rail viewport starts just below the fixed menubar (LW-style:
-    // the track spans nearly the whole viewport). The hover title is an
-    // overlay painted ON TOP of the rail, so it reserves no space.
+    // The rail viewport starts below the (hover-revealed) title, whose
+    // height is MEASURED live — zoom or a long wrapping title simply
+    // grows the reserve. Labels can therefore never sit under the title:
+    // the sidebar stays exhaustive at every zoom level. (LessWrong does
+    // the same: the title row is part of the ToC column's flow.)
     const chromeH =
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue('--chrome-h')
       ) || 34;
-    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, chromeH + 22);
+    const headerBottom = header.parentNode
+      ? header.offsetTop + header.offsetHeight
+      : chromeH + 8;
+    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, headerBottom + 12);
     railView.style.top = `${railTop}px`;
     viewH = windowH - railTop;
 

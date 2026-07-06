@@ -900,15 +900,11 @@ a:hover {
   top: calc(var(--chrome-h) + 14px);
   /* right of the guide line, flush with the label column (LW-style) */
   left: 36px;
-  /* span the whole label column so the opaque backdrop fully covers any
-     labels beneath — no fragments peeking out beside the title */
-  width: var(--sidebar-safe-width, 200px);
+  max-width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
-  /* an overlay painted over the rail on hover — it reserves no track
-     space; the solid background keeps it readable above the dots */
-  background: var(--bg);
-  padding: 0 10px 10px 0;
+  /* revealed with the labels; its measured height is reserved above the
+     track (see sidebar.ts), so it can never cover a label */
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -919,7 +915,7 @@ a:hover {
 
 .sidebar-title {
   font-family: var(--serif);
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   font-weight: 500;
   font-variant: small-caps;
   letter-spacing: 0.02em;
