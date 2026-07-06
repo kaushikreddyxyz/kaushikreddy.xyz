@@ -905,14 +905,22 @@ a:hover {
   width: var(--sidebar-safe-width, 200px);
   pointer-events: none;
   z-index: 3;
+  /* revealed together with the labels */
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.scroll-sidebar.hovering .sidebar-header {
+  opacity: 1;
 }
 
 .sidebar-title {
   font-family: var(--serif);
   font-variant: small-caps;
   letter-spacing: 0.02em;
-  font-size: 1.02rem;
-  font-weight: 500;
+  font-size: 1.08rem;
+  /* Regular cut — the title must never read as bold */
+  font-weight: 400;
   line-height: 1.25;
   color: var(--text);
   hyphens: auto;
@@ -985,7 +993,7 @@ a:hover {
 
 .sidebar-label {
   margin-left: 12px;
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   font-family: var(--font);
   color: var(--muted);
   opacity: 0;
