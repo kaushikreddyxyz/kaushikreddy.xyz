@@ -835,7 +835,12 @@ function buildUI(): void {
       <div class="kbar-status" aria-live="polite"></div>
       <div class="kbar-banner" hidden></div>
       <ul class="kbar-results" role="listbox"></ul>
-      <div class="kbar-hints"><span>↑↓ navigate</span><span>↵ open</span><span>tab commit</span><span>esc close</span></div>
+      <div class="kbar-hints">
+        <span>Select ${key(K_UP)}${key(K_DOWN)}</span>
+        <span>Open ${key(K_RETURN)}</span>
+        <span>Filter ${key(K_TAB)}</span>
+        <span>Close ${key('esc')}</span>
+      </div>
     </div>`;
   document.body.appendChild(overlay);
   input = overlay.querySelector('.kbar-input')!;
@@ -1016,12 +1021,18 @@ function activateRow(row: Row, newTab: boolean): void {
   closePalette();
 }
 
+// Rows are matched by their kbar-opt-N id, not child position: the list
+// also holds non-row <li>s (section labels, empty states) that must never
+// shift the row↔index correspondence.
 function paintActive(): void {
-  Array.from(list.children).forEach((li, i) => {
+  list.querySelectorAll<HTMLElement>('li[id^="kbar-opt-"]').forEach((li) => {
+    const i = Number(li.id.slice('kbar-opt-'.length));
     li.classList.toggle('active', i === active);
     li.setAttribute('aria-selected', i === active ? 'true' : 'false');
   });
-  (list.children[active] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' });
+  (list.querySelector(`#kbar-opt-${active}`) as HTMLElement | null)?.scrollIntoView({
+    block: 'nearest',
+  });
   input.setAttribute('aria-activedescendant', `kbar-opt-${active}`);
 }
 
@@ -1054,9 +1065,17 @@ function knownTags(): string[] {
   return [...s].sort();
 }
 
-function rowHTML(i: number, title: string, snippet: string, right: string, crumb = ''): string {
+function rowHTML(
+  i: number,
+  title: string,
+  snippet: string,
+  right: string,
+  crumb = '',
+  icon = ''
+): string {
   return `
     <li class="kbar-item" role="option" id="kbar-opt-${i}">
+      ${icon ? `<span class="kbar-ico">${icon}</span>` : ''}
       <div class="kbar-main">
         <span class="kbar-title">${title}${crumb}</span>
         <span class="kbar-snippet">${snippet}</span>
@@ -1091,7 +1110,7 @@ function render(): void {
           rows.length - 1,
           `<span class="kbar-cmd">${esc(c.c)}</span>`,
           esc(c.d),
-          '<span class="kbar-kind">↵</span>'
+          `<span class="kbar-go">${key(K_RETURN)}</span>`
         )
       );
     });
@@ -1127,7 +1146,7 @@ function render(): void {
             rows.length - 1,
             `<span class="kbar-cmd">${esc(chipLabel(x.chip))}</span>`,
             esc(x.d),
-            '<span class="kbar-kind">tab</span>'
+            key(K_TAB)
           )
         );
       });
@@ -1143,7 +1162,7 @@ function render(): void {
               rows.length - 1,
               `<span class="kbar-cmd">#${esc(t)}</span>`,
               'Filter by tag',
-              '<span class="kbar-kind">tab</span>'
+              key(K_TAB)
             )
           );
         });
@@ -1160,16 +1179,26 @@ function render(): void {
         rows.length - 1,
         text ? `Search ${esc(ext.name)} for “${esc(text)}”` : `Open my ${esc(ext.name)}`,
         esc(url),
-        '<span class="kbar-kind">↗</span>'
+        `<span class="kbar-ext">${I_EXTERNAL}</span>`
       )
     );
   }
 
   let weak = false;
   if (!raw.trim() && chips.length === 0) {
+    html.push('<li class="kbar-label">Quick links</li>');
     QUICK.forEach((r) => {
       rows.push({ kind: 'nav', u: r.u });
-      html.push(rowHTML(rows.length - 1, esc(r.t), esc(r.s), '<span class="kbar-kind">page</span>'));
+      html.push(
+        rowHTML(
+          rows.length - 1,
+          esc(r.t),
+          esc(r.s),
+          `<span class="kbar-go">${key(K_RETURN)}</span>`,
+          '',
+          r.icon
+        )
+      );
     });
   } else if (!externalChip && (text || scopes.length || tags.length)) {
     if (!index) {
@@ -1330,7 +1359,8 @@ function setBanner(msg: string | null): void {
 }
 
 function wireRows(): void {
-  Array.from(list.children).forEach((li, i) => {
+  list.querySelectorAll<HTMLElement>('li[id^="kbar-opt-"]').forEach((li) => {
+    const i = Number(li.id.slice('kbar-opt-'.length));
     li.addEventListener('mouseenter', () => {
       active = i;
       paintActive();

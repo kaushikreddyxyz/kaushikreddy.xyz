@@ -199,7 +199,7 @@ a:hover {
 .home-id h1 {
   font-family: var(--serif);
   font-size: 2.1rem;
-  font-weight: 500;
+  font-weight: var(--hw, 500);
   letter-spacing: 0;
   line-height: 1.15;
   margin: 0 0 0.75rem;
@@ -281,7 +281,7 @@ a:hover {
 .page-header h1 {
   font-family: var(--serif);
   font-size: 3rem;
-  font-weight: 400;
+  font-weight: var(--hw, 400);
   letter-spacing: 0;
   margin: 0 0 0.4rem;
   line-height: 1.15;
@@ -379,7 +379,7 @@ a:hover {
 .post-header h1 {
   font-family: var(--serif);
   font-size: 3rem;
-  font-weight: 400;
+  font-weight: var(--hw, 400);
   letter-spacing: 0;
   margin: 0 0 0.7rem;
   line-height: 1.15;
@@ -428,22 +428,31 @@ a:hover {
   color: var(--text);
 }
 
+/* Headings cap at Medium (500): Suisse Bold is banned from the shipped
+   design (anything 600+ resolves up to the Bold cut). Size and dark ink
+   carry the hierarchy. --hw is unset in production — it exists so the
+   font lab can preview other weights live. */
 .post-content h2 {
   font-size: 2rem;
-  font-weight: 700;
+  font-weight: var(--hw, 500);
   margin-top: 3.4rem;
 }
 
 .post-content h3 {
   font-size: 1.5rem;
-  font-weight: 600;
+  font-weight: var(--hw, 500);
   margin-top: 2.5rem;
 }
 
 .post-content h4 {
   font-size: 1.18rem;
-  font-weight: 600;
+  font-weight: var(--hw, 500);
   margin-top: 2rem;
+}
+
+.post-content h5,
+.post-content h6 {
+  font-weight: var(--hw, 500);
 }
 
 .post-content p {
@@ -499,7 +508,7 @@ a:hover {
 }
 
 .post-content th {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.82rem;
   color: var(--muted);
 }
@@ -814,7 +823,9 @@ a:hover {
   cursor: pointer;
   font-family: var(--mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  /* 600 resolved up to Suisse Mono Bold (no medium cut exists); bold is
+     banned site-wide, and the accent color carries the marker anyway */
+  font-weight: 400;
   color: var(--accent);
 }
 
@@ -1071,9 +1082,14 @@ a:hover {
   transform: translateX(-50%);
   width: min(600px, 92vw);
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07), 0 24px 70px rgba(0, 0, 0, 0.14);
+  /* hairline ring drawn in the shadow stack: crisper than a 1px border,
+     which anti-aliases against the rounded corners and reads "loose" */
+  border: none;
+  border-radius: 0.9rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent),
+    0 10px 28px rgba(0, 0, 0, 0.08),
+    0 28px 80px rgba(0, 0, 0, 0.13);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1177,7 +1193,7 @@ a:hover {
 .kbar-results {
   list-style: none;
   margin: 0;
-  padding: 0.35rem 0;
+  padding: 0.4rem;
   max-height: 46vh;
   overflow-y: auto;
 }
@@ -1185,13 +1201,79 @@ a:hover {
 .kbar-item {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.55rem 1.15rem;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.55rem;
   cursor: pointer;
 }
 
 .kbar-item.active {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.kbar-label {
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.kbar-ico {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--muted);
+}
+
+.kbar-ico svg {
+  display: block;
+}
+
+.kbar-item.active .kbar-ico {
+  color: var(--accent);
+}
+
+/* Keycap: fixed rounded square; flex centering + block svg keeps glyphs
+   optically centered (no baseline slack under an inline svg/character). */
+.kbar-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.28rem;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--muted) 4%, transparent);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.kbar-key svg {
+  display: block;
+}
+
+/* Return-key affordance: only the highlighted row shows it. */
+.kbar-go {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+.kbar-item.active .kbar-go {
+  visibility: visible;
+}
+
+.kbar-ext {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.kbar-ext svg {
+  display: block;
 }
 
 .kbar-main {
@@ -1275,7 +1357,7 @@ a:hover {
 }
 
 .kbar-empty {
-  padding: 1.1rem 1.15rem;
+  padding: 1rem 0.75rem;
   font-size: 0.9rem;
   color: var(--muted);
 }
@@ -1607,11 +1689,18 @@ a:hover {
 
 .kbar-hints {
   display: flex;
-  gap: 1.1rem;
-  padding: 0.5rem 1.15rem;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0.55rem 1.15rem;
   border-top: 1px solid var(--border);
   font-size: 0.72rem;
   color: var(--muted);
+}
+
+.kbar-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 /* ── Font lab ── */

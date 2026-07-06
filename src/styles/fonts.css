@@ -184,6 +184,9 @@
   font-display: swap;
 }
 
+/* The Bold cut stays registered ONLY so the font lab can A/B it; the
+   site's own CSS caps every heading/strong at Medium (500) via --hw, so
+   Bold never renders in the shipped design. */
 @font-face {
   font-family: "Suisse Works";
   src: url("/fonts/SuisseWorks-Bold.otf") format("opentype");

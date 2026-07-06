@@ -478,9 +478,11 @@ function initSidebar(): void {
     sidebar.classList.toggle('hovering', e.clientX < threshold);
   });
 
-  sidebar.addEventListener('mouseleave', () => {
-    sidebar.classList.remove('hovering');
-  });
+  // NOTE: deliberately no mouseleave handler. The sidebar is
+  // pointer-events: none, so its hit region is just the items —
+  // scrolling pans an item out from under a stationary cursor, which
+  // would fire mouseleave and hide the labels mid-scroll. The mousemove
+  // zone test above is the sole owner of the hovering state.
 
   let ticking = false;
   window.addEventListener('scroll', () => {

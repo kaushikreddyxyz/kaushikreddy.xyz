@@ -73,6 +73,18 @@ const ROLES: Role[] = [
   },
 ];
 
+// Heading weight A/B: sets --hw, which every heading rule reads with its
+// own production default as fallback (h1s 400, h2-h6 500).
+const HW_DEFAULT = 'Default';
+const HWEIGHTS: [string, string][] = [
+  [HW_DEFAULT, 'Default (Medium / 500)'],
+  ['350', 'Book · 350'],
+  ['400', 'Regular · 400'],
+  ['500', 'Medium · 500'],
+  ['600', 'Semibold · 600'],
+  ['700', 'Bold · 700'],
+];
+
 const KEY = 'fontlab2';
 type Choice = Record<string, string>;
 
@@ -103,6 +115,9 @@ function apply(choice: Choice): void {
     const stack = stackFor(picked);
     if (stack) root.setProperty(role.cssVar, stack);
   }
+  const hw = choice['hweight'];
+  if (hw && hw !== HW_DEFAULT) root.setProperty('--hw', hw);
+  else root.removeProperty('--hw');
 }
 
 apply(stored());
@@ -132,12 +147,29 @@ function roleHTML(role: Role, choice: Choice): string {
   </div>`;
 }
 
+function hweightHTML(choice: Choice): string {
+  const picked = choice['hweight'] || HW_DEFAULT;
+  const headingPick = choice['heading'] || SAME;
+  const stack =
+    headingPick === SAME ? stackFor(choice['prose'] || 'Suisse Works') : stackFor(headingPick);
+  const weight = picked === HW_DEFAULT ? '500' : picked;
+  return `<div class="fontlab-group" data-role="hweight">
+    <p>Heading weight</p>
+    <select aria-label="Heading weight">
+      ${HWEIGHTS.map(
+        ([v, label]) => `<option value="${v}" ${v === picked ? 'selected' : ''}>${label}</option>`
+      ).join('')}
+    </select>
+    <span class="fontlab-sample" style="font-family:${stack};font-weight:${weight}">Localizing Factual Recall</span>
+  </div>`;
+}
+
 function paintPanel(): void {
   if (!panel) return;
   const choice = stored();
   panel.innerHTML = `
     <div class="fontlab-head"><strong>Font lab</strong><button type="button" data-fl-close aria-label="Close">×</button></div>
-    ${ROLES.map((r) => roleHTML(r, choice)).join('')}
+    ${ROLES.map((r) => roleHTML(r, choice) + (r.key === 'heading' ? hweightHTML(choice) : '')).join('')}
     <button type="button" class="fontlab-reset" data-fl-reset>Reset all to defaults</button>`;
 }
 
