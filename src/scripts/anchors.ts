@@ -1,7 +1,7 @@
 // Section links: clicking a heading copies its deep link and updates the
 // URL hash (no jump, no inline decoration — feedback is the standard
 // bottom-right toast). Arriving on any hash flashes the target.
-import { toast } from './toast';
+import { copyText } from './copy-core';
 
 function flash(el: Element): void {
   el.classList.remove('flash-target');
@@ -13,8 +13,7 @@ function flash(el: Element): void {
 export function copySectionLink(hash: string): void {
   const url = `${location.origin}${location.pathname}#${hash}`;
   history.replaceState(null, '', `#${hash}`);
-  navigator.clipboard?.writeText(url);
-  toast('Copied link');
+  copyText(url, 'link');
 }
 
 function initAnchors(): void {

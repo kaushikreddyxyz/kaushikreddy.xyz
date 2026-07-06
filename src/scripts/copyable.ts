@@ -15,8 +15,12 @@ function initCopyables(): void {
     el.classList.add('copyable');
 
     const label = el.getAttribute('data-copy-label');
+    // Empty element -> standalone icon button: the payload lives in the
+    // data-copy attribute and the display text (if any) is written as
+    // ordinary markdown beside it, fully detached from what is copied.
+    const solo = (el.textContent?.trim() || '') === '';
     const btn = makeCopyButton({
-      className: 'copy-inline',
+      className: solo ? 'copy-inline copy-solo' : 'copy-inline',
       label: label ? `Copy ${label}` : 'Copy',
       toastMsg: label ? `Copied ${label}` : 'Copied',
       size: 13,

@@ -650,7 +650,10 @@ a:hover {
 }
 
 .copy-button.copied,
-.copy-inline.copied {
+.copy-inline.copied,
+.copy-button.copied:hover,
+.copy-inline.copied:hover {
+  /* the checkmark is green and nothing else — hover must not restyle it */
   color: var(--accent);
 }
 
@@ -1829,6 +1832,11 @@ a:hover {
   border: none;
   padding: 0;
   margin-left: 0.4em;
+}
+
+/* standalone form (empty [data-copy]): just the icon, tighter spacing */
+.copy-solo {
+  margin-left: 0.15em;
   color: var(--muted);
   cursor: pointer;
   display: inline-flex;

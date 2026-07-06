@@ -18,6 +18,7 @@
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
 import { toast } from './toast';
+import { copyText } from './copy-core';
 
 interface Entry {
   t: string;
@@ -591,8 +592,7 @@ function copyBibtex(): void {
   year = {${year}},
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
-  navigator.clipboard?.writeText(bib);
-  toast('Copied BibTeX');
+  copyText(bib, 'BibTeX');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -629,10 +629,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Copy this page’s URL',
     make: () => ({
       kind: 'run',
-      run: () => {
-        navigator.clipboard?.writeText(location.href.replace(/[?#].*$/, ''));
-        toast('Copied link');
-      },
+      run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
     }),
   },
   {
@@ -640,10 +637,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Copy my email address',
     make: () => ({
       kind: 'run',
-      run: () => {
-        navigator.clipboard?.writeText('kr.reddy.kaushik@gmail.com');
-        toast('Copied email');
-      },
+      run: () => copyText('kr.reddy.kaushik@gmail.com', 'email'),
     }),
   },
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
@@ -982,6 +976,7 @@ function activateRow(row: Row, newTab: boolean): void {
     if (!row.keep) {
       executed = true;
       lastQuery = '';
+      chips = [];
       closePalette();
     }
     return;
@@ -1004,6 +999,7 @@ function activateRow(row: Row, newTab: boolean): void {
     window.open(row.url, '_blank', 'noopener');
     executed = true;
     lastQuery = '';
+    chips = [];
     closePalette();
     return;
   }
@@ -1012,6 +1008,7 @@ function activateRow(row: Row, newTab: boolean): void {
   } catch {}
   executed = true;
   lastQuery = '';
+  chips = [];
   if (newTab) window.open(row.u, '_blank');
   else {
     const [path] = row.u.split('#');
@@ -1401,8 +1398,9 @@ function openPalette(): void {
   executed = false;
   overlay!.classList.add('open');
   document.body.style.overflow = 'hidden';
+  // An unfinished session is restored whole: chips persist alongside
+  // lastQuery and are only cleared when something actually executes.
   input.value = lastQuery;
-  chips = [];
   renderChips();
   render();
   input.focus();

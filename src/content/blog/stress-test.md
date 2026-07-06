@@ -1208,6 +1208,9 @@ share retrieval mechanisms remains open.[^icl]
 
 An inline copyable — the button rides beside the text and copies it:
 reach me at <span data-copy data-copy-label="email">kr.reddy.kaushik@gmail.com</span> anytime.
+And the fully detached form — display text is ordinary markdown, the button
+carries its own payload: displayed 1@email.com but copies 2@email.com
+<span data-copy="2@email.com" data-copy-label="email"></span>.
 A second one with a custom payload (displays one thing, copies another):
 <span data-copy="npm install -g @kaushik/toolkit" data-copy-label="command">the install command</span>.
 

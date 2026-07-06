@@ -3,6 +3,32 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
+// Bare email addresses stay plain text: GFM's autolink-literal would wrap
+// every literal address in a mailto link, but the site's convention is a
+// copyable unit (data-copy) next to plain text instead. Intentional
+// [text](mailto:...) links are untouched — only autolinks, where the
+// display text IS the address, get unwrapped.
+function remarkPlainEmails() {
+  const walk = (node) => {
+    if (!node.children) return;
+    node.children = node.children.map((child) => {
+      if (
+        child.type === "link" &&
+        typeof child.url === "string" &&
+        child.url.startsWith("mailto:") &&
+        child.children?.length === 1 &&
+        child.children[0].type === "text" &&
+        child.url.slice(7) === child.children[0].value
+      ) {
+        return child.children[0];
+      }
+      walk(child);
+      return child;
+    });
+  };
+  return (tree) => walk(tree);
+}
+
 // " --- " in prose becomes a spaced em dash (smartypants leaves it alone).
 function remarkEmDash() {
   const walk = (node) => {
@@ -23,7 +49,7 @@ export default defineConfig({
   },
   markdown: {
     smartypants: true,
-    remarkPlugins: [remarkGfm, remarkMath, remarkEmDash],
+    remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
     rehypePlugins: [rehypeKatex],
     syntaxHighlight: "shiki",
     shikiConfig: {
