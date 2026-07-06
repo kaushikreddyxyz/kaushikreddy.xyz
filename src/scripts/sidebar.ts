@@ -48,28 +48,17 @@ function initSidebar(): void {
   progressBar.className = 'sidebar-progress';
   track.appendChild(progressBar);
 
-  // The post title is part of the track: its dot marks document position
-  // 0 (exactly proportional, like every other knot), but the item is
-  // pinned at the rail top — its transform cancels the pan each frame,
-  // so other headings slide underneath it instead of it scrolling away.
-  let titleItem: HTMLAnchorElement | null = null;
-  let titleLabel: HTMLElement | null = null;
+  // The title is a plain header block above the rail: no dot, full
+  // column width, always visible. The track's top fade dissolves rail
+  // content just beneath it.
+  const header = document.createElement('div');
+  header.className = 'sidebar-header';
   if (titleEl) {
-    titleItem = document.createElement('a');
-    titleItem.className = 'sidebar-item sidebar-item-title';
-    titleItem.href = '#';
-    const tDot = createDot();
-    const tLabel = document.createElement('span');
-    tLabel.className = 'sidebar-label sidebar-title';
-    tLabel.textContent = titleEl.textContent || '';
-    titleLabel = tLabel;
-    titleItem.appendChild(tDot);
-    titleItem.appendChild(tLabel);
-    track.appendChild(titleItem);
-    titleItem.addEventListener('click', (e) => {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    const t = document.createElement('div');
+    t.className = 'sidebar-title';
+    t.textContent = titleEl.textContent || '';
+    header.appendChild(t);
+    sidebar.appendChild(header);
   }
 
   // ── Layout contract & tuning constants ──
@@ -226,15 +215,12 @@ function initSidebar(): void {
   }
 
   // Minimal legal scale for a given T: every pair's rail share
-  // S * w[j] / sigma must hold its measured label gap. gaps[j] pairs
-  // with segment j: gaps[0] is the sticky title vs the first heading
-  // (over the head segment), gaps[j>0] are between headings j-1 and j.
+  // S * w[j] / sigma must hold its measured label gap.
   function minScaleFor(T: number, gaps: number[], segs: number[]): number {
     const { w, sigma } = segWeights(segs, T);
     let s = 0;
     for (let i = 0; i < gaps.length; i++) {
-      if (gaps[i] <= 0) continue;
-      const wi = w[i];
+      const wi = w[i + 1];
       if (wi <= 0) return Infinity;
       s = Math.max(s, (gaps[i] * sigma) / wi);
     }
@@ -258,13 +244,17 @@ function initSidebar(): void {
     docH = document.documentElement.scrollHeight;
     if (docH <= 0 || windowH <= 0) return;
 
-    // The rail spans from just below the menubar to the bottom: the
-    // title is a sticky track item (see above), not reserved space.
+    // The rail starts just below the title block (measured live, so a
+    // wrapping title or zoom simply grows the offset); rail content
+    // fades out at the rail's top edge, beneath the title.
     const chromeH =
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue('--chrome-h')
       ) || 34;
-    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, chromeH + 22);
+    const headerBottom = header.parentNode
+      ? header.offsetTop + header.offsetHeight
+      : chromeH + 10;
+    railTop = Math.max((windowH * PAD_TOP_PCT) / 100, headerBottom + 6);
     railView.style.top = `${railTop}px`;
     viewH = windowH - railTop;
 
@@ -296,13 +286,7 @@ function initSidebar(): void {
     let sigma = 0;
     for (const cls of LEVELS) {
       applyLevel(cls);
-      // gaps[0]: the title item is top-anchored at the doc-start knot,
-      // so the first heading (dot-centered) needs the title's full
-      // height plus half its own before the head segment ends.
-      const headGap = titleItem
-        ? titleItem.offsetHeight + headings[0].link.offsetHeight / 2 + MIN_GAP_PX
-        : 0;
-      const gaps: number[] = [headGap];
+      const gaps: number[] = [];
       for (let i = 1; i < headings.length; i++) {
         gaps.push(gapBetween(headings[i - 1], headings[i], MIN_GAP_PX));
       }
@@ -356,7 +340,6 @@ function initSidebar(): void {
     headings.forEach((h) => {
       h.link.style.top = `${h.pos}px`;
     });
-    if (titleItem) titleItem.style.top = `${RAIL_PAD_TOP}px`;
   }
 
   // Piecewise-linear map from a document y-coordinate to a track pixel.
@@ -433,14 +416,13 @@ function initSidebar(): void {
     const scrollTop = window.scrollY;
 
     const highlightThreshold = vpH * HIGHLIGHT_FRAC;
-    let activeIdx = titleItem ? -1 : 0;
+    let activeIdx = 0;
     headings.forEach((h, i) => {
       if (h.docTop - scrollTop <= highlightThreshold) activeIdx = i;
     });
     headings.forEach((h, i) => {
       h.link.classList.toggle('active', i === activeIdx);
     });
-    if (titleItem) titleItem.classList.toggle('active', activeIdx === -1);
 
     if (docH <= 0 || usable <= 0) return;
 
@@ -478,22 +460,6 @@ function initSidebar(): void {
       }
     }
     track.style.transform = `translateY(${-pan}px)`;
-    // Sticky title TEXT: cancel the pan on the label only, so the text
-    // stays pinned at the rail top while its dot (the doc-start knot)
-    // rides the track and slides out through the top fade like any
-    // other knot.
-    if (titleItem && titleLabel) {
-      titleLabel.style.transform = `translateY(${pan}px)`;
-      // Any heading label that would pass through the pinned title text
-      // fades out underneath it (track-coordinate test, pan-invariant).
-      const tTop = RAIL_PAD_TOP + pan;
-      const tBot = tTop + titleLabel.offsetHeight;
-      headings.forEach((h) => {
-        const half = h.link.offsetHeight / 2;
-        const under = h.pos - half < tBot + 4 && h.pos + half > tTop - 4;
-        h.link.classList.toggle('under-title', under);
-      });
-    }
   }
 
   function checkVisibility(): void {

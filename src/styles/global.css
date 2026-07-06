@@ -882,8 +882,8 @@ a:hover {
   bottom: 0;
   width: 800px;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 24px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30px, #000 calc(100% - 24px), transparent);
 }
 
 .sidebar-track {
@@ -895,18 +895,19 @@ a:hover {
   will-change: transform;
 }
 
-/* ── Sticky title row: part of the track, pinned at the rail top ── */
+/* ── Sidebar title: high, wide, no dot; the rail fades out beneath it ── */
 
-.sidebar-item-title {
-  align-items: flex-start; /* top-anchored on the doc-start knot */
-  z-index: 3;              /* headings slide beneath it */
+.sidebar-header {
+  position: absolute;
+  top: calc(var(--chrome-h) + 14px);
+  left: 11px;
+  /* stretch across the sidebar's own column, never into the body gap */
+  width: var(--sidebar-safe-width, 200px);
+  pointer-events: none;
+  z-index: 3;
 }
 
-.sidebar-item-title .sidebar-dot {
-  margin-top: 2px; /* optically center the dot on the title's first line */
-}
-
-.sidebar-item-title .sidebar-label {
+.sidebar-title {
   font-family: var(--serif);
   font-variant: small-caps;
   letter-spacing: 0.02em;
@@ -914,15 +915,8 @@ a:hover {
   font-weight: 500;
   line-height: 1.25;
   color: var(--text);
-  /* opaque backdrop: heading labels passing beneath stay hidden */
-  background: var(--bg);
-  padding: 0 8px 6px 0;
-}
-
-.scroll-sidebar .sidebar-item-title.active .sidebar-label {
-  color: var(--accent);
-  /* the title may highlight green but must never bold */
-  font-weight: 500;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
 .sidebar-line {
@@ -1015,10 +1009,6 @@ a:hover {
   font-weight: 600;
 }
 
-/* Heading labels sliding through the pinned title text fade beneath it */
-.scroll-sidebar .sidebar-item.under-title .sidebar-label {
-  opacity: 0;
-}
 
 /* ── Search palette ── */
 
