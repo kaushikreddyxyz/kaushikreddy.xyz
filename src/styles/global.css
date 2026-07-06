@@ -10,7 +10,7 @@
   --code-bg: #f7f7f6;
   --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Suisse Works", Georgia, serif;
-  --heading: var(--font);
+  --heading: var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
   /* Body prose is deliberately softer than headings (goodfire-style):
      dark ink for structure, gray ink for reading. */
@@ -303,8 +303,8 @@ a:hover {
 
 .blog-list h1 {
   font-size: 1.6rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  letter-spacing: 0;
   margin: clamp(1.5rem, 7vh, 4rem) 0 2rem;
 }
 
@@ -423,36 +423,35 @@ a:hover {
 .post-content h3,
 .post-content h4 {
   margin-bottom: 0.7rem;
-  letter-spacing: -0.012em;
-  line-height: 1.2;
+  letter-spacing: 0;
+  line-height: 1.25;
   color: var(--text);
 }
 
-/* Headings cap at Medium (500): Suisse Bold is banned from the shipped
-   design (anything 600+ resolves up to the Bold cut). Size and dark ink
-   carry the hierarchy. --hw is unset in production — it exists so the
-   font lab can preview other weights live. */
+/* All headers are Suisse Works in the Regular cut — never bold. Size
+   and dark ink carry the hierarchy. --hw is unset in production — it
+   exists so the font lab can preview other weights live. */
 .post-content h2 {
   font-size: 2rem;
-  font-weight: var(--hw, 500);
+  font-weight: var(--hw, 400);
   margin-top: 3.4rem;
 }
 
 .post-content h3 {
   font-size: 1.5rem;
-  font-weight: var(--hw, 500);
+  font-weight: var(--hw, 400);
   margin-top: 2.5rem;
 }
 
 .post-content h4 {
   font-size: 1.18rem;
-  font-weight: var(--hw, 500);
+  font-weight: var(--hw, 400);
   margin-top: 2rem;
 }
 
 .post-content h5,
 .post-content h6 {
-  font-weight: var(--hw, 500);
+  font-weight: var(--hw, 400);
 }
 
 .post-content p {
@@ -1006,7 +1005,7 @@ a:hover {
 .sidebar-label {
   margin-left: 12px;
   font-size: 0.9rem;
-  font-family: var(--font);
+  font-family: var(--serif);
   color: var(--muted);
   opacity: 0;
   transition: opacity 150ms;
@@ -1026,7 +1025,8 @@ a:hover {
 
 .sidebar-item.active .sidebar-label {
   color: var(--accent);
-  font-weight: 600;
+  /* highlight by color only — sidebar headers are never bold */
+  font-weight: 400;
 }
 
 
