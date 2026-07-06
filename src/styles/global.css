@@ -649,7 +649,8 @@ a:hover {
   outline-offset: 2px;
 }
 
-.copy-button.copied {
+.copy-button.copied,
+.copy-inline.copied {
   color: var(--accent);
 }
 
@@ -659,6 +660,7 @@ a:hover {
 }
 
 .copy-button.copied,
+.copy-inline.copied,
 .post-content .code-wrapper:hover .copy-button.copied,
 .post-content .katex-display:hover .copy-button.copied {
   opacity: 1;
