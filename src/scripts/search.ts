@@ -702,6 +702,14 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     make: () => ({ kind: 'run', run: openCalBooking }),
   },
   {
+    c: '/feedback',
+    d: 'Send me anonymous feedback (new tab)',
+    make: () => ({
+      kind: 'run',
+      run: () => window.open('https://forms.gle/k9dc6qC48kgQvR9y7', '_blank', 'noopener'),
+    }),
+  },
+  {
     c: '/standard',
     d: 'Use standard search',
     make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('grep') }),
@@ -1501,6 +1509,18 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     openPalette();
   }
+});
+
+// Page elements can open the palette PRE-TYPED (advertises the palette
+// while routing to a command): <a data-palette="/feedback">…</a>.
+// The href stays as a no-JS fallback.
+document.addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest('[data-palette]');
+  if (!t) return;
+  e.preventDefault();
+  openPalette();
+  input.value = t.getAttribute('data-palette') || '';
+  render();
 });
 
 // Platform-aware shortcut label (⌘K on Mac, Ctrl K elsewhere — the
