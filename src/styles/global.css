@@ -593,7 +593,8 @@ a:hover {
 }
 
 .post-content th {
-  border-bottom-color: var(--accent);
+  /* header underline: darker than row lines, but neutral — no green */
+  border-bottom-color: #cfcfcf;
 }
 
 .post-content th {
@@ -1045,10 +1046,11 @@ a:hover {
 
 .sidebar-progress {
   position: absolute;
-  /* dark overlay sitting exactly on the 1px line */
+  /* accent overlay sitting exactly on the 1px line — this is the rail's
+     "scrollbar": the read portion of the page, in green */
   left: 17px;
   width: 1px;
-  background: #565656;
+  background: var(--accent);
   z-index: 1;
 }
 
@@ -1121,9 +1123,10 @@ a:hover {
 }
 
 .sidebar-item.active .sidebar-label {
+  /* the section currently in view: green + semibold (600 is a real
+     Suisse Intl cut — the site-wide ban is on true Bold 700) */
   color: var(--accent);
-  /* highlight by color only — sidebar headers are never bold */
-  font-weight: 400;
+  font-weight: 600;
 }
 
 
@@ -1499,7 +1502,7 @@ a:hover {
 }
 
 .sp-inputrow:focus-within {
-  border-color: var(--muted);
+  border-color: var(--accent);
 }
 
 .sp-chips {
@@ -1538,7 +1541,7 @@ a:hover {
 }
 
 .sp-view button.active {
-  color: var(--text);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -1715,9 +1718,16 @@ a:hover {
   cursor: pointer;
 }
 
+/* Hidden grep options keep their space (invisible, not display:none):
+   the mode bar's width is then identical in both modes, so toggling can
+   never re-wrap the input row and make the icons jump. */
 .kbar-mode[hidden] {
-  /* the explicit display above would otherwise override the hidden attr */
-  display: none;
+  visibility: hidden;
+}
+
+.kbar-mode-sep[hidden] {
+  display: inline-block;
+  visibility: hidden;
 }
 
 .kbar-mode svg {
