@@ -83,6 +83,10 @@ h6 {
 main {
   flex: 1;
   padding-top: clamp(1rem, 6vh, 3.5rem);
+  /* flex column so full-height children (the home hero) can stretch
+     and center themselves; block children behave identically */
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Chrome: thin green menubar + footer (jinzhouwu-style) ── */
@@ -199,40 +203,77 @@ a:hover {
   background-size: 100% 100%;
 }
 
-/* ── Homepage ── */
+/* ── Homepage: jinzhouwu-style hero — vertically centered two-column,
+   large square portrait left, name + bio + links right ── */
 
 .home {
-  padding: 0 0 4rem;
-}
-
-.home-head {
-  display: flex;
+  /* break out of the reading measure for the hero */
+  width: min(88vw, 60rem);
+  margin-left: 50%;
+  transform: translateX(-50%);
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(240px, 330px) 1fr;
+  gap: clamp(2rem, 5vw, 4.5rem);
   align-items: center;
-  gap: 1.8rem;
-  margin-bottom: 2rem;
+  align-content: center;
+  padding: 2rem 0 4rem;
 }
 
 .portrait {
-  width: 108px;
-  height: 108px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
   border-radius: 0.6rem;
   object-fit: cover;
-  flex-shrink: 0;
 }
 
-.home-id h1 {
+.home-main h1 {
   font-family: var(--heading);
   font-size: 2.95rem;
   font-weight: var(--hw, 400);
   letter-spacing: 0;
   line-height: 1.15;
-  margin: 0 0 0.75rem;
+  margin: 0 0 1.1rem;
+}
+
+.home-links {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-top: 1.8rem;
+}
+
+@media (max-width: 860px) {
+  .home {
+    grid-template-columns: 1fr;
+    width: 100%;
+    margin-left: 0;
+    transform: none;
+  }
+
+  .portrait {
+    max-width: 260px;
+  }
 }
 
 .icon-row {
   display: flex;
   gap: 1rem;
   align-items: center;
+}
+
+/* Official brand favicons: greyscale at rest, real colors on hover */
+.icon-link .brand-icon {
+  display: block;
+  filter: grayscale(1);
+  opacity: 0.55;
+  transition: filter 130ms, opacity 130ms;
+}
+
+.icon-link:hover .brand-icon {
+  filter: none;
+  opacity: 1;
 }
 
 .icon-link {
@@ -273,7 +314,6 @@ a:hover {
 .home-nav {
   display: flex;
   gap: 1.5rem;
-  margin-top: 2.6rem;
   font-size: 0.95rem;
 }
 

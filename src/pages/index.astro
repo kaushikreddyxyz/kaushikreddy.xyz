@@ -11,18 +11,18 @@ const d = home.data;
 
 <Base title={d.title} description={d.description}>
   <section class="home">
-    <div class="home-head">
-      {d.portrait && <img class="portrait" src={d.portrait} alt={d.name} />}
-      <div class="home-id">
-        <h1>{d.name}</h1>
+    {d.portrait && <img class="portrait" src={d.portrait} alt={d.name} />}
+    <div class="home-main">
+      <h1>{d.name}</h1>
+      <div class="home-bio">
+        <Content />
+      </div>
+      <div class="home-links">
         <SocialIcons links={d.social} />
+        <nav class="home-nav" aria-label="Site sections">
+          <a href="/now">Now</a>
+        </nav>
       </div>
     </div>
-    <div class="home-bio">
-      <Content />
-    </div>
-    <nav class="home-nav" aria-label="Site sections">
-      <a href="/now">Now</a>
-    </nav>
   </section>
 </Base>

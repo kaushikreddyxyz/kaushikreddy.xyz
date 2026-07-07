@@ -22,8 +22,15 @@ const paths: Record<string, string> = {
 };
 
 const textMarks: Record<string, string> = {
-  lesswrong: "LW",
   arxiv: "χ",
+};
+
+// Official favicons (greyed via CSS, real colors on hover).
+const brandIcons: Record<string, string> = {
+  cal: "/icons/cal.png",
+  googlescholar: "/icons/scholar.png",
+  scholar: "/icons/scholar.png",
+  lesswrong: "/icons/lesswrong.png",
 };
 ---
 
@@ -40,7 +47,16 @@ const textMarks: Record<string, string> = {
           aria-label={l.label}
           data-tooltip={l.label}
         >
-          {textMarks[key] ? (
+          {brandIcons[key] ? (
+            <img
+              class="brand-icon"
+              src={brandIcons[key]}
+              width={size}
+              height={size}
+              alt=""
+              loading="lazy"
+            />
+          ) : textMarks[key] ? (
             <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <text
                 x="12"
