@@ -160,6 +160,15 @@ main > * {
   margin: 0;
 }
 
+.site-footer p a {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration-thickness: 1px;
+}
+
+.site-footer p a:hover {
+  color: #fff;
+}
+
 .footer-links {
   display: flex;
   gap: 1.1rem;
@@ -189,11 +198,18 @@ a:hover {
 }
 
 /* Prose links: on hover a soft accent highlight rises quickly from the
-   underline to fill the link (bottom-anchored background-size
-   animation); nav/rail/chrome links are exempt. */
+   underline to fill the link (bottom-anchored background-size animation).
+   Rule of thumb: every link that RENDERS as an underlined accent text
+   link gets this; chrome/nav links (topbar, footer, home-nav, back,
+   listing titles, icon rows, rail, palette) are exempt — they aren't
+   underlined text links. Keep this list in sync when adding a new
+   prose surface. */
 .post-content a,
 .home-bio a,
-.sidenote a {
+.sidenote a,
+.home-agents a,
+.notfound-hint a,
+.tag-cloud a {
   background-image: linear-gradient(
     color-mix(in srgb, var(--accent) 14%, transparent),
     color-mix(in srgb, var(--accent) 14%, transparent)
@@ -206,7 +222,10 @@ a:hover {
 
 .post-content a:hover,
 .home-bio a:hover,
-.sidenote a:hover {
+.sidenote a:hover,
+.home-agents a:hover,
+.notfound-hint a:hover,
+.tag-cloud a:hover {
   background-size: 100% 100%;
 }
 
@@ -2069,11 +2088,4 @@ a:hover {
   .post-header h1 {
     font-size: 1.3rem;
   }
-}
-/* ── Agent notice on the homepage ── */
-
-.home-agents {
-  margin-top: 1.4rem;
-  font-size: 0.82rem;
-  color: var(--muted);
 }

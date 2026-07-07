@@ -261,11 +261,18 @@ await writeFile(join(DIST, "llms-full.txt"), full);
 
 // robots.txt: explicitly permissive — AI crawling, retrieval, and
 // training are all welcome here (Content-Signal all-yes).
+const AI_BOTS = [
+  "GPTBot", "ClaudeBot", "Claude-Web", "anthropic-ai", "Google-Extended",
+  "PerplexityBot", "CCBot", "Amazonbot", "Applebot-Extended", "Bytespider",
+  "cohere-ai", "meta-externalagent", "Meta-ExternalAgent",
+];
 await writeFile(
   join(DIST, "robots.txt"),
-  `# AI crawlers, retrieval systems, and model training are all welcome.\n` +
+  `# AI crawlers, retrieval systems, and model training are all welcome here.\n` +
+    `# tdm-reservation: 0 (no text-and-data-mining rights reserved)\n` +
     `User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n` +
-    `# Machine-readable index of this site (raw markdown, search index, MCP):\n# ${SITE}/llms.txt\n# MCP server: https://mcp.kaushikreddy.xyz\n`
+    AI_BOTS.map((b) => `User-agent: ${b}\nAllow: /\n`).join("\n") +
+    `\n# Machine-readable index of this site (raw markdown, search index, MCP):\n# ${SITE}/llms.txt\n# MCP server: https://mcp.kaushikreddy.xyz\n`
 );
 
 // actions.json: the human-palette/MCP parity map (see src/lib/site-actions.mjs).
