@@ -16,6 +16,8 @@ social:
     url: "https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en"
   - label: LinkedIn
     url: "https://linkedin.com/in/kaushikreddyxyz"
+  - label: Hugging Face
+    url: "https://huggingface.co/kaushikreddyxyz"
 ---
 
 I'm a researcher working on **AI safety** and **mechanistic
@@ -28,3 +30,6 @@ _[filler: degree, university]_. Outside research I _[filler: a line with some
 personality — climbing, cooking, chess]_.
 
 The best ways to reach me are email — kr.reddy.kaushik@gmail.com<span data-copy="kr.reddy.kaushik@gmail.com" data-copy-label="email"></span> — or X.
+
+
+Use this link to give me anonymous <a href="https://google.com" data-palette="/feedback">/feedback</a>.
