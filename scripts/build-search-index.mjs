@@ -182,7 +182,8 @@ console.log(`search index: ${entries.length} chunks, ${(json.length / 1024).toFi
 // ── Machine access: raw Markdown mirrors + llms.txt ──
 // Every page's source .md is published under /raw/, and llms.txt points
 // agents at the mirrors, the JSON index, and the search endpoint.
-const SITE = "https://kaushikreddy.xyz";
+// Overridable per-deploy target (github.io interim, kaushikreddy.xyz final)
+const SITE = process.env.SITE || "https://kaushikreddy.xyz";
 const collections = ["blog", "notes", "research", "pages"];
 const rawLinks = new Map(); // url -> raw path
 for (const col of collections) {
