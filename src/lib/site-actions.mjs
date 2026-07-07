@@ -6,11 +6,11 @@ export const MCP_URL = "https://mcp.kaushikreddy.xyz";
 export const FEEDBACK_FORM_URL = "https://forms.gle/k9dc6qC48kgQvR9y7";
 export const CAL_USERNAME = "kaushikreddyxyz";
 export const CAL_URL = `https://cal.com/${CAL_USERNAME}`;
-export const CONTACT_EMAIL = "kr.reddy.kaushik@gmail.com";
+export const CONTACT_EMAIL = "kaushikreddyxyz@gmail.com";
 
 // The parity map: each human palette command and its MCP equivalent.
 export const SITE_ACTIONS = [
-  { command: "/book", tool: "book_meeting", description: "Book a meeting (Cal.com)", url: CAL_URL },
+  { command: "/chat", tool: "book_meeting", description: "Book a time to chat (Cal.com)", url: CAL_URL },
   { command: "/feedback", tool: "send_feedback", description: "Send anonymous feedback (form asks: human or AI?)", url: FEEDBACK_FORM_URL },
   { command: "/cite", tool: "get_citation", description: "BibTeX citation for a post" },
   { command: "/md", tool: "get_post", description: "Raw Markdown of a post" },

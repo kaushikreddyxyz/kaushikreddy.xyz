@@ -1207,7 +1207,7 @@ share retrieval mechanisms remains open.[^icl]
 ## Copyable Units
 
 An inline copyable — the button rides beside the text and copies it:
-reach me at <span data-copy data-copy-label="email">kr.reddy.kaushik@gmail.com</span> anytime.
+reach me at <span data-copy data-copy-label="email">kaushikreddyxyz@gmail.com</span> anytime.
 And the fully detached form — display text is ordinary markdown, the button
 carries its own payload: displayed 1@email.com but copies 2@email.com
 <span data-copy="2@email.com" data-copy-label="email"></span>.

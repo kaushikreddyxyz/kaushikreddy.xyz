@@ -30,7 +30,7 @@ Previously I worked on _[filler: past role or lab]_, and studied
 _[filler: degree, university]_. Outside research I _[filler: a line with some
 personality — climbing, cooking, chess]_.
 
-The best ways to reach me are email — kr.reddy.kaushik@gmail.com<span data-copy="kr.reddy.kaushik@gmail.com" data-copy-label="email"></span> — or X.
+The best ways to reach me are email — kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span> — or X.
 
 
-Use this link to give me anonymous <a href="https://google.com" data-palette="/feedback">/feedback</a>.
+Use this link to give me anonymous <a href="https://forms.gle/k9dc6qC48kgQvR9y7" data-palette="/feedback">/feedback</a>.
