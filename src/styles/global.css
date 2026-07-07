@@ -344,7 +344,7 @@ a:hover {
 
 .page-header h1 {
   font-family: var(--heading);
-  font-size: 4.2rem;
+  font-size: 3.2rem;
   font-weight: var(--hw, 400);
   letter-spacing: 0;
   margin: 0 0 0.4rem;
@@ -366,7 +366,7 @@ a:hover {
 }
 
 .blog-list h1 {
-  font-size: 2.25rem;
+  font-size: 3.2rem;
   font-weight: 400;
   letter-spacing: 0;
   margin: clamp(1.5rem, 7vh, 4rem) 0 2rem;
@@ -1454,7 +1454,7 @@ a:hover {
 /* ── Full search page ── */
 
 .search-page h1 {
-  font-size: 2.25rem;
+  font-size: 3.2rem;
   font-weight: 400;
   margin: 0 0 1.2rem;
 }
