@@ -290,7 +290,14 @@ async function loadModel(): Promise<void> {
 // ── filters (committed chips) ──
 
 const INTERNAL_SCOPES = ['blog', 'notes', 'research', 'now', 'home'];
-const EXTERNAL: Record<string, { name: string; profile: string; search: (q: string) => string }> = {
+// External destinations. `search` is present ONLY where the platform can
+// scope a query to MY content — those URLs pin the author/user filter.
+// Platforms without a usable scoped search (LinkedIn, Scholar, Cal) are
+// profile-only: any typed query still lands on the profile.
+const EXTERNAL: Record<
+  string,
+  { name: string; profile: string; search?: (q: string) => string }
+> = {
   x: {
     name: 'X',
     profile: 'https://x.com/kaushikreddyxyz',
@@ -304,23 +311,28 @@ const EXTERNAL: Record<string, { name: string; profile: string; search: (q: stri
   lw: {
     name: 'LessWrong',
     profile: 'https://www.lesswrong.com/users/kaushikreddyxyz',
-    search: (q) => `https://www.lesswrong.com/search?query=${encodeURIComponent(q)}`,
+    // LW's search has no author URL param; including the handle in the
+    // query text biases the author-indexed field to my posts.
+    search: (q) =>
+      `https://www.lesswrong.com/search?query=${encodeURIComponent(`${q} kaushikreddyxyz`)}`,
   },
   hf: {
     name: 'Hugging Face',
     profile: 'https://huggingface.co/kaushikreddyxyz',
-    search: (q) => `https://huggingface.co/search/full-text?q=${encodeURIComponent(q)}`,
+    search: (q) =>
+      `https://huggingface.co/models?author=kaushikreddyxyz&search=${encodeURIComponent(q)}`,
+  },
+  cal: {
+    name: 'Cal',
+    profile: 'https://cal.com/kaushikreddyxyz',
   },
   scholar: {
     name: 'Google Scholar',
     profile: 'https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en',
-    search: (q) =>
-      `https://scholar.google.com/scholar?q=${encodeURIComponent(`author:"Kaushik Reddy" ${q}`)}`,
   },
-  li: {
+  in: {
     name: 'LinkedIn',
     profile: 'https://linkedin.com/in/kaushikreddyxyz',
-    search: () => 'https://linkedin.com/in/kaushikreddyxyz',
   },
 };
 
@@ -655,6 +667,46 @@ function openCalBooking(): void {
 
 const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   {
+    c: '/chat',
+    d: 'Book a time to chat with me.',
+    make: () => ({ kind: 'run', run: openCalBooking }),
+  },
+  {
+    c: '/feedback',
+    d: 'Send me anonymous feedback (new tab)',
+    make: () => ({
+      kind: 'run',
+      run: () => window.open('https://forms.gle/k9dc6qC48kgQvR9y7', '_blank', 'noopener'),
+    }),
+  },
+  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
+  {
+    c: '/email',
+    d: 'Copy my email address',
+    make: () => ({
+      kind: 'run',
+      run: () => copyText('kaushikreddyxyz@gmail.com', 'email'),
+    }),
+  },
+  {
+    c: '/latest',
+    d: 'Open the newest post',
+    make: () => ({
+      kind: 'run',
+      run: () => {
+        const docs = new Map<string, string>();
+        (index?.entries || []).forEach((e) => {
+          const u = e.u.split('#')[0];
+          if (/^(\/blog|\/notes|\/research)\//.test(u) && e.d) {
+            if (!docs.has(u) || e.d > docs.get(u)!) docs.set(u, e.d);
+          }
+        });
+        const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
+        if (best) location.assign(best[0]);
+      },
+    }),
+  },
+  {
     c: '/random',
     d: 'Open a random post',
     make: () => ({
@@ -664,10 +716,36 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
           ...new Set(
             (index?.entries || [])
               .map((e) => e.u.split('#')[0])
-              .filter((u) => /^\/(blog|notes|research)\//.test(u))
+              .filter((u) => /^(\/blog|\/notes|\/research)\//.test(u))
           ),
         ];
         if (docs.length) location.assign(docs[Math.floor(Math.random() * docs.length)]);
+      },
+    }),
+  },
+  {
+    c: '/url',
+    d: 'Copy URL for this page',
+    make: () => ({
+      kind: 'run',
+      run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
+    }),
+  },
+  {
+    c: '/md',
+    d: 'Open this page as Markdown (new tab)',
+    make: () => ({
+      kind: 'run',
+      run: () => {
+        const m = location.pathname.match(/^(\/blog|\/notes|\/research)\/([^/]+)\/?$/);
+        const raw = m
+          ? `/raw/${m[1]}/${m[2]}.md`
+          : location.pathname === '/'
+            ? '/raw/pages/home.md'
+            : location.pathname.startsWith('/now')
+              ? '/raw/pages/now.md'
+              : null;
+        if (raw) window.open(raw, '_blank', 'noopener');
       },
     }),
   },
@@ -677,36 +755,6 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     make: () => ({
       kind: 'run',
       run: () => (window as any).__fontlabToggle?.(),
-    }),
-  },
-  {
-    c: '/copy-link',
-    d: 'Copy this page’s URL',
-    make: () => ({
-      kind: 'run',
-      run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
-    }),
-  },
-  {
-    c: '/email',
-    d: 'Copy my email address',
-    make: () => ({
-      kind: 'run',
-      run: () => copyText('kr.reddy.kaushik@gmail.com', 'email'),
-    }),
-  },
-  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
-  {
-    c: '/book',
-    d: 'Book a meeting with me',
-    make: () => ({ kind: 'run', run: openCalBooking }),
-  },
-  {
-    c: '/feedback',
-    d: 'Send me anonymous feedback (new tab)',
-    make: () => ({
-      kind: 'run',
-      run: () => window.open('https://forms.gle/k9dc6qC48kgQvR9y7', '_blank', 'noopener'),
     }),
   },
   {
@@ -721,26 +769,8 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   },
   {
     c: '/vector',
-    d: 'Use semantic search',
+    d: 'Use semantic search (alias)',
     make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('smart') }),
-  },
-  {
-    c: '/md',
-    d: 'Open this page as Markdown (new tab)',
-    make: () => ({
-      kind: 'run',
-      run: () => {
-        const m = location.pathname.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
-        const raw = m
-          ? `/raw/${m[1]}/${m[2]}.md`
-          : location.pathname === '/'
-            ? '/raw/pages/home.md'
-            : location.pathname.startsWith('/now')
-              ? '/raw/pages/now.md'
-              : null;
-        if (raw) window.open(raw, '_blank', 'noopener');
-      },
-    }),
   },
   {
     c: '/sudo',
@@ -749,25 +779,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
       kind: 'run',
       keep: true,
       run: () =>
-        setBanner('kaushik is not in the sudoers file. This incident will be reported.'),
-    }),
-  },
-  {
-    c: '/latest',
-    d: 'Open the newest post',
-    make: () => ({
-      kind: 'run',
-      run: () => {
-        const docs = new Map<string, string>();
-        (index?.entries || []).forEach((e) => {
-          const u = e.u.split('#')[0];
-          if (/^\/(blog|notes|research)\//.test(u) && e.d) {
-            if (!docs.has(u) || e.d > docs.get(u)!) docs.set(u, e.d);
-          }
-        });
-        const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
-        if (best) location.assign(best[0]);
-      },
+        setBanner('Nice try. This incident will be reported.'),
     }),
   },
 ];
@@ -891,7 +903,7 @@ function buildUI(): void {
       <div class="kbar-inputrow">
         <span class="kbar-chiprow"></span>
         <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Search — try #tag, @notes, /commands…" aria-label="Search" />
+               placeholder="Search — try #tag, @location, /macros to filter options" aria-label="Search" />
         ${modeBarHTML()}
       </div>
       <div class="kbar-status" aria-live="polite"></div>
@@ -1201,7 +1213,7 @@ function render(): void {
         })),
         ...Object.entries(EXTERNAL).map(([k, v]) => ({
           chip: { kind: 'external', value: k } as Chip,
-          d: `Search my ${v.name}`,
+          d: v.search ? `Search my ${v.name}` : `Open my ${v.name}`,
         })),
       ].filter((x) => x.chip.value.startsWith(part));
       cands.slice(0, 7).forEach((x) => {
@@ -1237,12 +1249,14 @@ function render(): void {
   // external chip: action row using the free text
   if (externalChip) {
     const ext = EXTERNAL[externalChip.value];
-    const url = text ? ext.search(text) : ext.profile;
+    const url = text && ext.search ? ext.search(text) : ext.profile;
     rows.push({ kind: 'external', url });
     html.push(
       rowHTML(
         rows.length - 1,
-        text ? `Search ${esc(ext.name)} for “${esc(text)}”` : `Open my ${esc(ext.name)}`,
+        text && ext.search
+          ? `Search my ${esc(ext.name)} for “${esc(text)}”`
+          : `Open my ${esc(ext.name)}`,
         esc(url),
         `<span class="kbar-ext">${I_EXTERNAL}</span>`
       )
