@@ -15,6 +15,10 @@ SITE="$SITE_URL" npm run build
 # Pages runs Jekyll by default, which drops _astro/ — disable it.
 touch dist/.nojekyll
 
+# The @astrojs/cloudflare adapter emits a worker bundle alongside the
+# prerendered HTML; GitHub Pages can't run it and shouldn't host it.
+rm -rf dist/_worker.js dist/_routes.json
+
 # Ensure the pages repo exists (idempotent).
 gh repo view "$PAGES_REPO" >/dev/null 2>&1 || gh repo create "$PAGES_REPO" --public -d "Personal site (built artifact; source: KaushikReddy.xyz)"
 

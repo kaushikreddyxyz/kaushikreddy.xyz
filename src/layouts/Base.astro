@@ -11,6 +11,10 @@ interface Props {
 
 const { title, description = "AI safety researcher working on mechanistic interpretability." } = Astro.props;
 const path = Astro.url.pathname;
+// Machine-access hints: every content page advertises its raw-markdown
+// twin, and every page advertises the MCP server.
+const rawMatch = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
+const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
 ---
 
 <!doctype html>
@@ -25,6 +29,9 @@ const path = Astro.url.pathname;
       title="Kaushik Reddy"
       href="/opensearch.xml"
     />
+    <link rel="mcp-server" href="https://mcp.kaushikreddy.xyz" />
+    <meta name="mcp-server" content="https://mcp.kaushikreddy.xyz" />
+    {rawHref && <link rel="alternate" type="text/markdown" href={rawHref} title="Raw Markdown" />}
     <title>{title}</title>
   </head>
   <body>

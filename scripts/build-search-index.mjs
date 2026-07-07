@@ -222,6 +222,15 @@ Machine-readable access:
 - Search index (JSON; per-section chunks with title/heading/url/tags/date and int8 embedding vectors): ${SITE}/search/index.json
 - Embedding model for the vectors (Model2Vec potion-base-8M, int8 rows + f32 scales): ${SITE}/search/m2v.bin with vocab ${SITE}/search/vocab.json
 - Human search endpoint: ${SITE}/search/?q={query}
+- Full corpus in one file: ${SITE}/llms-full.txt
+
+## MCP server
+
+This site is natively usable by AI agents over MCP (Streamable HTTP, no auth):
+
+- Endpoint: https://mcp.kaushikreddy.xyz
+- Tools: search, list_posts, get_post (raw markdown), get_citation (BibTeX), book_meeting (Cal.com links), send_feedback (anonymous)
+- Discovery metadata: ${SITE}/.well-known/mcp.json
 `;
 for (const sec of llmsSections) {
   const docs = [...docMeta.entries()].filter(([u]) => sectionOfUrl(u) === sec);
@@ -238,4 +247,43 @@ for (const [u, raw] of rawLinks) {
   llms += `- ${SITE}${raw}\n`;
 }
 await writeFile(join(DIST, "llms.txt"), llms);
-console.log(`raw mirrors: ${rawLinks.size} files, llms.txt written`);
+
+// llms-full.txt: the whole corpus in one request (llms.txt convention).
+let full = llms + `\n---\n\nFull content of every page follows.\n`;
+for (const [u, raw] of rawLinks) {
+  try {
+    const md = await readFile(join(DIST, raw.replace(/^\//, "")), "utf8");
+    full += `\n\n===== ${SITE}${u} =====\n\n${md}`;
+  } catch {}
+}
+await writeFile(join(DIST, "llms-full.txt"), full);
+
+// robots.txt: welcome crawlers/agents and point them at the machine surface.
+await writeFile(
+  join(DIST, "robots.txt"),
+  `User-agent: *\nAllow: /\n\n# Machine-readable index of this site (raw markdown, search index, MCP):\n# ${SITE}/llms.txt\n`
+);
+
+// .well-known/mcp.json: ad-hoc MCP discovery document (no ratified
+// standard yet; llms.txt and the <link rel="mcp-server"> tag carry the
+// same pointer).
+await mkdir(join(DIST, ".well-known"), { recursive: true });
+await writeFile(
+  join(DIST, ".well-known", "mcp.json"),
+  JSON.stringify(
+    {
+      servers: [
+        {
+          name: "kaushikreddy-xyz",
+          description: "Read and search kaushikreddy.xyz; citations, meeting booking, anonymous feedback.",
+          url: "https://mcp.kaushikreddy.xyz",
+          transport: "streamable-http",
+          auth: "none",
+        },
+      ],
+    },
+    null,
+    2
+  )
+);
+console.log(`raw mirrors: ${rawLinks.size} files, llms.txt + llms-full.txt + robots + .well-known/mcp.json written`);

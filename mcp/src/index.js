@@ -41,7 +41,61 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "get_citation",
+    description:
+      "Get a BibTeX citation for a post (same output as the site's /cite command).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        collection: { type: "string", enum: ["blog", "notes", "research"] },
+        slug: { type: "string" },
+      },
+      required: ["collection", "slug"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "book_meeting",
+    description:
+      "Get Kaushik's meeting-booking links (Cal.com). Returns direct scheduling URLs for 15- and 30-minute slots; give the URL to your human to pick a time (the booking page itself is interactive).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        duration: { type: "string", enum: ["15min", "30min"] },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "send_feedback",
+    description:
+      "Send Kaushik feedback (anonymous by default; same form humans use). Kaushik aspires to Crocker's Rules — be maximally clear and direct. The form asks whether the sender is a human or an AI; identify accordingly (default: AI).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        message: { type: "string", description: "The feedback text (max ~4000 chars)" },
+        sender: {
+          type: "string",
+          enum: ["AI", "Human"],
+          description: "Who this feedback is from — 'AI' if you (the agent) authored it, 'Human' only when relaying a human's words verbatim. Default: AI.",
+        },
+        contact: { type: "string", description: "Optional contact info (email/handle) if a reply is wanted." },
+      },
+      required: ["message"],
+      additionalProperties: false,
+    },
+  },
 ];
+
+const CAL_BASE = "https://cal.com/kaushikreddyxyz";
+const FEEDBACK_FORM =
+  "https://docs.google.com/forms/d/e/1FAIpQLSeq4Za7B76NJS2ah6FWCes2hw6lSU2WTviFJLtMEqaew5rA8g/formResponse";
+// Form fields: sender identity (required), feedback text (required),
+// optional contact.
+const FB_SENDER = "entry.1438150438";
+const FB_MESSAGE = "entry.274389824";
+const FB_CONTACT = "entry.1158843188";
 
 let indexCache = null;
 let indexCacheAt = 0;
@@ -122,6 +176,45 @@ async function callTool(name, args, origin) {
       })),
     };
   }
+  if (name === "get_citation") {
+    const { collection, slug } = args;
+    const idx = await loadIndex(origin);
+    const doc = docsFrom(idx, origin).find(
+      (d) => d.collection === collection && d.slug === slug
+    );
+    if (!doc) throw new Error(`not found: ${collection}/${slug}`);
+    const year = (doc.date || "").slice(0, 4) || "n.d.";
+    const key = `reddy${year}${slug.replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
+    const bib = `@misc{${key},\n  author = {Reddy, Kaushik},\n  title = {${doc.title}},\n  year = {${year}},\n  howpublished = {\\url{${doc.url}}}\n}`;
+    return { bibtex: bib };
+  }
+  if (name === "book_meeting") {
+    const d = args.duration;
+    const options = [
+      { duration: "15min", label: "15 Min Meeting", url: `${CAL_BASE}/15min` },
+      { duration: "30min", label: "30 Min Meeting", url: `${CAL_BASE}/30min` },
+    ];
+    return {
+      booking_page: CAL_BASE,
+      options: d ? options.filter((o) => o.duration === d) : options,
+      note: "Open the url to pick a time slot; booking completes on Cal.com.",
+    };
+  }
+  if (name === "send_feedback") {
+    const message = String(args.message || "").slice(0, 4000).trim();
+    if (!message) throw new Error("empty message");
+    const form = new URLSearchParams();
+    form.set(FB_SENDER, args.sender === "Human" ? "Human" : "AI");
+    form.set(FB_MESSAGE, message);
+    if (args.contact) form.set(FB_CONTACT, String(args.contact).slice(0, 200));
+    const res = await fetch(FEEDBACK_FORM, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    if (!res.ok) throw new Error(`form submission failed: ${res.status}`);
+    return { delivered: true, note: "Feedback submitted anonymously." };
+  }
   throw new Error(`unknown tool: ${name}`);
 }
 
@@ -139,7 +232,7 @@ async function handleRpc(msg, env) {
     return rpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: { name: "kaushikreddy-xyz", version: "1.0.0" },
+      serverInfo: { name: "kaushikreddy-xyz", version: "1.1.0" },
       instructions:
         "Tools for reading and searching kaushikreddy.xyz. Cite sections with their deep-link urls (heading anchors are stable).",
     });

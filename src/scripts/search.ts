@@ -672,6 +672,14 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     make: () => ({ kind: 'run', run: openCalBooking }),
   },
   {
+    c: '/mcp',
+    d: 'Copy the MCP server URL — AI agents can use this site natively',
+    make: () => ({
+      kind: 'run',
+      run: () => copyText('https://mcp.kaushikreddy.xyz', 'MCP endpoint'),
+    }),
+  },
+  {
     c: '/feedback',
     d: 'Send me anonymous feedback (new tab)',
     make: () => ({
