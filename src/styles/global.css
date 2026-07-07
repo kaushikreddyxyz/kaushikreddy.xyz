@@ -89,6 +89,14 @@ main {
   flex-direction: column;
 }
 
+/* Flex items refuse to shrink below their content's intrinsic width
+   (min-width: auto) — a page with very wide content (long unbroken
+   strings, wide tables) would expand past the container and shove the
+   text column rightward. Restore block-like shrinking. */
+main > * {
+  min-width: 0;
+}
+
 /* ── Chrome: thin green menubar + footer (jinzhouwu-style) ── */
 
 .topbar {
@@ -334,7 +342,7 @@ a:hover {
 /* ── Standalone pages (now, …) ── */
 
 .page {
-  margin: 0 auto;
+  margin: 0; /* see .post — auto margins break stretch under flex */
 }
 
 .page-header {
@@ -420,7 +428,10 @@ a:hover {
 /* ── Post header ── */
 
 .post {
-  margin: 0 auto;
+  /* NOT margin auto: inside the flex-column main, auto cross-axis
+     margins cancel stretch and the article shrink-to-fits its widest
+     child (breaks pages with wide content). The container centers. */
+  margin: 0;
 }
 
 .post-header {
