@@ -41,9 +41,9 @@ const ROLES: Role[] = [
   {
     key: 'prose',
     label: 'Prose',
-    cssVar: '--serif',
+    cssVar: '--prose-font',
     kinds: ['serif', 'sans'],
-    def: 'Suisse Works',
+    def: 'Suisse Intl',
     sample: 'The quick brown fox jumps over the lazy dog.',
   },
   {
@@ -51,16 +51,15 @@ const ROLES: Role[] = [
     label: 'Headings',
     cssVar: '--heading',
     kinds: ['serif', 'sans'],
-    def: SAME,
+    def: 'Suisse Works',
     sample: 'Localizing Factual Recall',
-    extra: [SAME],
   },
   {
     key: 'ui',
     label: 'UI',
     cssVar: '--font',
     kinds: ['sans'],
-    def: 'Suisse Intl',
+    def: 'Supreme',
     sample: 'Notes · Blog · Research — Feb 7, 2026',
   },
   {
@@ -89,7 +88,9 @@ const HWEIGHTS: [string, string][] = [
 // whenever the production scheme is (re)decided — old overrides must not
 // silently shadow the shipped design. fontlab2 -> fontlab3 on 2026-07-06
 // (all headers Suisse Works 400, never bold).
-const KEY = 'fontlab3';
+// fontlab3 -> fontlab4 on 2026-07-07: headers Suisse Works / prose
+// Suisse Intl / UI Supreme became the decided scheme.
+const KEY = 'fontlab4';
 type Choice = Record<string, string>;
 
 function stackFor(name: string): string | null {
@@ -135,7 +136,7 @@ function roleHTML(role: Role, choice: Choice): string {
     ...FACES.filter((f) => role.kinds.includes(f.kind)).map((f) => f.name),
   ];
   const pickedStack =
-    picked === SAME ? stackFor(choice['prose'] || 'Suisse Works') : stackFor(picked);
+    picked === SAME ? stackFor(choice['prose'] || 'Suisse Intl') : stackFor(picked);
   return `<div class="fontlab-group" data-role="${role.key}">
     <p>${role.label}</p>
     <select aria-label="${role.label} font">
@@ -153,9 +154,9 @@ function roleHTML(role: Role, choice: Choice): string {
 
 function hweightHTML(choice: Choice): string {
   const picked = choice['hweight'] || HW_DEFAULT;
-  const headingPick = choice['heading'] || SAME;
+  const headingPick = choice['heading'] || 'Suisse Works';
   const stack =
-    headingPick === SAME ? stackFor(choice['prose'] || 'Suisse Works') : stackFor(headingPick);
+    headingPick === SAME ? stackFor(choice['prose'] || 'Suisse Intl') : stackFor(headingPick);
   const weight = picked === HW_DEFAULT ? '400' : picked;
   return `<div class="fontlab-group" data-role="hweight">
     <p>Heading weight</p>

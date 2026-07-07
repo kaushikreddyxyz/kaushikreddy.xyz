@@ -8,7 +8,8 @@
   --accent-pop: #ff563f;
   --border: #e7e7e7;
   --code-bg: #f7f7f6;
-  --font: "Suisse Intl", -apple-system, system-ui, sans-serif;
+  --font: "Supreme", -apple-system, system-ui, sans-serif;
+  --prose-font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
@@ -221,8 +222,8 @@ a:hover {
 
 .home-id h1 {
   font-family: var(--heading);
-  font-size: 2.1rem;
-  font-weight: var(--hw, 500);
+  font-size: 2.95rem;
+  font-weight: var(--hw, 400);
   letter-spacing: 0;
   line-height: 1.15;
   margin: 0 0 0.75rem;
@@ -252,7 +253,7 @@ a:hover {
 }
 
 .home-bio {
-  font-family: var(--serif);
+  font-family: var(--prose-font);
   font-size: 1.125rem;
   line-height: 1.7;
 }
@@ -303,7 +304,7 @@ a:hover {
 
 .page-header h1 {
   font-family: var(--heading);
-  font-size: 3rem;
+  font-size: 4.2rem;
   font-weight: var(--hw, 400);
   letter-spacing: 0;
   margin: 0 0 0.4rem;
@@ -325,7 +326,7 @@ a:hover {
 }
 
 .blog-list h1 {
-  font-size: 1.6rem;
+  font-size: 2.25rem;
   font-weight: 400;
   letter-spacing: 0;
   margin: clamp(1.5rem, 7vh, 4rem) 0 2rem;
@@ -343,6 +344,7 @@ a:hover {
 }
 
 .blog-entry h2 {
+  font-family: var(--prose-font);
   font-size: 1.15rem;
   font-weight: 500;
   margin: 0;
@@ -370,7 +372,7 @@ a:hover {
 .blog-entry p {
   margin: 0.35rem 0 0;
   color: var(--muted);
-  font-family: var(--serif);
+  font-family: var(--prose-font);
   font-size: 1rem;
   line-height: 1.6;
 }
@@ -433,7 +435,7 @@ a:hover {
 /* ── Post content ── */
 
 .post-content {
-  font-family: var(--serif);
+  font-family: var(--prose-font);
   font-size: 1.28rem;
   /* line-height chosen so the ABSOLUTE line spacing is unchanged from
      the previous 1.18rem x 1.52 — bigger glyphs, same rhythm, denser
@@ -822,7 +824,7 @@ a:hover {
   position: absolute;
   left: calc(100% + 1.5rem);
   width: 12rem;
-  font-family: var(--font);
+  font-family: var(--prose-font);
   font-size: 0.78rem;
   line-height: 1.5;
   color: var(--muted);
@@ -1412,8 +1414,8 @@ a:hover {
 /* ── Full search page ── */
 
 .search-page h1 {
-  font-size: 1.6rem;
-  font-weight: 500;
+  font-size: 2.25rem;
+  font-weight: 400;
   margin: 0 0 1.2rem;
 }
 
@@ -1601,6 +1603,7 @@ a:hover {
 }
 
 .sp-line {
+  font-family: var(--prose-font);
   display: block;
   font-size: 0.85rem;
   color: var(--muted);
