@@ -589,7 +589,7 @@ a:hover {
 .post-content td {
   padding: 0.4rem 0.6rem;
   text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, white);
+  border-bottom: 1px solid var(--border);
 }
 
 .post-content th {
@@ -639,8 +639,8 @@ a:hover {
 .post-content pre {
   padding: 1rem 1.1rem;
   border-radius: 0.45rem;
-  background-color: var(--code-bg) !important; /* shiki inlines its own */
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, white);
+  background-color: var(--bg) !important; /* shiki inlines its own */
+  border: 1px solid var(--accent);
   font-size: 0.82rem;
   line-height: 1.55;
   overflow-x: auto;
