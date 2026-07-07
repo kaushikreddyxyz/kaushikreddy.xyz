@@ -642,6 +642,14 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   },
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
   {
+    c: '/book',
+    d: 'Book a meeting with me (Cal.com, new tab)',
+    make: () => ({
+      kind: 'run',
+      run: () => window.open('https://cal.com/kaushikreddyxyz', '_blank', 'noopener'),
+    }),
+  },
+  {
     c: '/standard',
     d: 'Use standard search',
     make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('grep') }),
