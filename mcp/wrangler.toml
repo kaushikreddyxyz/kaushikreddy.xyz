@@ -2,6 +2,10 @@ name = "kaushik-mcp"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 
+# Served on the apex zone (already on this Cloudflare account); DNS and
+# cert are provisioned automatically for Worker custom domains.
+routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
+
 [vars]
 # Interim origin (GitHub Pages); flip to https://kaushikreddy.xyz once
 # the main site moves to Cloudflare Pages.
