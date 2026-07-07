@@ -19,6 +19,7 @@
 import { embed, parseModelBin } from '../lib/m2v.js';
 import { toast } from './toast';
 import { copyText } from './copy-core';
+import { MCP_URL, FEEDBACK_FORM_URL, CAL_USERNAME } from '../lib/site-actions.mjs';
 
 interface Entry {
   t: string;
@@ -614,7 +615,7 @@ function copyBibtex(): void {
 // first use and opens their booking flow as an in-page modal (branded
 // with the site accent). If the embed fails to come up, fall back to
 // opening cal.com in a new tab so booking always works.
-const CAL_LINK = 'kaushikreddyxyz';
+const CAL_LINK = CAL_USERNAME;
 let calBooted = false;
 
 function bootCal(): void {
@@ -676,7 +677,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Copy the MCP server URL — AI agents can use this site natively',
     make: () => ({
       kind: 'run',
-      run: () => copyText('https://mcp.kaushikreddy.xyz', 'MCP endpoint'),
+      run: () => copyText(MCP_URL, 'MCP endpoint'),
     }),
   },
   {
@@ -684,7 +685,7 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
     d: 'Send me anonymous feedback (new tab)',
     make: () => ({
       kind: 'run',
-      run: () => window.open('https://forms.gle/k9dc6qC48kgQvR9y7', '_blank', 'noopener'),
+      run: () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
     }),
   },
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },

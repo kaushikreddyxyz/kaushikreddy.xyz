@@ -59,13 +59,13 @@ const TOOLS = [
     name: "book_meeting",
     description:
       "Get Kaushik's meeting-booking links (Cal.com). Returns direct scheduling URLs for 15- and 30-minute slots; give the URL to your human to pick a time (the booking page itself is interactive).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        duration: { type: "string", enum: ["15min", "30min"] },
-      },
-      additionalProperties: false,
-    },
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "list_site_actions",
+    description:
+      "The parity map between the human UI (command palette) and this MCP server: every human-facing site action with its command name, MCP tool equivalent, and URL. Fetch this to see everything a human can do here.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "send_feedback",
@@ -189,16 +189,30 @@ async function callTool(name, args, origin) {
     return { bibtex: bib };
   }
   if (name === "book_meeting") {
-    const d = args.duration;
-    const options = [
-      { duration: "15min", label: "15 Min Meeting", url: `${CAL_BASE}/15min` },
-      { duration: "30min", label: "30 Min Meeting", url: `${CAL_BASE}/30min` },
-    ];
+    // Probe candidate event slugs so renames on Cal.com are picked up
+    // automatically (cached with the index TTL semantics).
+    const candidates = ["chat", "15min", "30min", "book-meeting"];
+    const checks = await Promise.all(
+      candidates.map(async (s) => {
+        try {
+          const r = await fetch(`${CAL_BASE}/${s}`, { method: "HEAD" });
+          return r.ok ? { slug: s, url: `${CAL_BASE}/${s}` } : null;
+        } catch {
+          return null;
+        }
+      })
+    );
+    const options = checks.filter(Boolean);
     return {
       booking_page: CAL_BASE,
-      options: d ? options.filter((o) => o.duration === d) : options,
+      options: options.length ? options : [{ slug: "all", url: CAL_BASE }],
       note: "Open the url to pick a time slot; booking completes on Cal.com.",
     };
+  }
+  if (name === "list_site_actions") {
+    const res = await fetch(`${origin}/actions.json`);
+    if (!res.ok) throw new Error(`actions fetch failed: ${res.status}`);
+    return await res.json();
   }
   if (name === "send_feedback") {
     const message = String(args.message || "").slice(0, 4000).trim();
@@ -232,7 +246,7 @@ async function handleRpc(msg, env) {
     return rpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: { name: "kaushikreddy-xyz", version: "1.1.0" },
+      serverInfo: { name: "kaushikreddy-xyz", version: "1.2.0" },
       instructions:
         "Tools for reading and searching kaushikreddy.xyz. Cite sections with their deep-link urls (heading anchors are stable).",
     });

@@ -3,6 +3,8 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
+import cloudflare from "@astrojs/cloudflare";
+
 // Bare email addresses stay plain text: GFM's autolink-literal would wrap
 // every literal address in a mailto link, but the site's convention is a
 // copyable unit (data-copy) next to plain text instead. Intentional
@@ -47,6 +49,7 @@ export default defineConfig({
     prefetchAll: true,
     defaultStrategy: "hover",
   },
+
   markdown: {
     smartypants: true,
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
@@ -60,4 +63,6 @@ export default defineConfig({
       wrap: false,
     },
   },
+
+  adapter: cloudflare()
 });

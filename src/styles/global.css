@@ -1157,10 +1157,10 @@ a:hover {
   opacity: 0.8;
 }
 
-/* Touch devices: no hardware shortcut, no pointer hover — hide the
-   search control entirely. */
+/* Touch devices: keep the icon (it is the ONLY search entry point on
+   mobile — it opens the palette); hide just the keyboard badge. */
 @media (hover: none), (pointer: coarse) {
-  .nav-search {
+  .nav-search kbd {
     display: none;
   }
 }

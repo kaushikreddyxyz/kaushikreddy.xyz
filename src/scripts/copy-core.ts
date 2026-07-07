@@ -25,18 +25,26 @@ export function copySuccess(button: HTMLElement, msg: string, size = 16): void {
   toast(msg);
   const prev = resetTimers.get(button);
   if (prev) clearTimeout(prev);
+  button.style.color = '';
 
   button.innerHTML = checkIcon(size);
   button.classList.add('copied');
 
   const timer = setTimeout(() => {
+    // The checkmark is green-only: .copied carried the color, so pin it
+    // inline for the fade-out — otherwise the still-visible check snaps
+    // to the default ink while opacity drains.
+    button.style.color = 'var(--accent)';
     button.classList.remove('copied');
     // Swap back only after the fade-out finishes, so the copy icon
-    // never appears while opacity is still > 0.
-    setTimeout(() => {
+    // never appears while opacity is still > 0. Tracked in resetTimers
+    // so a re-click mid-fade can't fire a stale swap.
+    const swap = setTimeout(() => {
       button.innerHTML = copyIcon(size);
+      button.style.color = '';
+      resetTimers.delete(button);
     }, 200);
-    resetTimers.delete(button);
+    resetTimers.set(button, swap);
   }, 2000);
 
   resetTimers.set(button, timer);

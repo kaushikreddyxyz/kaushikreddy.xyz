@@ -8,6 +8,8 @@ social:
     url: "https://cal.com/kaushikreddyxyz"
   - label: GitHub
     url: "https://github.com/kaushikreddyxyz"
+  - label: Hugging Face
+    url: "https://huggingface.co/kaushikreddyxyz"
   - label: X
     url: "https://x.com/kaushikreddyxyz"
   - label: LessWrong
@@ -16,8 +18,7 @@ social:
     url: "https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en"
   - label: LinkedIn
     url: "https://linkedin.com/in/kaushikreddyxyz"
-  - label: Hugging Face
-    url: "https://huggingface.co/kaushikreddyxyz"
+
 ---
 
 I'm a researcher working on **AI safety** and **mechanistic

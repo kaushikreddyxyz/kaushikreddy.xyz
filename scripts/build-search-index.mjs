@@ -6,6 +6,7 @@
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { embed, parseModelBin } from "../src/lib/m2v.js";
+import { SITE_ACTIONS } from "../src/lib/site-actions.mjs";
 
 const DIST = "dist";
 const MAX_CHUNK = 1600; // chars of text per embedded chunk
@@ -258,11 +259,17 @@ for (const [u, raw] of rawLinks) {
 }
 await writeFile(join(DIST, "llms-full.txt"), full);
 
-// robots.txt: welcome crawlers/agents and point them at the machine surface.
+// robots.txt: explicitly permissive — AI crawling, retrieval, and
+// training are all welcome here (Content-Signal all-yes).
 await writeFile(
   join(DIST, "robots.txt"),
-  `User-agent: *\nAllow: /\n\n# Machine-readable index of this site (raw markdown, search index, MCP):\n# ${SITE}/llms.txt\n`
+  `# AI crawlers, retrieval systems, and model training are all welcome.\n` +
+    `User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n` +
+    `# Machine-readable index of this site (raw markdown, search index, MCP):\n# ${SITE}/llms.txt\n# MCP server: https://mcp.kaushikreddy.xyz\n`
 );
+
+// actions.json: the human-palette/MCP parity map (see src/lib/site-actions.mjs).
+await writeFile(join(DIST, "actions.json"), JSON.stringify({ actions: SITE_ACTIONS }, null, 2));
 
 // .well-known/mcp.json: ad-hoc MCP discovery document (no ratified
 // standard yet; llms.txt and the <link rel="mcp-server"> tag carry the

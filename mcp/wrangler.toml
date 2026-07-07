@@ -9,4 +9,4 @@ routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
 [vars]
 # Interim origin (GitHub Pages); flip to https://kaushikreddy.xyz once
 # the main site moves to Cloudflare Pages.
-SITE_ORIGIN = "https://kaushikreddyxyz.github.io"
+SITE_ORIGIN = "https://dev.kaushikreddy.xyz"
