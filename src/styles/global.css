@@ -121,7 +121,6 @@ main {
 }
 
 .nav-links a {
-  font-family: var(--serif);
   color: rgba(255, 255, 255, 0.92);
   text-decoration: none;
   transition: color 120ms;
@@ -1111,7 +1110,7 @@ a:hover {
   border: none;
   color: rgba(255, 255, 255, 0.9);
   font-family: var(--font);
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   padding: 0;
   cursor: pointer;
   transition: color 130ms;
