@@ -1122,12 +1122,14 @@ a:hover {
 
 .nav-search kbd {
   font-family: var(--font);
-  font-size: 0.74rem;
-  opacity: 0.75;
+  font-size: 0.88rem;
+  opacity: 0.8;
 }
 
+/* Touch devices: no hardware shortcut, no pointer hover — hide the
+   search control entirely. */
 @media (hover: none), (pointer: coarse) {
-  .nav-search kbd {
+  .nav-search {
     display: none;
   }
 }
