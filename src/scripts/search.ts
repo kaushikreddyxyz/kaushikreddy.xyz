@@ -1,11 +1,15 @@
 // Cmd/Ctrl+K (or "/") search palette.
 //
-// Retrieval is two-stage: a Model2Vec semantic pass over every chunk
-// (static embeddings, sub-ms) retrieves candidates, then a rerank stage
-// combines BM25-with-IDF (with light stemming for plural/typo
-// tolerance), exact-phrase and title boosts. Lexical BM25 works the
-// moment the small index arrives; the ~7.7MB int8 model lazy-loads in
-// the background and upgrades results in place.
+// Ranking is an upgrade-in-place ladder, best-effort at every rung:
+//   1. lexical — BM25-with-IDF (light stemming, phrase/title boosts)
+//      renders instantly the moment the small index arrives;
+//   2. cloud — /api/rerank (a bge-reranker-base cross-encoder on
+//      Workers AI) rescores the lexical top candidates ~200ms later and
+//      reorders the list in place;
+//   3. local — ONLY if the cloud stage fails (quota, outage): the
+//      ~7.7MB int8 Model2Vec model downloads and the on-device semantic
+//      blend takes over. On a healthy day a visitor downloads zero
+//      model bytes.
 //
 // Confidence rings show CALIBRATED similarity: the index carries the
 // corpus's own cross-document (lo) and same-document (hi) cosine
@@ -278,6 +282,92 @@ async function loadModel(): Promise<void> {
     modelState = 'failed';
   }
   onModelProgress();
+}
+
+// ── cloud rerank (Workers AI cross-encoder) ──
+
+const RERANK_DEPTH = 30;
+const saveData = (navigator as any).connection?.saveData === true;
+let cloudState: 'ok' | 'failed' = 'ok';
+let cloudStrikes = 0; // network flakes are forgiven once; server errors fail hard
+let rerankTimer: ReturnType<typeof setTimeout> | undefined;
+let rerankCtl: AbortController | null = null;
+let rerankCache: { key: string; scores: number[] } | null = null;
+let pageRepaint: (() => void) | null = null; // /search page re-render hook
+
+function rerankKey(text: string, scopes: string[], tags: string[]): string {
+  return `${text} ${scopes.join(',')} ${tags.join(',')}`;
+}
+
+// Cloud is gone for this session: fall back to on-device ranking — the
+// one case that justifies the model download. Save-Data users stay
+// lexical-only rather than being handed a 7.7MB bill.
+function cloudFailed(hard: boolean): void {
+  if (cloudState === 'failed') return;
+  if (!hard && ++cloudStrikes < 2) return;
+  cloudState = 'failed';
+  if (!saveData) loadModel();
+}
+
+function scheduleRerank(key: string, text: string, cands: Result[]): void {
+  clearTimeout(rerankTimer);
+  rerankTimer = setTimeout(() => {
+    rerankCtl?.abort();
+    const ctl = new AbortController();
+    rerankCtl = ctl;
+    const timer = setTimeout(() => ctl.abort('timeout'), 5000);
+    fetch('/api/rerank', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        q: text,
+        docs: cands.map(
+          (r) => `${r.entry.t}${r.entry.h ? ' › ' + r.entry.h : ''}\n${r.entry.o.slice(0, 1500)}`
+        ),
+      }),
+      signal: ctl.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return cloudFailed(true);
+        const j = await res.json();
+        if (!Array.isArray(j.scores)) return cloudFailed(true);
+        cloudStrikes = 0;
+        rerankCache = { key, scores: j.scores };
+        if (open) render();
+        pageRepaint?.();
+      })
+      .catch(() => {
+        // aborts by a newer query are not failures; timeouts and network
+        // errors are (soft — two strikes before falling back)
+        if (!ctl.signal.aborted || ctl.signal.reason === 'timeout') cloudFailed(false);
+      })
+      .finally(() => clearTimeout(timer));
+  }, 220);
+}
+
+// Entry point for palette + /search page: lexical results now, upgraded
+// in place by whichever better ranker is available — cached cloud scores,
+// or the local semantic blend once the fallback model is ready.
+function smartResults(text: string, scopes: string[], tags: string[], limit: number): Result[] {
+  const cloudable =
+    searchMode === 'smart' && cloudState === 'ok' && modelState !== 'ready' && !!text;
+  if (!cloudable) return runSearch(text, scopes, tags, limit);
+  const cands = runSearch(text, scopes, tags, Math.max(limit, RERANK_DEPTH));
+  const head = cands.slice(0, RERANK_DEPTH);
+  const tail = cands.slice(RERANK_DEPTH);
+  const key = rerankKey(text, scopes, tags);
+  if (rerankCache?.key !== key) {
+    scheduleRerank(key, text, head);
+    return cands.slice(0, limit); // lexical order until scores land
+  }
+  const scores = rerankCache.scores;
+  // Cross-encoder sigmoids run conservative (a clearly-relevant pair can
+  // score ~0.5): sqrt stretches them toward the cosine-confidence scale
+  // the banners/rings were calibrated for, without changing the order.
+  const ranked = head
+    .map((r, i) => ({ ...r, score: scores[i] ?? 0, conf: Math.sqrt(scores[i] ?? 0) }))
+    .sort((a, b) => b.score - a.score);
+  return [...ranked, ...tail].slice(0, limit);
 }
 
 // ── filters (committed chips) ──
@@ -1120,6 +1210,7 @@ function statusText(): string {
 }
 
 function onModelProgress(): void {
+  if (modelState === 'ready') pageRepaint?.(); // /search page fallback upgrade
   if (!open || !overlay) return;
   statusEl.textContent = statusText();
   const bar = progressEl.querySelector('span') as HTMLSpanElement;
@@ -1328,7 +1419,7 @@ function render(): void {
         }
       }
     } else {
-      const results = runSearch(text, scopes, tags);
+      const results = smartResults(text, scopes, tags, 5);
       const qTerms = terms(text);
       if (results.length === 0 && rows.length === 0) {
         html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
@@ -1492,7 +1583,6 @@ function openPalette(): void {
   input.focus();
   if (input.value) input.select();
   loadIndex();
-  loadModel();
 }
 
 function closePalette(): void {
@@ -1710,7 +1800,7 @@ function initSearchPage(): void {
     }
 
     // ── smart / keyword modes ──
-    let results = runSearch(text, scopes, tags, 50);
+    let results = smartResults(text, scopes, tags, 50);
     results = results.filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
     const regexes = termRegexes(qTerms);
@@ -1873,8 +1963,8 @@ function initSearchPage(): void {
   });
 
   paintChips();
+  pageRepaint = paint;
   Promise.resolve(loadIndex()).then(paint);
-  loadModel().then(paint);
   spInput.focus();
 }
 initSearchPage();
@@ -1882,6 +1972,8 @@ initSearchPage();
 // Warm-up is lazy for real: wait a minimum delay AFTER load, then wait
 // for browser idle (requestIdleCallback's timeout is a deadline, not a
 // delay — without the outer timer the fetch would start ~immediately).
+// Only the small index warms up — the 7.7MB model is never downloaded
+// preemptively anymore; it exists solely as the cloud-rerank fallback.
 const lazily = (fn: () => void, minDelay: number) =>
   setTimeout(
     () =>
@@ -1891,5 +1983,3 @@ const lazily = (fn: () => void, minDelay: number) =>
     minDelay
   );
 lazily(() => loadIndex(), 2000);
-const saveData = (navigator as any).connection?.saveData === true;
-if (!saveData) lazily(() => loadModel(), 6000);

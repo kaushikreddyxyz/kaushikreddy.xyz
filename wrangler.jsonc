@@ -16,5 +16,7 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "dist"
-  }
+  },
+  // Workers AI: cross-encoder reranking for /api/rerank (bge-reranker-base).
+  "ai": { "binding": "AI" }
 }

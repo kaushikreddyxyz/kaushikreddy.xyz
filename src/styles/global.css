@@ -96,7 +96,7 @@ main > * {
   min-width: 0;
 }
 
-/* ── Chrome: thin green menubar + footer (jinzhouwu-style) ── */
+/* ── Chrome: thin green menubar + footer */
 
 .topbar {
   position: fixed;
@@ -229,7 +229,7 @@ a:hover {
   background-size: 100% 100%;
 }
 
-/* ── Homepage: jinzhouwu-style hero — vertically centered two-column,
+/* ── Homepage: hero — vertically centered two-column,
    large square portrait left, name + bio + links right ── */
 
 .home {
