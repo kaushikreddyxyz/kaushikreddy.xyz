@@ -2,12 +2,12 @@
 
 :root {
   --bg: #ffffff;
-  --text: #1f1f1f;
+  --text: #353535;
   --muted: #848484;
   --accent: #2a7a57;
   --accent-pop: #ff563f;
   --border: #e7e7e7;
-  --code-bg: #f7f7f6;
+  --code-bg: #f4f7f5;
   --font: "Supreme", -apple-system, system-ui, sans-serif;
   --prose-font: "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Suisse Works", Georgia, serif;
@@ -553,17 +553,22 @@ a:hover {
   margin: 0.3rem 0;
 }
 
+.post-content ul li::marker,
+.post-content ol li::marker {
+  color: color-mix(in srgb, var(--accent) 65%, var(--muted));
+}
+
 .post-content blockquote {
   margin: 1.5rem 0;
   padding: 0 0 0 1rem;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, white);
   color: var(--muted);
   font-style: italic;
 }
 
 .post-content hr {
   border: none;
-  border-top: 1px solid #d4d4d4;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 22%, #d4d4d4);
   margin: 2.5rem 0;
 }
 
@@ -579,7 +584,11 @@ a:hover {
 .post-content td {
   padding: 0.4rem 0.6rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+}
+
+.post-content th {
+  border-bottom-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
 .post-content th {
