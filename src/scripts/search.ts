@@ -598,6 +598,61 @@ function copyBibtex(): void {
 // Slash commands are ACTIONS only; anything that merely moves you
 // somewhere lives in the @ command space (which doubles as focused
 // search). Available when the input starts with "/".
+// /book: native Cal.com booking. The embed SDK is loaded lazily on
+// first use and opens their booking flow as an in-page modal (branded
+// with the site accent). If the embed fails to come up, fall back to
+// opening cal.com in a new tab so booking always works.
+const CAL_LINK = 'kaushikreddyxyz';
+let calBooted = false;
+
+function bootCal(): void {
+  if (calBooted) return;
+  calBooted = true;
+  // Official embed loader (queue shim; embed.js drains the queue).
+  /* eslint-disable */
+  (function (C: any, A: string, L: string) {
+    let p = function (a: any, ar: any) { a.q.push(ar); };
+    let d = C.document;
+    C.Cal = C.Cal || function () {
+      let cal = C.Cal; let ar = arguments;
+      if (!cal.loaded) {
+        cal.ns = {}; cal.q = cal.q || [];
+        d.head.appendChild(d.createElement('script')).src = A;
+        cal.loaded = true;
+      }
+      if (ar[0] === L) {
+        const api: any = function () { p(api, arguments); };
+        const namespace = ar[1]; api.q = api.q || [];
+        if (typeof namespace === 'string') {
+          cal.ns[namespace] = cal.ns[namespace] || api;
+          p(cal.ns[namespace], ar); p(cal, ['initNamespace', namespace]);
+        } else p(cal, ar);
+        return;
+      }
+      p(cal, ar);
+    };
+  })(window, 'https://app.cal.com/embed/embed.js', 'init');
+  /* eslint-enable */
+  const w = window as any;
+  w.Cal('init', { origin: 'https://cal.com' });
+  w.Cal('ui', {
+    theme: 'light',
+    cssVarsPerTheme: { light: { 'cal-brand': '#2a7a57' } },
+    hideEventTypeDetails: false,
+  });
+}
+
+function openCalBooking(): void {
+  bootCal();
+  (window as any).Cal('modal', { calLink: CAL_LINK });
+  // Fallback: if the embed modal hasn't materialized shortly, use a tab.
+  setTimeout(() => {
+    if (!document.querySelector('cal-modal-box')) {
+      window.open(`https://cal.com/${CAL_LINK}`, '_blank', 'noopener');
+    }
+  }, 3500);
+}
+
 const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   {
     c: '/random',
@@ -643,11 +698,8 @@ const COMMANDS: { c: string; d: string; make: () => Row }[] = [
   { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
   {
     c: '/book',
-    d: 'Book a meeting with me (Cal.com, new tab)',
-    make: () => ({
-      kind: 'run',
-      run: () => window.open('https://cal.com/kaushikreddyxyz', '_blank', 'noopener'),
-    }),
+    d: 'Book a meeting with me',
+    make: () => ({ kind: 'run', run: openCalBooking }),
   },
   {
     c: '/standard',
