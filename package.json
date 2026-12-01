@@ -8,7 +8,8 @@
     "build": "astro build && node scripts/build-search-index.mjs",
     "preview": "npm run build && wrangler dev",
     "check": "astro check",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "SITE=https://dev.kaushikreddy.xyz npm run build && wrangler deploy",
+    "deploy:public": "wrangler deploy --config landing/wrangler.jsonc",
     "cf-typegen": "wrangler types",
     "deploy:mcp": "wrangler deploy --config mcp/wrangler.toml"
   },

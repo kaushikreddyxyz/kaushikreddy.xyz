@@ -7,8 +7,6 @@
   },
   "main": "dist/_worker.js/index.js",
   "routes": [
-    { "pattern": "kaushikreddy.xyz/*", "zone_name": "kaushikreddy.xyz" },
-    { "pattern": "www.kaushikreddy.xyz/*", "zone_name": "kaushikreddy.xyz" },
     { "pattern": "dev.kaushikreddy.xyz", "custom_domain": true }
   ],
   "compatibility_flags": [

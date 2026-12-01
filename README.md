@@ -28,9 +28,9 @@ npm run build
 
 ## Deployment
 
-Run `npm run deploy` to build the site and publish it to the
-`kaushikreddy-site` Cloudflare Worker. The Worker serves
-`kaushikreddy.xyz`, `www.kaushikreddy.xyz`, and `dev.kaushikreddy.xyz`.
+Run `npm run deploy` to build the draft site and publish it at
+`dev.kaushikreddy.xyz`. Run `npm run deploy:public` to publish the separate
+landing page in `landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
 ## Authoring Workflow
 
