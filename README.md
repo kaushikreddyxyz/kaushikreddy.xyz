@@ -32,6 +32,10 @@ Run `npm run deploy` to build the draft site and publish it at
 `dev.kaushikreddy.xyz`. Run `npm run deploy:public` to publish the separate
 landing page in `landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
+For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
+deploying to dev. Git excludes these licensed files. The deploy command checks
+that every font referenced by `src/styles/fonts.css` is present.
+
 ## Authoring Workflow
 
 1. Add a Markdown file in `src/content/blog`.
