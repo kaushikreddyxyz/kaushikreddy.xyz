@@ -6,9 +6,11 @@
     "enabled": true
   },
   "main": "dist/_worker.js/index.js",
-  // Temporary dev deployment; the apex (kaushikreddy.xyz) takes over at
-  // content-migration time — then add/flip the pattern here.
-  "routes": [{ "pattern": "dev.kaushikreddy.xyz", "custom_domain": true }],
+  "routes": [
+    { "pattern": "kaushikreddy.xyz", "custom_domain": true },
+    { "pattern": "www.kaushikreddy.xyz", "custom_domain": true },
+    { "pattern": "dev.kaushikreddy.xyz", "custom_domain": true }
+  ],
   "compatibility_flags": [
     "global_fetch_strictly_public",
     "nodejs_compat"

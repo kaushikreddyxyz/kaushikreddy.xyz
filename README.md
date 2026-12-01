@@ -26,6 +26,12 @@ Build:
 npm run build
 ```
 
+## Deployment
+
+Run `npm run deploy` to build the site and publish it to the
+`kaushikreddy-site` Cloudflare Worker. The Worker serves
+`kaushikreddy.xyz`, `www.kaushikreddy.xyz`, and `dev.kaushikreddy.xyz`.
+
 ## Authoring Workflow
 
 1. Add a Markdown file in `src/content/blog`.

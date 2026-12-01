@@ -26,10 +26,6 @@ interpretability** — trying to understand how neural networks represent and
 process information internally, so we can build AI systems that are
 transparent and trustworthy.
 
-Previously I worked on _[filler: past role or lab]_, and studied
-_[filler: degree, university]_. Outside research I _[filler: a line with some
-personality — climbing, cooking, chess]_.
-
 The best ways to reach me are email — kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span> — or X.
 
 
