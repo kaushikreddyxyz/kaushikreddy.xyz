@@ -21,7 +21,8 @@ npm run dev
 Then open `http://localhost:4321/`.
 
 For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
-`PPFragment-GlareVariable.ttf` into `public/fonts/`.
+`PPFragment-GlareVariable.ttf` into `public/fonts/`. Add `?prose=airy` or
+`?prose=light` to compare body text at its natural proportions.
 
 Build:
 

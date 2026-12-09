@@ -11,12 +11,13 @@
   --sans: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
   --font: var(--sans);
   --prose-font: var(--sans);
+  --text-stretch: 1.07;
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
   --subheading: "PP Fragment Glare", var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
-  /* One ink for everything — body text matches headings. */
   --prose: #353535;
+  --reading-color: #454545;
   --width: 55rem;
   --measure: 50.5rem;
   --chrome-h: 40px;
@@ -54,6 +55,22 @@ input,
 select,
 textarea {
   font-family: var(--font);
+}
+
+/* Scale compact UI text vertically without changing horizontal layout. */
+:where(
+  button:not(:has(svg), .kbar-chip button), input, select, textarea,
+  .site-name, .nav-links > a, .nav-search kbd,
+  .site-footer p, .footer-links > a, .home-nav > a,
+  .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud,
+  .sidebar-title, .sidebar-label, .post-alsoon-label,
+  .kbar-title, .kbar-snippet, .kbar-status, .kbar-label, .kbar-kind, .kbar-empty,
+  .kbar-chip, .kbar-more, .kbar-banner,
+  #sp-status, .sp-count, .sp-facets > p,
+  .fontlab-head strong, .fontlab-group > p,
+  .fontlab-group[data-role="ui"] .fontlab-sample, .toast
+) {
+  scale: 1 var(--text-stretch);
 }
 
 /* Hash targets land below the fixed bar */
@@ -277,14 +294,15 @@ a:hover {
 
 .home-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.6rem;
+  gap: 0.75rem 1.6rem;
   margin-top: 1.8rem;
 }
 
 @media (max-width: 860px) {
   .home {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
     margin-left: 0;
     transform: none;
@@ -332,9 +350,13 @@ a:hover {
 }
 
 .home-bio {
+  --reading-size: 1.125rem;
+  --reading-leading: calc(var(--reading-size) * 1.7);
   font-family: var(--prose-font);
-  font-size: 1.125rem;
-  line-height: 1.7;
+  font-size: var(--reading-size);
+  line-height: var(--reading-leading);
+  font-weight: 375;
+  color: var(--reading-color);
 }
 
 .home-bio p {
@@ -447,11 +469,14 @@ a:hover {
 }
 
 .blog-entry p {
+  --reading-size: 1rem;
+  --reading-leading: 1.6rem;
   margin: 0.35rem 0 0;
   color: var(--muted);
   font-family: var(--prose-font);
-  font-size: 1rem;
-  line-height: 1.6;
+  font-size: var(--reading-size);
+  line-height: var(--reading-leading);
+  font-weight: 375;
 }
 
 /* ── Post header ── */
@@ -515,11 +540,10 @@ a:hover {
 /* ── Post content ── */
 
 .post-content {
+  --reading-size: 1.2rem;
+  --reading-leading: 1.8rem;
   font-family: var(--prose-font);
   font-size: 1.28rem;
-  /* line-height chosen so the ABSOLUTE line spacing is unchanged from
-     the previous 1.18rem x 1.52 — bigger glyphs, same rhythm, denser
-     texture */
   line-height: 1.4;
   color: var(--prose);
 }
@@ -561,29 +585,40 @@ a:hover {
   margin: 1.2rem 0;
 }
 
-/* Opt-in prose comparisons. */
-:root[data-prose-preview] :is(.home-bio, .blog-entry p),
-:root[data-prose-preview] .post-content > :where(p, ul, ol, blockquote, dl) {
+:root[data-prose-preview="light"] {
+  --reading-color: var(--prose);
+}
+
+:root[data-prose-preview="light"] .post-content {
+  --reading-size: 1.28rem;
+  --reading-leading: 1.792rem;
+}
+
+.post-content > :where(p, ul, ol, blockquote, dl) {
+  font-size: var(--reading-size);
+  line-height: var(--reading-leading);
   font-weight: 375;
 }
 
-:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .home-bio,
-:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .post-content > :where(p, ul, ol, dl) {
-  color: #454545;
-}
-
-:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .post-content > :where(p, ul, ol, blockquote, dl) {
-  font-size: 1.2rem;
-  line-height: 1.5;
+.post-content > :where(p, ul, ol, dl) {
+  color: var(--reading-color);
 }
 
 /* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
-:root[data-prose-preview="tall"] .post-content > p:not(:has(img)) {
-  --prose-stretch: 1.07;
-  width: calc(100% * var(--prose-stretch));
-  font-size: calc(1.2rem * var(--prose-stretch));
-  line-height: 1.8rem;
-  transform: scaleX(calc(1 / var(--prose-stretch)));
+:root:not([data-prose-preview]) :is(
+  .home-bio > p,
+  .blog-entry > p,
+  .post-content > :where(p, ul, ol, dl),
+  .post-content > blockquote > p,
+  .post-content figcaption,
+  .sidenote > p,
+  .sp-line,
+  .notfound-hint
+):not(:has(img, video, iframe, pre, table, .katex-display)) {
+  width: calc(100% * var(--text-stretch));
+  font-size: calc(var(--reading-size) * var(--text-stretch));
+  line-height: var(--reading-leading);
+  transform: scaleX(calc(1 / var(--text-stretch)));
   transform-origin: left;
 }
 
@@ -824,6 +859,8 @@ a:hover {
 }
 
 .post-content figcaption {
+  --reading-size: 0.8rem;
+  --reading-leading: calc(var(--reading-size) * 1.5);
   font-family: var(--font);
   font-size: 0.8rem;
   line-height: 1.5;
@@ -941,6 +978,8 @@ a:hover {
 /* ── Sidenotes ── */
 
 .sidenote {
+  --reading-size: 0.78rem;
+  --reading-leading: calc(var(--reading-size) * 1.5);
   position: absolute;
   left: calc(100% + 1.5rem);
   width: 12rem;
@@ -1724,6 +1763,8 @@ a:hover {
 }
 
 .sp-line {
+  --reading-size: 0.85rem;
+  --reading-leading: calc(var(--reading-size) * 1.55);
   font-family: var(--prose-font);
   display: block;
   font-size: 0.85rem;
@@ -2083,8 +2124,14 @@ a:hover {
 }
 
 .notfound-hint {
+  --reading-size: 1rem;
+  --reading-leading: 1.7rem;
   color: var(--muted);
   max-width: 30rem;
+}
+
+:root:not([data-prose-preview]) .notfound-hint {
+  max-width: calc(30rem * var(--text-stretch));
 }
 
 .notfound-hint kbd {
