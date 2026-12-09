@@ -47,6 +47,7 @@ let model: Model | null = null;
 let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let indexPromise: Promise<void> | null = null;
+let indexLoadFailed = false;
 
 // Both search surfaces share semantic and literal/regex modes.
 type SearchMode = 'smart' | 'grep';
@@ -100,11 +101,12 @@ function modeBarHTML(): string {
   return `<div class="kbar-modes">
     <span class="kbar-mode-group" role="group" aria-label="Search mode">
       <button type="button" data-mode="smart" class="kbar-mode" title="Use semantic search (/semantic)">Semantic</button>
-      <button type="button" data-mode="grep" class="kbar-mode" title="Use text search (/standard)">Text</button>
+      <button type="button" data-mode="grep" class="kbar-mode" title="Use pattern search (/pattern)">Pattern</button>
     </span>
-    <span class="kbar-options" role="group" aria-label="Text matching options" hidden>
+    <span class="kbar-options" role="group" aria-label="Match by" hidden>
+      <span class="kbar-match-label" aria-hidden="true">Match by</span>
       <button type="button" data-gopt="case" class="kbar-mode" title="Match case">Case</button>
-      <button type="button" data-gopt="word" class="kbar-mode">Whole word</button>
+      <button type="button" data-gopt="word" class="kbar-mode">Whole words</button>
       <button type="button" data-gopt="regex" class="kbar-mode" title="Use a regular expression">Regex</button>
     </span>
   </div>`;
@@ -151,8 +153,12 @@ function decodeVec(e: Entry): Int8Array {
 
 function loadIndex(): Promise<void> {
   if (!indexPromise) {
+    indexLoadFailed = false;
     indexPromise = fetch('/search/index.json')
-      .then((r) => r.json())
+      .then((response) => {
+        if (!response.ok) throw new Error('Search index unavailable');
+        return response.json();
+      })
       .then((j) => {
         j.entries.forEach((e: Entry) => {
           e.x = `${e.t} ${e.h || ''} ${e.o}`.toLowerCase();
@@ -161,6 +167,7 @@ function loadIndex(): Promise<void> {
         index = j;
       })
       .catch(() => {
+        indexLoadFailed = true;
         indexPromise = null;
       });
   }
@@ -653,7 +660,7 @@ function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
   if (text) p.set('q', text);
   if (scopes.length) p.set('in', scopes.join(','));
   if (tags.length) p.set('tags', tags.join(','));
-  p.set('mode', searchMode === 'grep' ? 'standard' : 'semantic');
+  p.set('mode', searchMode === 'grep' ? 'pattern' : 'semantic');
   return `/search/?${p.toString()}`;
 }
 
@@ -853,8 +860,8 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
     }),
   },
   {
-    c: '/standard',
-    d: 'Use standard search',
+    c: '/pattern',
+    d: 'Use pattern search',
     make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('grep') }),
   },
   {
@@ -869,7 +876,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
       kind: 'run',
       keep: true,
       run: () =>
-        setBanner('Nice try. This incident will be reported.'),
+        setSearchMessage(paletteMessage, { kind: 'notice', text: 'Nice try. This incident will be reported.' }),
     }),
   },
 ];
@@ -878,6 +885,7 @@ let overlay: HTMLDivElement | null = null;
 let input: HTMLInputElement;
 let list: HTMLUListElement;
 let statusEl: HTMLDivElement;
+let paletteMessage: HTMLParagraphElement;
 let progressEl: HTMLDivElement;
 let chipsEl: HTMLSpanElement;
 let open = false;
@@ -909,7 +917,14 @@ function esc(s: string): string {
 function matchIndicator(pct: number | null): string {
   if (pct === null) return '';
   const label = `${pct}% share of relevance among scored results`;
-  return `<span class="kbar-conf" role="img" aria-label="${label}" title="${label}">${pct}%</span>`;
+  return `<span class="kbar-conf" role="img" aria-label="${label}" title="${label}">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle class="ring-bg" cx="16" cy="16" r="13.5"></circle>
+      <circle class="ring-fg" cx="16" cy="16" r="13.5" pathLength="100"
+        stroke-dasharray="${pct} 100" transform="rotate(-90 16 16)"></circle>
+      <text class="ring-num" x="16" y="16" text-anchor="middle" dominant-baseline="central">${pct}%</text>
+    </svg>
+  </span>`;
 }
 
 // Only scored matches contribute to shares. Omit the ≤1% noise floor,
@@ -981,7 +996,7 @@ function buildUI(): void {
       </div>
       ${modeBarHTML()}
       <div class="kbar-status" aria-live="polite"></div>
-      <div class="kbar-banner" hidden></div>
+      <p class="search-message" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-hints">
         <span>Select ${key(K_UP)}${key(K_DOWN)}</span>
@@ -994,6 +1009,7 @@ function buildUI(): void {
   input = overlay.querySelector('.kbar-input')!;
   list = overlay.querySelector('.kbar-results')!;
   statusEl = overlay.querySelector('.kbar-status')!;
+  paletteMessage = overlay.querySelector('.search-message')!;
   progressEl = overlay.querySelector('.kbar-progress')!;
   chipsEl = overlay.querySelector('.kbar-chiprow')!;
 
@@ -1156,18 +1172,62 @@ function paintActive(scroll = false): void {
   if (scroll) selected?.scrollIntoView({ block: 'nearest' });
 }
 
-// Search should just work — the only state worth narrating is the one
-// real wait, while better ranking is still downloading.
+interface SearchMessage {
+  kind: 'empty' | 'weak' | 'error' | 'loading' | 'notice';
+  text: string;
+}
+
+const INVALID_REGEX: SearchMessage = {
+  kind: 'error',
+  text: 'Invalid regular expression. Edit the pattern or turn off Regex.',
+};
+
+function setSearchMessage(element: HTMLElement, message: SearchMessage | null): void {
+  const text = message?.text ?? '';
+  if (element.textContent !== text) element.textContent = text;
+  if (message) element.dataset.kind = message.kind;
+  else delete element.dataset.kind;
+  element.hidden = message === null;
+}
+
+function indexMessage(): SearchMessage {
+  return indexLoadFailed
+    ? { kind: 'error', text: 'Search could not load. Reload the page to try again.' }
+    : { kind: 'loading', text: 'Loading search…' };
+}
+
+function noResults(text: string): SearchMessage {
+  return {
+    kind: 'empty',
+    text: text ? `No results for “${text}”.` : 'No results with these filters.',
+  };
+}
+
+function semanticMessage(results: Result[], text: string): SearchMessage | null {
+  if (!results.length) {
+    if (text && searchMode === 'smart' && modelState === 'loading')
+      return { kind: 'loading', text: 'Looking for matches…' };
+    return noResults(text);
+  }
+  const confidence = results[0].conf;
+  if (confidence === null) return null;
+  if (confidence < 0.22) return noResults(text);
+  return confidence < 0.35
+    ? { kind: 'weak', text: `Showing possible matches for “${text}”.` }
+    : null;
+}
+
 function statusText(): string {
   if (searchMode === 'smart' && modelState === 'loading')
-    return `Improving results — ${Math.round(modelProgress * 100)}%`;
+    return `Improving results (${Math.round(modelProgress * 100)}%)`;
   return '';
 }
 
 function onModelProgress(): void {
-  if (modelState === 'ready') pageRepaint?.(); // /search page fallback upgrade
+  const settled = modelState === 'ready' || modelState === 'failed';
+  if (settled) pageRepaint?.();
   if (!open || !overlay) return;
-  statusEl.textContent = statusText();
+  statusEl.textContent = paletteMessage.dataset.kind === 'loading' ? '' : statusText();
   const bar = progressEl.querySelector('span') as HTMLSpanElement;
   if (modelState === 'loading') {
     progressEl.classList.add('determinate');
@@ -1175,7 +1235,7 @@ function onModelProgress(): void {
   } else {
     progressEl.classList.remove('determinate');
     bar.style.width = '';
-    if (modelState === 'ready' && (input.value.trim() || chips.length)) render();
+    if (settled && (input.value.trim() || chips.length)) render();
   }
 }
 
@@ -1231,6 +1291,7 @@ function render(): void {
   renderedQuery = raw;
   const rows: Row[] = [];
   const html: string[] = [];
+  let message: SearchMessage | null = null;
   const showRows = () => {
     const selected = selectedKey ? rows.findIndex((row) => rowKey(row) === selectedKey) : -1;
     current = rows;
@@ -1242,7 +1303,7 @@ function render(): void {
 
   // slash-command mode
   if (raw.startsWith('/') && !/\s/.test(raw.trim())) {
-    const part = raw.trim().toLowerCase();
+    const part = raw.trim().toLowerCase().replace(/^\/standard$/, '/pattern');
     COMMANDS.filter((c) => c.c.startsWith(part)).forEach((c) => {
       rows.push({ ...c.make(), command: c.c });
       html.push(
@@ -1256,7 +1317,7 @@ function render(): void {
     });
     if (rows.length) {
       statusEl.textContent = 'Commands';
-      setBanner(null);
+      setSearchMessage(paletteMessage, null);
       showRows();
       return;
     }
@@ -1275,7 +1336,7 @@ function render(): void {
     );
   });
   if (!index && pending?.startsWith('#') && !text) {
-    html.push('<li class="kbar-empty" role="presentation">Loading tags…</li>');
+    message = indexMessage();
   }
 
   // external chip: action row using the free text
@@ -1295,7 +1356,6 @@ function render(): void {
     );
   }
 
-  let weak = false;
   if (!raw.trim() && chips.length === 0) {
     html.push('<li class="kbar-label">Start with</li>');
     MACROS.forEach((m) => {
@@ -1319,14 +1379,13 @@ function render(): void {
     });
   } else if (!externalChip && (text || scopes.length || tags.length)) {
     if (!index) {
-      html.push('<li class="kbar-empty">Loading index…</li>');
+      message = indexMessage();
     } else if (searchMode === 'grep' && text) {
       // grep mode in the palette: literal/regex matches, ranked by count
       const re = buildGrepRegex(text);
       if (!re) {
-        setBanner('Invalid regular expression.');
+        message = INVALID_REGEX;
       } else {
-        setBanner(null);
         let pool = index.entries;
         if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
         if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
@@ -1335,9 +1394,7 @@ function render(): void {
           .filter((h) => h.count > 0)
           .sort((a, b) => b.count - a.count)
           .slice(0, 5);
-        if (hits.length === 0) {
-          html.push(`<li class="kbar-empty">No matches for “${esc(text)}”.</li>`);
-        }
+        if (hits.length === 0) message = noResults(text);
         hits.forEach((h) => {
           rows.push({ kind: 'nav', u: h.entry.u });
           const ex = excerptsOf(h.entry.o, [re], 1);
@@ -1371,24 +1428,7 @@ function render(): void {
         })
         .slice(0, 5);
       const regexes = termRegexes(terms(text));
-      if (results.length === 0 && rows.length === 0) {
-        html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
-      }
-      // No-BS tiers: if nothing on the site genuinely associates with the
-      // query, say so plainly instead of dressing up noise; borderline
-      // matches get an explicit "weak" banner.
-      const topConf = results[0]?.conf ?? null;
-      const noMatch = topConf !== null && topConf < 0.22;
-      weak = topConf !== null && !noMatch && topConf < 0.35;
-      if (noMatch) {
-        setBanner(
-          `Nothing on this site really matches <b>“${esc(text)}”</b> — no result associates strongly.`
-        );
-      } else if (weak) {
-        setBanner('Only weak matches — nothing associates strongly with this query.');
-      } else {
-        setBanner(null);
-      }
+      message = semanticMessage(results, text);
       // Bare filters with no query: the primary action is the aggregate
       // destination itself — the section page for @scope, the tag page
       // for #tag — pre-highlighted so Enter goes straight there. The
@@ -1414,7 +1454,7 @@ function render(): void {
 
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
-      const shown = noMatch ? [] : resultShares(results, (r) => r.conf);
+      const shown = message?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf);
       shown.forEach(({ row: r, pct }) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
@@ -1429,13 +1469,15 @@ function render(): void {
       });
       // escape hatches: full results page, and browse links for active
       // scopes/tags — so a dead-end search always has a next step.
-      if (text) {
+      if (text && shown.length) {
         rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) });
         html.push(
           `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
              See all results for “${esc(text)}” <span class="kbar-more-arrow">→</span>
            </li>`
         );
+      }
+      if (text) {
         scopes.forEach((s) => {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
           html.push(
@@ -1456,20 +1498,9 @@ function render(): void {
     }
   }
 
-  statusEl.textContent = statusText();
-  if (!raw.trim() && chips.length === 0) setBanner(null);
+  statusEl.textContent = message?.kind === 'loading' ? '' : statusText();
+  setSearchMessage(paletteMessage, message);
   showRows();
-}
-
-function setBanner(msg: string | null): void {
-  const banner = overlay?.querySelector('.kbar-banner') as HTMLDivElement | null;
-  if (!banner) return;
-  if (msg) {
-    banner.innerHTML = msg;
-    banner.hidden = false;
-  } else {
-    banner.hidden = true;
-  }
 }
 
 // ── arrival flash ──
@@ -1513,7 +1544,7 @@ function openPalette(): void {
   render();
   input.focus();
   if (input.value) input.select();
-  if (!index) loadIndex().then(() => { if (open && index) render(); });
+  if (!index) loadIndex().then(() => { if (open) render(); });
 }
 
 function closePalette(): void {
@@ -1542,13 +1573,8 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === '/' && !typing && !open) {
     e.preventDefault();
     const sp = document.getElementById('sp-input') as HTMLInputElement | null;
-    if (sp) {
-      sp.focus();
-      if (!sp.value) {
-        sp.value = '/';
-        sp.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    } else openPalette();
+    if (sp) sp.focus();
+    else openPalette();
   } else if (e.key === 'Escape' && open) {
     closePalette();
   }
@@ -1589,8 +1615,8 @@ function initSearchPage(): void {
   const root = document.getElementById('search-page');
   if (!root) return;
   const spInput = document.getElementById('sp-input') as HTMLInputElement;
-  const spSuggestions = document.getElementById('sp-suggestions')!;
   const spStatus = document.getElementById('sp-status')!;
+  const spMessage = document.getElementById('sp-message')!;
   const spResults = document.getElementById('sp-results')!;
   const spChips = document.getElementById('sp-chips')!;
   const spView = document.getElementById('sp-view')!;
@@ -1607,94 +1633,30 @@ function initSearchPage(): void {
   ];
   let grouped = true;
   const urlMode = params.get('mode');
-  if (urlMode === 'grep' || urlMode === 'standard') setMode('grep');
+  if (urlMode === 'pattern' || urlMode === 'grep' || urlMode === 'standard') setMode('grep');
   else if (urlMode === 'smart' || urlMode === 'keyword' || urlMode === 'semantic' || urlMode === 'vector')
     setMode('smart');
   spInput.value = params.get('q') || '';
-
-  type PageSuggestion = { label: string; description: string } & (
-    { chip: Chip } | { command: (typeof COMMANDS)[number] }
-  );
-  let pageSuggestions: PageSuggestion[] = [];
-  let activeSuggestion = -1;
-  let suggestionsDismissed = false;
 
   const tokenAtCaret = () => {
     const caret = spInput.selectionStart;
     if (caret === null || spInput.selectionEnd !== caret) return null;
     const value = spInput.value;
-    const prefix = value.slice(0, caret).match(/(?:^|\s)([@#\/]\S*)$/)?.[1];
+    const prefix = pendingToken(value.slice(0, caret));
     if (!prefix) return null;
     const start = caret - prefix.length;
     const end = caret + (value.slice(caret).match(/^\S*/)?.[0].length ?? 0);
-    if (prefix.startsWith('/') && (value.slice(0, start).trim() || value.slice(end).trim())) {
-      return null;
-    }
     return { prefix, start, end };
   };
 
-  const suggestionsFor = (prefix: string): PageSuggestion[] => {
-    if (prefix.startsWith('/')) {
-      const fragment = prefix.toLowerCase();
-      return COMMANDS
-        .filter((c) => c.c.startsWith(fragment) && c.c !== '/md' && c.c !== '/sudo')
-        .map((c) => ({ label: c.c, description: c.d, command: c }));
-    }
-    return filterSuggestions(prefix)
-      .filter(({ chip }) => chip.kind !== 'external')
-      .map(({ chip, description }) => ({ label: chipLabel(chip), description, chip }));
-  };
+  const matchingFilters = (prefix: string) => filterSuggestions(prefix)
+    .map(({ chip }) => chip)
+    .filter(({ kind }) => kind !== 'external');
 
-  const dismissSuggestions = () => {
-    pageSuggestions = [];
-    activeSuggestion = -1;
-    spSuggestions.hidden = true;
-    spInput.setAttribute('aria-expanded', 'false');
-    spInput.removeAttribute('aria-activedescendant');
-  };
-
-  const selectSuggestion = (index: number, scroll = false) => {
-    const selected = spSuggestions.children[index] as HTMLElement | undefined;
-    if (!selected) return;
-    const previous = spSuggestions.querySelector('.active');
-    previous?.classList.remove('active');
-    previous?.setAttribute('aria-selected', 'false');
-    selected.classList.add('active');
-    selected.setAttribute('aria-selected', 'true');
-    spInput.setAttribute('aria-activedescendant', selected.id);
-    activeSuggestion = index;
-    if (scroll) {
-      const row = selected.getBoundingClientRect();
-      const list = spSuggestions.getBoundingClientRect();
-      if (row.top < list.top) spSuggestions.scrollTop += row.top - list.top;
-      if (row.bottom > list.bottom) spSuggestions.scrollTop += row.bottom - list.bottom;
-    }
-  };
-
-  const renderSuggestions = () => {
-    const token = !suggestionsDismissed && document.activeElement === spInput
-      ? tokenAtCaret()
-      : null;
-    const next = token ? suggestionsFor(token.prefix) : [];
-    if (!next.length) {
-      dismissSuggestions();
-      return;
-    }
-    const previous = pageSuggestions[activeSuggestion]?.label;
-    pageSuggestions = next;
-    spSuggestions.innerHTML = next.map((option, i) => `
-      <li class="sp-suggestion" id="sp-suggestion-${i}" role="option" aria-selected="false" data-suggestion="${i}">
-        <span class="sp-suggestion-label">${esc(option.label)}</span>
-        <span class="sp-suggestion-description">${esc(option.description)}</span>
-      </li>`).join('');
-    spSuggestions.hidden = false;
-    spInput.setAttribute('aria-expanded', 'true');
-    selectSuggestion(Math.max(0, next.findIndex((option) => option.label === previous)), true);
-  };
-
-  const refreshSuggestions = () => {
-    suggestionsDismissed = false;
-    renderSuggestions();
+  const removeToken = ({ start, end }: NonNullable<ReturnType<typeof tokenAtCaret>>) => {
+    const before = spInput.value.slice(0, start);
+    spInput.value = before + spInput.value.slice(end).trimStart();
+    spInput.setSelectionRange(before.length, before.length);
   };
 
   const paintChips = () => {
@@ -1715,13 +1677,14 @@ function initSearchPage(): void {
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
-    p.set('mode', searchMode === 'smart' ? 'semantic' : 'standard');
+    p.set('mode', searchMode === 'smart' ? 'semantic' : 'pattern');
     if (url.href !== location.href) history.replaceState(null, '', url);
   };
 
-  // grep.app-style facet rail: sections and tags with article counts,
-  // computed from the current result set; click to toggle the filter.
-  const paintFacets = (results: { entry: Entry }[]) => {
+  // Keep current result counts and retain the filter roster while a prefix is typed.
+  let facetResults: { entry: Entry }[] = [];
+  const paintFacets = (results = facetResults) => {
+    facetResults = results;
     const focused = spFacets.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset
       : null;
@@ -1737,21 +1700,33 @@ function initSearchPage(): void {
         docsByTag.get(t)!.add(doc);
       });
     });
-    const has = (kind: string, value: string) =>
+    const token = tokenAtCaret();
+    const matches = token ? matchingFilters(token.prefix) : [];
+    const matchingLabels = new Set(matches.map(chipLabel));
+    if (token) {
+      for (const section of INTERNAL_SCOPES) {
+        if (!docsBySection.has(section)) docsBySection.set(section, new Set());
+      }
+      for (const tag of knownTags()) {
+        if (!docsByTag.has(tag)) docsByTag.set(tag, new Set());
+      }
+    }
+    const has = (kind: Chip['kind'], value: string) =>
       pageChips.some((c) => c.kind === kind && c.value === value);
-    const row = (kind: 'scope' | 'tag', value: string, n: number) => {
+    const row = (kind: 'scope' | 'tag', value: string, count: number | undefined) => {
       const selected = has(kind, value);
-      return `<button type="button" class="sp-facet${selected ? ' active' : ''}" aria-pressed="${selected}"
+      const highlighted = matchingLabels.has(chipLabel({ kind, value }));
+      return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span><em>${n}</em></button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : `<em>${count}</em>`}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
-      .map(([s, d]) => row('scope', s, d.size))
+      .map(([s, d]) => row('scope', s, d.size || undefined))
       .join('');
     const tagRows = [...docsByTag.entries()]
       .sort((a, b) => b[1].size - a[1].size)
-      .map(([t, d]) => row('tag', t, d.size))
+      .map(([t, d]) => row('tag', t, d.size || undefined))
       .join('');
     spFacets.innerHTML =
       (secRows ? `<p>Section</p>${secRows}` : '') + (tagRows ? `<p>Tags</p>${tagRows}` : '');
@@ -1778,38 +1753,42 @@ function initSearchPage(): void {
     return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`).join('');
   };
 
+  const showMessage = (message: SearchMessage) => {
+    setSearchMessage(spMessage, message);
+    spStatus.textContent = '';
+    spResults.innerHTML = '';
+    spView.hidden = true;
+  };
+
   const paint = () => {
     if (!index) {
-      spStatus.textContent = 'Loading…';
+      showMessage(indexMessage());
       return;
     }
     const typed = spInput.value;
     const pending = searchMode === 'smart' ? tokenAtCaret() : null;
-    // Text search keeps the literal input, including @, # and /.
-    const text = pending && suggestionsFor(pending.prefix).length
+    // Pattern search leaves the input literal until a filter is committed.
+    const text = pending && (matchingFilters(pending.prefix).length || /^[@#]$/.test(pending.prefix))
       ? (typed.slice(0, pending.start) + typed.slice(pending.end)).trim()
       : typed.trim();
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     syncUrl(typed.trim());
-    const improving =
-      searchMode === 'smart' && modelState === 'loading'
-        ? ` · improving — ${Math.round(modelProgress * 100)}%`
-        : '';
+    const progress = statusText();
+    const improving = progress ? ` · ${progress}` : '';
 
     // ── grep mode: literal/regex matching over the original text ──
     if (searchMode === 'grep') {
       spView.hidden = true;
       if (!text) {
-        spStatus.textContent = 'Enter text or a pattern to search.';
-        spResults.innerHTML = '';
+        showMessage({ kind: 'notice', text: 'Enter a word, phrase, or pattern to search.' });
         paintFacets(filteredPool().map((entry) => ({ entry })));
         return;
       }
       const re = buildGrepRegex(text);
       if (!re) {
-        spStatus.textContent = 'Invalid regular expression.';
-        spResults.innerHTML = '';
+        showMessage(INVALID_REGEX);
+        paintFacets([]);
         return;
       }
       const hits = filteredPool()
@@ -1817,11 +1796,16 @@ function initSearchPage(): void {
         .filter((h) => h.count > 0)
         .sort((a, b) => b.count - a.count)
         .slice(0, 100);
+      paintFacets(hits);
+      if (hits.length === 0) {
+        showMessage(noResults(text));
+        return;
+      }
+      setSearchMessage(spMessage, null);
       const total = hits.reduce((a, h) => a + h.count, 0);
       spStatus.textContent = `${total} match${total === 1 ? '' : 'es'} in ${hits.length} section${
         hits.length === 1 ? '' : 's'
       }`;
-      paintFacets(hits);
       spResults.innerHTML = hits
         .map(
           (h) => `
@@ -1847,6 +1831,12 @@ function initSearchPage(): void {
     const regexes = termRegexes(qTerms);
     spView.hidden = results.length === 0;
     paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
+    const message = semanticMessage(results, text);
+    if (message?.kind === 'empty' || message?.kind === 'loading') {
+      showMessage(message);
+      return;
+    }
+    setSearchMessage(spMessage, message);
 
     const itemHTML = (r: Result, pct: number | null) => `
       <li class="sp-item">
@@ -1899,6 +1889,7 @@ function initSearchPage(): void {
       .join('');
   };
 
+  let debounce: ReturnType<typeof setTimeout>;
   spChips.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
     if (btn) {
@@ -1913,9 +1904,12 @@ function initSearchPage(): void {
     if (!btn) return;
     const kind = btn.dataset.kind as 'scope' | 'tag';
     const value = btn.dataset.value!;
+    const token = tokenAtCaret();
+    if (btn.classList.contains('prefix-match') && token) removeToken(token);
     const at = pageChips.findIndex((c) => c.kind === kind && c.value === value);
     if (at !== -1) pageChips.splice(at, 1);
     else pageChips.push({ kind, value });
+    clearTimeout(debounce);
     paintChips();
     paint();
   });
@@ -1932,58 +1926,26 @@ function initSearchPage(): void {
   spModes.innerHTML = modeBarHTML();
   wireModeBar(spModes, paint);
 
-  let debounce: ReturnType<typeof setTimeout>;
-  const acceptSuggestion = (index: number): boolean => {
-    const suggestion = pageSuggestions[index];
+  const commitFilter = (exactOnly: boolean): boolean => {
     const token = tokenAtCaret();
-    if (!suggestion || !token) return false;
-    const before = spInput.value.slice(0, token.start);
-    spInput.value = before + spInput.value.slice(token.end).trimStart();
-    spInput.setSelectionRange(before.length, before.length);
-    dismissSuggestions();
-    clearTimeout(debounce);
-
-    if ('chip' in suggestion) {
-      const chip = suggestion.chip;
-      if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
-        pageChips.push(chip);
-      }
-    } else if (suggestion.label === '/standard' || suggestion.label === '/semantic') {
-      setMode(suggestion.label === '/standard' ? 'grep' : 'smart');
-    } else {
-      const action = suggestion.command.make();
-      if (action.kind === 'run') action.run();
+    if (!token) return false;
+    const matches = matchingFilters(token.prefix);
+    const exact = matches.find((chip) => chipLabel(chip) === token.prefix.toLowerCase());
+    const chip = exact ?? (!exactOnly && matches.length === 1 ? matches[0] : undefined);
+    if (!chip) return false;
+    if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
+      pageChips.push(chip);
     }
+    removeToken(token);
+    clearTimeout(debounce);
     paintChips();
     paint();
-    spInput.focus();
     return true;
   };
 
-  const completeSuggestion = (): boolean => {
-    const suggestion = pageSuggestions[activeSuggestion];
-    if (!suggestion || 'chip' in suggestion) return acceptSuggestion(activeSuggestion);
-    if (spInput.value.trim() === suggestion.label) return false;
-    spInput.value = suggestion.label;
-    spInput.setSelectionRange(suggestion.label.length, suggestion.label.length);
-    refreshSuggestions();
-    clearTimeout(debounce);
-    paint();
-    return true;
-  };
-
-  const suggestionIndex = (event: Event) => {
-    const option = (event.target as HTMLElement).closest<HTMLElement>('[data-suggestion]');
-    return option ? Number(option.dataset.suggestion) : -1;
-  };
-  spSuggestions.addEventListener('pointerover', (e) => selectSuggestion(suggestionIndex(e)));
-  spSuggestions.addEventListener('mousedown', (e) => e.preventDefault());
-  spSuggestions.addEventListener('click', (e) => acceptSuggestion(suggestionIndex(e)));
-  spInput.addEventListener('focus', refreshSuggestions);
-  spInput.addEventListener('blur', dismissSuggestions);
-  spInput.addEventListener('click', refreshSuggestions);
+  spInput.addEventListener('click', () => paintFacets());
   const schedulePageSearch = () => {
-    refreshSuggestions();
+    paintFacets();
     clearTimeout(debounce);
     debounce = setTimeout(paint, 120);
   };
@@ -1992,39 +1954,18 @@ function initSearchPage(): void {
     if (!(e instanceof InputEvent && e.isComposing)) schedulePageSearch();
   });
   spInput.addEventListener('keyup', (e) => {
-    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) refreshSuggestions();
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) schedulePageSearch();
   });
   spInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!pageSuggestions.length) {
-        refreshSuggestions();
-        if (!pageSuggestions.length) return;
-        if (e.key === 'ArrowUp') selectSuggestion(pageSuggestions.length - 1, true);
-      } else {
-        const count = pageSuggestions.length;
-        const direction = e.key === 'ArrowDown' ? 1 : -1;
-        selectSuggestion((activeSuggestion + direction + count) % count, true);
-      }
-      e.preventDefault();
-    } else if (e.key === 'Tab' && !e.shiftKey) {
-      if (completeSuggestion()) e.preventDefault();
-    } else if (e.key === 'Enter') {
-      if (acceptSuggestion(activeSuggestion)) e.preventDefault();
+    if (e.key === 'Enter') {
+      if (commitFilter(false)) e.preventDefault();
       else {
         clearTimeout(debounce);
         paint();
       }
-    } else if (e.key === 'Escape' && pageSuggestions.length) {
-      e.preventDefault();
-      suggestionsDismissed = true;
-      dismissSuggestions();
     } else if (searchMode === 'smart' && e.key === ' ') {
-      const token = tokenAtCaret();
-      const exact = pageSuggestions.findIndex((option) =>
-        'chip' in option && option.label === token?.prefix.toLowerCase()
-      );
-      if (acceptSuggestion(exact)) e.preventDefault();
+      if (commitFilter(true)) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
       spInput.selectionStart === 0 &&
@@ -2040,10 +1981,8 @@ function initSearchPage(): void {
 
   paintChips();
   pageRepaint = paint;
-  void loadIndex().then(() => {
-    renderSuggestions();
-    paint();
-  });
+  paint();
+  void loadIndex().then(paint);
   spInput.focus();
 }
 initSearchPage();

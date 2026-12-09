@@ -5,24 +5,17 @@ import Base from "../layouts/Base.astro";
 <Base title="Search — Kaushik Reddy" description="Search everything on this site.">
   <section class="search-page" id="search-page">
     <h1>Search</h1>
-    <div class="sp-searchbox">
-      <div class="sp-inputrow" id="sp-inputrow">
-        <span class="sp-chips" id="sp-chips"></span>
-        <input
-          class="sp-input"
-          id="sp-input"
-          type="text"
-          role="combobox"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Search, or type @, #, or /"
-          aria-label="Search"
-          aria-autocomplete="list"
-          aria-controls="sp-suggestions"
-          aria-expanded="false"
-        />
-      </div>
-      <ul class="sp-suggestions" id="sp-suggestions" role="listbox" aria-label="Search suggestions" hidden></ul>
+    <div class="sp-inputrow" id="sp-inputrow">
+      <span class="sp-chips" id="sp-chips"></span>
+      <input
+        class="sp-input"
+        id="sp-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search, or filter with @ or #"
+        aria-label="Search"
+      />
     </div>
     <div id="sp-modes"></div>
     <p class="sp-status">
@@ -36,7 +29,10 @@ import Base from "../layouts/Base.astro";
     </p>
     <div class="sp-layout">
       <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
-      <ul class="sp-results" id="sp-results"></ul>
+      <div class="sp-main">
+        <p class="search-message" id="sp-message" role="status" hidden></p>
+        <ul class="sp-results" id="sp-results"></ul>
+      </div>
     </div>
   </section>
 </Base>
