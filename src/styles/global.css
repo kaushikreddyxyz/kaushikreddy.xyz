@@ -561,20 +561,30 @@ a:hover {
   margin: 1.2rem 0;
 }
 
-/* Opt-in prose comparisons for ?prose=light and ?prose=airy. */
+/* Opt-in prose comparisons. */
 :root[data-prose-preview] :is(.home-bio, .blog-entry p),
 :root[data-prose-preview] .post-content > :where(p, ul, ol, blockquote, dl) {
   font-weight: 375;
 }
 
-:root[data-prose-preview="airy"] .home-bio,
-:root[data-prose-preview="airy"] .post-content > :where(p, ul, ol, dl) {
+:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .home-bio,
+:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .post-content > :where(p, ul, ol, dl) {
   color: #454545;
 }
 
-:root[data-prose-preview="airy"] .post-content > :where(p, ul, ol, blockquote, dl) {
+:root:is([data-prose-preview="airy"], [data-prose-preview="tall"]) .post-content > :where(p, ul, ol, blockquote, dl) {
   font-size: 1.2rem;
   line-height: 1.5;
+}
+
+/* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
+:root[data-prose-preview="tall"] .post-content > p:not(:has(img)) {
+  --prose-stretch: 1.07;
+  width: calc(100% * var(--prose-stretch));
+  font-size: calc(1.2rem * var(--prose-stretch));
+  line-height: 1.8rem;
+  transform: scaleX(calc(1 / var(--prose-stretch)));
+  transform-origin: left;
 }
 
 /* Use the Medium cut for inline emphasis. */
