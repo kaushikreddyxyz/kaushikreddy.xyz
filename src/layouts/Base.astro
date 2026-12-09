@@ -23,6 +23,12 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      const prosePreview = new URLSearchParams(location.search).get("prose");
+      if (prosePreview === "light" || prosePreview === "airy") {
+        document.documentElement.dataset.prosePreview = prosePreview;
+      }
+    </script>
     <meta name="description" content={description} />
     <link
       rel="search"

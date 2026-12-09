@@ -561,6 +561,22 @@ a:hover {
   margin: 1.2rem 0;
 }
 
+/* Opt-in prose comparisons for ?prose=light and ?prose=airy. */
+:root[data-prose-preview] :is(.home-bio, .blog-entry p),
+:root[data-prose-preview] .post-content > :where(p, ul, ol, blockquote, dl) {
+  font-weight: 375;
+}
+
+:root[data-prose-preview="airy"] .home-bio,
+:root[data-prose-preview="airy"] .post-content > :where(p, ul, ol, dl) {
+  color: #454545;
+}
+
+:root[data-prose-preview="airy"] .post-content > :where(p, ul, ol, blockquote, dl) {
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
 /* Use the Medium cut for inline emphasis. */
 .post-content strong,
 .post-content b {
