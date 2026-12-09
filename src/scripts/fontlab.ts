@@ -27,7 +27,7 @@ const FACES: Face[] = [
 ];
 
 const SAME = 'Same as prose';
-const PROSE_DEFAULT = 'PP Fragment Sans';
+const DEFAULT_SANS = 'PP Fragment Sans';
 
 interface Role {
   key: 'prose' | 'heading' | 'subheading' | 'ui' | 'mono';
@@ -45,7 +45,7 @@ const ROLES: Role[] = [
     label: 'Prose',
     cssVar: '--prose-font',
     kinds: ['serif', 'sans'],
-    def: PROSE_DEFAULT,
+    def: DEFAULT_SANS,
     sample: 'The quick brown fox jumps over the lazy dog.',
   },
   {
@@ -69,7 +69,7 @@ const ROLES: Role[] = [
     label: 'UI',
     cssVar: '--font',
     kinds: ['sans'],
-    def: 'Supreme',
+    def: DEFAULT_SANS,
     sample: 'Notes · Blog · Research — Feb 7, 2026',
   },
   {
@@ -147,7 +147,7 @@ function roleHTML(role: Role, choice: Choice): string {
     ...FACES.filter((f) => role.kinds.includes(f.kind)).map((f) => f.name),
   ];
   const pickedStack =
-    picked === SAME ? stackFor(choice['prose'] || PROSE_DEFAULT) : stackFor(picked);
+    picked === SAME ? stackFor(choice['prose'] || DEFAULT_SANS) : stackFor(picked);
   return `<div class="fontlab-group" data-role="${role.key}">
     <p>${role.label}</p>
     <select aria-label="${role.label} font">
@@ -167,7 +167,7 @@ function hweightHTML(choice: Choice): string {
   const picked = choice['hweight'] || HW_DEFAULT;
   const headingPick = choice['heading'] || 'Suisse Works';
   const stack =
-    headingPick === SAME ? stackFor(choice['prose'] || PROSE_DEFAULT) : stackFor(headingPick);
+    headingPick === SAME ? stackFor(choice['prose'] || DEFAULT_SANS) : stackFor(headingPick);
   const weight = picked === HW_DEFAULT ? '400' : picked;
   return `<div class="fontlab-group" data-role="hweight">
     <p>Heading weight</p>

@@ -8,8 +8,9 @@
   --accent-pop: #ff563f;
   --border: #e7e7e7;
   --code-bg: #eef4f1;
-  --font: "Supreme", -apple-system, system-ui, sans-serif;
-  --prose-font: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
+  --sans: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
+  --font: var(--sans);
+  --prose-font: var(--sans);
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
   --subheading: "PP Fragment Glare", var(--serif);
@@ -46,6 +47,13 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
 }
 
 /* Hash targets land below the fixed bar */
@@ -1043,8 +1051,6 @@ a:hover {
 
 .sidebar-title {
   font-family: var(--font);
-  /* no small-caps: Suisse Intl has no true small-cap glyphs and the
-     browser-synthesized ones look cheap */
   font-size: 1.02rem;
   /* Regular cut — the title must never read as bold */
   font-weight: 400;
@@ -1142,8 +1148,6 @@ a:hover {
 }
 
 .sidebar-item.active .sidebar-label {
-  /* the section currently in view: green + semibold (600 is a real
-     Suisse Intl cut — the site-wide ban is on true Bold 700) */
   color: var(--accent);
   font-weight: 600;
 }
@@ -1730,7 +1734,6 @@ a:hover {
   background: none;
   border: none;
   border-radius: 0.3rem;
-  font-family: var(--mono);
   font-size: 0.74rem;
   line-height: 1;
   color: var(--muted);
