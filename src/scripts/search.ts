@@ -6,22 +6,18 @@
 //   2. cloud — /api/rerank (a bge-reranker-base cross-encoder on
 //      Workers AI) rescores the lexical top candidates ~200ms later and
 //      reorders the list in place;
-//   3. local — ONLY if the cloud stage fails (quota, outage): the
-//      ~7.7MB int8 Model2Vec model downloads and the on-device semantic
-//      blend takes over. On a healthy day a visitor downloads zero
-//      model bytes.
+//   3. local — when the cloud stage is unavailable or lexical retrieval
+//      returns no candidates, the ~7.7MB int8 Model2Vec model gives us
+//      on-device semantic retrieval.
 //
-// Confidence rings show CALIBRATED similarity: the index carries the
-// corpus's own cross-document (lo) and same-document (hi) cosine
-// anchors, and scores map linearly between them — so weak queries show
-// genuinely low numbers instead of "best hit = 100".
+// Semantic results sort by calibrated similarity. Indicators show each
+// scored result's share of the relevance among the visible matches.
 //
 // Filters are committed chips (Zen-browser style): typing "@" or "#"
 // offers completions, and only a SELECTED completion becomes a chip
 // that stratifies the search — otherwise @/# text is treated as plain
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
-import { toast } from './toast';
 import { copyText } from './copy-core';
 import { MCP_URL, FEEDBACK_FORM_URL, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
 
@@ -52,9 +48,7 @@ let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let indexPromise: Promise<void> | null = null;
 
-// Search MODES (not rankings): smart (embedding + rerank), keyword
-// (BM25), grep (literal/regex). Shared by the palette and /search page,
-// persisted, and switched via grep.app-style icons in the bar itself.
+// Both search surfaces share semantic and literal/regex modes.
 type SearchMode = 'smart' | 'grep';
 let searchMode: SearchMode = 'smart';
 try {
@@ -67,6 +61,7 @@ function setMode(m: SearchMode): void {
   try {
     localStorage.setItem('search-mode', m);
   } catch {}
+  paintModeBars();
 }
 
 const grepOpts = { regex: false, case: false, word: false };
@@ -80,15 +75,6 @@ function buildGrepRegex(text: string): RegExp | null {
     return null;
   }
 }
-
-// In-bar mode icons, both pre-existing SVGs used verbatim: semantic is
-// svgrepo.com/svg/371155/cluster (a vector/embedding graph), standard is
-// the VS Code codicon search.svg. Neither resembles the ".*" regex option
-// shown inside grep mode, so mode toggles can't be confused with options.
-const ICON_SEMANTIC =
-  '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M14 12c-0.372 0.011-0.716 0.121-1.008 0.305l-2.212-2.155c0.434-0.547 0.708-1.239 0.74-1.993l1.57-0.157c0.225 0.556 0.76 0.941 1.385 0.941 0.823 0 1.49-0.667 1.49-1.49s-0.667-1.49-1.49-1.49c-0.749 0-1.368 0.552-1.474 1.271l-1.591 0.128c-0.224-1.136-0.973-2.060-1.978-2.521l0.308-0.839h0.26c1.099-0.008 1.986-0.9 1.986-2 0-1.105-0.895-2-2-2s-2 0.895-2 2c0 0.742 0.404 1.39 1.004 1.735l-0.27 0.855c-0.227-0.054-0.487-0.084-0.754-0.084-0.83 0-1.59 0.296-2.181 0.789l-2.994-3.004c0.141-0.224 0.225-0.497 0.225-0.79 0-0.828-0.672-1.5-1.5-1.5s-1.5 0.672-1.5 1.5c0 0.823 0.663 1.492 1.484 1.5 0.281-0.001 0.544-0.079 0.767-0.214l2.993 3.004c-0.474 0.588-0.76 1.344-0.76 2.168 0 0.015 0 0.030 0 0.045-0 0.058-0 0.108-0 0.158l-0.66 0.11c-0.313-0.72-1.019-1.214-1.839-1.214-1.105 0-2 0.895-2 2s0.895 2 2 2c1.105 0 2-0.895 2-2 0-0.020-0-0.039-0.001-0.059l0.63-0.097c0.242 0.843 0.768 1.538 1.466 1.992l-0.556 1.188c-0.161-0.049-0.347-0.078-0.539-0.080-0.006-0-0.012-0-0.017-0-1.105 0-2 0.895-2 2s0.895 2 2 2c1.105 0 2-0.895 2-2 0-0.64-0.301-1.211-0.769-1.577l0.566-1.153c0.364 0.146 0.787 0.231 1.229 0.231 0.847 0 1.621-0.311 2.216-0.824l2.176 2.124c-0.25 0.33-0.4 0.748-0.4 1.2 0 1.105 0.895 2 2 2s2-0.895 2-2c0-1.105-0.895-2-2-2 0 0 0 0 0 0zM5 15c-0.552 0-1-0.448-1-1s0.448-1 1-1c0.552 0 1 0.448 1 1s-0.448 1-1 1zM8 10.5c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5c1.381 0 2.5 1.119 2.5 2.5s-1.119 2.5-2.5 2.5z"/></svg>';
-const ICON_GREP =
-  '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M10.0195 10.7266C9.06578 11.5217 7.83875 12 6.5 12C3.46243 12 1 9.53757 1 6.5C1 3.46243 3.46243 1 6.5 1C9.53757 1 12 3.46243 12 6.5C12 7.83875 11.5217 9.06578 10.7266 10.0195L13.8535 13.1464C14.0488 13.3417 14.0488 13.6583 13.8535 13.8536C13.6583 14.0488 13.3417 14.0488 13.1464 13.8536L10.0195 10.7266ZM11 6.5C11 4.01472 8.98528 2 6.5 2C4.01472 2 2 4.01472 2 6.5C2 8.98528 4.01472 11 6.5 11C8.98528 11 11 8.98528 11 6.5Z"/></svg>';
 
 // Palette icons, embedded verbatim from their sources: link-external is a
 // VS Code codicon; keycap glyphs are Lucide (corner-down-left, arrow-up,
@@ -111,29 +97,34 @@ function key(glyph: string): string {
 }
 
 function modeBarHTML(): string {
-  return `<span class="kbar-modes" role="group" aria-label="Search mode">
-    <button type="button" data-gopt="case" class="kbar-mode" title="Match case" aria-label="Match case">Aa</button>
-    <button type="button" data-gopt="word" class="kbar-mode" title="Whole words" aria-label="Whole words"><u>ab</u></button>
-    <button type="button" data-gopt="regex" class="kbar-mode" title="Regular expression" aria-label="Regular expression">.*</button>
-    <span class="kbar-mode-sep"></span>
-    <button type="button" data-mode="smart" class="kbar-mode" title="Use semantic search (/semantic)" aria-label="Semantic search">${ICON_SEMANTIC}</button>
-    <button type="button" data-mode="grep" class="kbar-mode" title="Use standard search (/standard)" aria-label="Standard search">${ICON_GREP}</button>
-  </span>`;
+  return `<div class="kbar-modes">
+    <span class="kbar-mode-group" role="group" aria-label="Search mode">
+      <button type="button" data-mode="smart" class="kbar-mode" title="Use semantic search (/semantic)">Semantic</button>
+      <button type="button" data-mode="grep" class="kbar-mode" title="Use text search (/standard)">Text</button>
+    </span>
+    <span class="kbar-options" role="group" aria-label="Text matching options" hidden>
+      <button type="button" data-gopt="case" class="kbar-mode" title="Match case">Case</button>
+      <button type="button" data-gopt="word" class="kbar-mode">Whole word</button>
+      <button type="button" data-gopt="regex" class="kbar-mode" title="Use a regular expression">Regex</button>
+    </span>
+  </div>`;
 }
 
-function wireModeBar(container: HTMLElement, onChange: () => void): () => void {
-  const paint = () => {
-    container.querySelectorAll('[data-mode]').forEach((b) => {
-      b.classList.toggle('active', (b as HTMLElement).dataset.mode === searchMode);
+function paintModeBars(): void {
+  document.querySelectorAll('.kbar-modes').forEach((container) => {
+    container.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === searchMode));
     });
-    container.querySelectorAll('[data-gopt]').forEach((b) => {
-      const k = (b as HTMLElement).dataset.gopt as keyof typeof grepOpts;
-      b.classList.toggle('active', grepOpts[k]);
-      (b as HTMLButtonElement).hidden = searchMode !== 'grep';
+    container.querySelectorAll<HTMLButtonElement>('[data-gopt]').forEach((button) => {
+      const key = button.dataset.gopt as keyof typeof grepOpts;
+      button.setAttribute('aria-pressed', String(grepOpts[key]));
     });
-    const sep = container.querySelector('.kbar-mode-sep') as HTMLElement | null;
-    if (sep) sep.hidden = searchMode !== 'grep';
-  };
+    const options = container.querySelector<HTMLElement>('.kbar-options');
+    if (options) options.hidden = searchMode !== 'grep';
+  });
+}
+
+function wireModeBar(container: HTMLElement, onChange: () => void): void {
   container.addEventListener('click', (e) => {
     const mb = (e.target as HTMLElement).closest('[data-mode]') as HTMLElement | null;
     const gb = (e.target as HTMLElement).closest('[data-gopt]') as HTMLElement | null;
@@ -141,26 +132,11 @@ function wireModeBar(container: HTMLElement, onChange: () => void): () => void {
     else if (gb) {
       const k = gb.dataset.gopt as keyof typeof grepOpts;
       grepOpts[k] = !grepOpts[k];
+      paintModeBars();
     } else return;
-    paint();
     onChange();
   });
-  paint();
-  return paint;
-}
-
-// Ghost-completion helpers: the highlighted suffix (plus its trailing
-// space) is not "typed" until accepted.
-function hasGhost(el: HTMLInputElement): boolean {
-  return (
-    el.selectionEnd === el.value.length &&
-    el.selectionStart !== null &&
-    (el.selectionStart ?? 0) > 0 && // select-all (e.g. restored query) is not a ghost
-    (el.selectionStart ?? 0) < (el.selectionEnd ?? 0)
-  );
-}
-function typedOf(el: HTMLInputElement): string {
-  return hasGhost(el) ? el.value.slice(0, el.selectionStart!) : el.value;
+  paintModeBars();
 }
 
 function decodeVec(e: Entry): Int8Array {
@@ -290,13 +266,18 @@ const RERANK_DEPTH = 30;
 const saveData = (navigator as any).connection?.saveData === true;
 let cloudState: 'ok' | 'failed' = 'ok';
 let cloudStrikes = 0; // network flakes are forgiven once; server errors fail hard
-let rerankTimer: ReturnType<typeof setTimeout> | undefined;
-let rerankCtl: AbortController | null = null;
-let rerankCache: { key: string; scores: number[] } | null = null;
 let pageRepaint: (() => void) | null = null; // /search page re-render hook
 
+type SearchSurface = 'palette' | 'page';
+interface RerankRequest {
+  key: string;
+  controller: AbortController;
+  scores?: number[];
+}
+const rerankRequests: Partial<Record<SearchSurface, RerankRequest>> = {};
+
 function rerankKey(text: string, scopes: string[], tags: string[]): string {
-  return `${text} ${scopes.join(',')} ${tags.join(',')}`;
+  return `${text}\u0000${scopes.join(',')}\u0000${tags.join(',')}`;
 }
 
 // Cloud is gone for this session: fall back to on-device ranking — the
@@ -309,13 +290,13 @@ function cloudFailed(hard: boolean): void {
   if (!saveData) loadModel();
 }
 
-function scheduleRerank(key: string, text: string, cands: Result[]): void {
-  clearTimeout(rerankTimer);
-  rerankTimer = setTimeout(() => {
-    rerankCtl?.abort();
-    const ctl = new AbortController();
-    rerankCtl = ctl;
-    const timer = setTimeout(() => ctl.abort('timeout'), 5000);
+function scheduleRerank(surface: SearchSurface, key: string, text: string, cands: Result[]): void {
+  rerankRequests[surface]?.controller.abort();
+  const controller = new AbortController();
+  const request: RerankRequest = { key, controller };
+  rerankRequests[surface] = request;
+  const delay = setTimeout(() => {
+    const timer = setTimeout(() => controller.abort('timeout'), 5000);
     fetch('/api/rerank', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -325,48 +306,64 @@ function scheduleRerank(key: string, text: string, cands: Result[]): void {
           (r) => `${r.entry.t}${r.entry.h ? ' › ' + r.entry.h : ''}\n${r.entry.o.slice(0, 1500)}`
         ),
       }),
-      signal: ctl.signal,
+      signal: controller.signal,
     })
       .then(async (res) => {
+        if (controller.signal.aborted) return;
         if (!res.ok) return cloudFailed(true);
         const j = await res.json();
-        if (!Array.isArray(j.scores)) return cloudFailed(true);
+        if (controller.signal.aborted) return;
+        if (
+          !Array.isArray(j.scores) ||
+          j.scores.length !== cands.length ||
+          !j.scores.every((score: unknown) => typeof score === 'number' && score >= 0 && score <= 1)
+        ) {
+          return cloudFailed(true);
+        }
         cloudStrikes = 0;
-        rerankCache = { key, scores: j.scores };
-        if (open) render();
-        pageRepaint?.();
+        request.scores = j.scores;
+        if (surface === 'page') pageRepaint?.();
+        else if (open) render();
       })
       .catch(() => {
         // aborts by a newer query are not failures; timeouts and network
         // errors are (soft — two strikes before falling back)
-        if (!ctl.signal.aborted || ctl.signal.reason === 'timeout') cloudFailed(false);
+        if (rerankRequests[surface] !== request) return;
+        delete rerankRequests[surface];
+        if (!controller.signal.aborted || controller.signal.reason === 'timeout') cloudFailed(false);
       })
       .finally(() => clearTimeout(timer));
   }, 220);
+  controller.signal.addEventListener('abort', () => clearTimeout(delay), { once: true });
 }
 
 // Entry point for palette + /search page: lexical results now, upgraded
 // in place by whichever better ranker is available — cached cloud scores,
 // or the local semantic blend once the fallback model is ready.
-function smartResults(text: string, scopes: string[], tags: string[], limit: number): Result[] {
+function smartResults(surface: SearchSurface, text: string, scopes: string[], tags: string[], limit: number): Result[] {
   const cloudable =
     searchMode === 'smart' && cloudState === 'ok' && modelState !== 'ready' && !!text;
   if (!cloudable) return runSearch(text, scopes, tags, limit);
   const cands = runSearch(text, scopes, tags, Math.max(limit, RERANK_DEPTH));
+  if (!cands.length) {
+    // The cross-encoder can only rerank candidates. Try local retrieval
+    // for queries with no keyword match, without sending an empty request.
+    if (!saveData && runSearch('', scopes, tags, 1).length) loadModel();
+    return [];
+  }
   const head = cands.slice(0, RERANK_DEPTH);
   const tail = cands.slice(RERANK_DEPTH);
   const key = rerankKey(text, scopes, tags);
-  if (rerankCache?.key !== key) {
-    scheduleRerank(key, text, head);
-    return cands.slice(0, limit); // lexical order until scores land
-  }
-  const scores = rerankCache.scores;
+  const request = rerankRequests[surface];
+  if (request?.key !== key) scheduleRerank(surface, key, text, head);
+  const scores = request?.key === key ? request.scores : undefined;
+  if (!scores) return cands.slice(0, limit); // lexical order until scores land
   // Cross-encoder sigmoids run conservative (a clearly-relevant pair can
   // score ~0.5): sqrt stretches them toward the cosine-confidence scale
-  // the banners/rings were calibrated for, without changing the order.
+  // the weak-match thresholds were calibrated for, without changing the order.
   const ranked = head
-    .map((r, i) => ({ ...r, score: scores[i] ?? 0, conf: Math.sqrt(scores[i] ?? 0) }))
-    .sort((a, b) => b.score - a.score);
+    .map((r, i) => ({ ...r, conf: Math.sqrt(scores[i]) }))
+    .sort(compareResults);
   return [...ranked, ...tail].slice(0, limit);
 }
 
@@ -438,25 +435,26 @@ function pendingToken(raw: string): string | null {
   return last.startsWith('@') || last.startsWith('#') ? last : null;
 }
 
-// Best completion for a pending filter token ("@n" -> "@notes").
-function bestCompletion(pending: string): { token: string; chip: Chip } | null {
+function filterSuggestions(pending: string): { chip: Chip; description: string }[] {
   const part = pending.slice(1).toLowerCase();
   if (pending.startsWith('@')) {
-    const scope = INTERNAL_SCOPES.find((s) => s.startsWith(part));
-    if (scope) return { token: `@${scope}`, chip: { kind: 'scope', value: scope } };
-    const ext = Object.keys(EXTERNAL).find((k) => k.startsWith(part));
-    if (ext) return { token: `@${ext}`, chip: { kind: 'external', value: ext } };
-    return null;
+    return [
+      ...INTERNAL_SCOPES.map((value) => ({
+        chip: { kind: 'scope' as const, value },
+        description: `Search ${value} only`,
+      })),
+      ...Object.entries(EXTERNAL).map(([value, destination]) => ({
+        chip: { kind: 'external' as const, value },
+        description: destination.search
+          ? `Search my ${destination.name}`
+          : `Open my ${destination.name}`,
+      })),
+    ].filter(({ chip }) => chip.value.startsWith(part));
   }
-  const tag = knownTags().find((t) => t.startsWith(part));
-  return tag ? { token: `#${tag}`, chip: { kind: 'tag', value: tag } } : null;
-}
-
-// Inline completion for slash commands ("/ra" -> "/random").
-function bestCommand(raw: string): string | null {
-  if (!raw.startsWith('/') || /\s/.test(raw)) return null;
-  const cmd = COMMANDS.find((c) => c.c.startsWith(raw.toLowerCase()));
-  return cmd && cmd.c.length > raw.length ? cmd.c : null;
+  return knownTags().filter((value) => value.startsWith(part)).map((value) => ({
+    chip: { kind: 'tag', value },
+    description: 'Filter by tag',
+  }));
 }
 
 function sectionOf(e: Entry): string {
@@ -580,6 +578,13 @@ interface Result {
   conf: number | null; // calibrated absolute confidence, null if lexical-only
 }
 
+function compareResults(a: Result, b: Result): number {
+  if (a.conf === null && b.conf === null) return b.score - a.score;
+  if (a.conf === null) return 1;
+  if (b.conf === null) return -1;
+  return b.conf - a.conf || b.score - a.score;
+}
+
 function runSearch(text: string, scopes: string[], tags: string[], limit = 5): Result[] {
   if (!index) return [];
   let pool = index.entries;
@@ -590,7 +595,7 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
     const seen = new Set<string>();
     return pool
       .filter((e) => {
-        const key = `${e.t}::${e.h || ''}`;
+        const key = e.u;
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -603,7 +608,7 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   const lex = bm25(pool, qTerms);
   const maxLex = Math.max(...lex, 1e-6);
 
-  let ranked: { e: Entry; score: number; cos: number | null }[];
+  let ranked: Result[];
   if (model && modelState === 'ready' && searchMode === 'smart') {
     const qv = embed(model, text);
     const sem = pool.map((e) => {
@@ -621,26 +626,22 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
       let s = 0.62 * Math.max(0, sem[i] / maxSem) + 0.28 * (lex[i] / maxLex);
       if (qTerms.length >= 2 && e.x.includes(phrase)) s += 0.1;
       if (qTerms.some((t) => e.t.toLowerCase().includes(t))) s += 0.06;
-      return { e, score: s, cos: sem[i] };
+      return { entry: e, score: s, conf: calibrate(sem[i]) };
     });
   } else {
     ranked = pool
-      .map((e, i) => ({ e, score: lex[i] / maxLex, cos: null }))
+      .map((e, i) => ({ entry: e, score: lex[i] / maxLex, conf: null }))
       .filter((r) => r.score > 0);
   }
 
-  ranked.sort((a, b) => b.score - a.score);
+  ranked.sort(compareResults);
   const seen = new Set<string>();
   const out: Result[] = [];
   for (const r of ranked) {
-    const key = `${r.e.t}::${r.e.h || ''}`;
+    const key = r.entry.u;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({
-      entry: r.e,
-      score: r.score,
-      conf: r.cos !== null ? calibrate(r.cos) : null,
-    });
+    out.push(r);
     if (out.length === limit) break;
   }
   return out;
@@ -652,6 +653,7 @@ function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
   if (text) p.set('q', text);
   if (scopes.length) p.set('in', scopes.join(','));
   if (tags.length) p.set('tags', tags.join(','));
+  p.set('mode', searchMode === 'grep' ? 'standard' : 'semantic');
   return `/search/?${p.toString()}`;
 }
 
@@ -661,16 +663,16 @@ function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
 // sigil into the input, which opens that grammar's full menu (all scopes,
 // all tags, all commands).
 const MACROS = [
-  { sigil: '@', d: 'Filter and navigate by location' },
+  { sigil: '@', d: 'Search a section or profile' },
   { sigil: '#', d: 'Filter by tag' },
-  { sigil: '/', d: 'Commands and macros' },
+  { sigil: '/', d: 'Run a command' },
 ];
 
 type Row =
   | { kind: 'nav'; u: string }
   | { kind: 'external'; url: string }
   | { kind: 'commit'; chip: Chip }
-  | { kind: 'run'; run: () => void; keep?: boolean };
+  | { kind: 'run'; run: () => void; keep?: boolean; command?: string };
 
 // BibTeX for the current page (title/date/url are already in the DOM).
 function copyBibtex(): void {
@@ -750,7 +752,7 @@ function openCalBooking(): void {
   }, 3500);
 }
 
-const COMMANDS: { c: string; d: string; make: () => Row }[] = [
+const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }> }[] = [
   {
     c: '/chat',
     d: 'Book a time to chat with me.',
@@ -881,15 +883,17 @@ let chipsEl: HTMLSpanElement;
 let open = false;
 let active = 0;
 let current: Row[] = [];
-// Un-executed query text survives close/reopen (chips do not); it comes
-// back selected so one keystroke replaces it.
+let renderedQuery = '';
+let previousFocus: HTMLElement | null = null;
+let previousOverflow = '';
+// An unfinished query comes back selected so one keystroke replaces it.
 let lastQuery = '';
 let executed = false;
-let paletteModeRepaint: (() => void) | null = null;
+let paletteChangedMode = false;
 
 function switchPaletteMode(m: SearchMode): void {
+  paletteChangedMode ||= m !== searchMode;
   setMode(m);
-  paletteModeRepaint?.();
   if (input) {
     input.value = lastQuery;
     render();
@@ -902,47 +906,27 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function boldTerms(snippet: string, qTerms: string[]): string {
-  let html = esc(snippet);
-  for (const t of qTerms) {
-    if (t.length < 2) continue;
-    html = html.replace(
-      new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'),
-      '<b>$1</b>'
-    );
-  }
-  return html;
+function matchIndicator(pct: number | null): string {
+  if (pct === null) return '';
+  const label = `${pct}% share of relevance among scored results`;
+  return `<span class="kbar-conf" role="img" aria-label="${label}" title="${label}">${pct}%</span>`;
 }
 
-function ring(pct: number): string {
-  const r = 11;
-  const C = 2 * Math.PI * r;
-  // Unit-circle convention: the arc starts at (0,1) — 12 o'clock — and
-  // fills counterclockwise. SVG dashes run clockwise from 3 o'clock, so
-  // mirror across x (start → 9 o'clock, direction → CCW) then rotate +90°
-  // (9 o'clock → 12 o'clock, direction preserved).
-  return `<span class="kbar-conf" title="${pct}% of confidence across these results">
-    <svg viewBox="0 0 26 26" aria-label="confidence share ${pct}%">
-      <circle class="ring-bg" cx="13" cy="13" r="${r}"></circle>
-      <circle class="ring-fg" cx="13" cy="13" r="${r}"
-        stroke-dasharray="${((pct / 100) * C).toFixed(2)} ${C.toFixed(2)}"
-        transform="rotate(90 13 13) translate(26 0) scale(-1 1)"></circle>
-      <text class="ring-num" x="13" y="16" text-anchor="middle">${pct}</text>
-    </svg>
-  </span>`;
-}
-
-// Shares with the ≤1% noise floor applied: prune, then redistribute so
-// the displayed numbers always sum to exactly 100.
-function pruneShares(confs: number[]): { keep: boolean[]; pcts: number[] } {
-  let pcts = shares(confs);
-  const keep = pcts.map((p) => p > 1);
-  if (keep.some((k) => !k)) {
-    const kept = shares(confs.filter((_, i) => keep[i]));
-    let j = 0;
-    pcts = confs.map((_, i) => (keep[i] ? kept[j++] : 0));
-  }
-  return { keep, pcts };
+// Only scored matches contribute to shares. Omit the ≤1% noise floor,
+// then redistribute shares across the scored matches that are visible.
+function resultShares<T>(rows: T[], confidenceOf: (row: T) => number | null): { row: T; pct: number | null }[] {
+  const confidence = rows.map(confidenceOf);
+  const scored = confidence.filter((conf) => conf !== null);
+  const sharesBeforePruning = shares(scored);
+  const kept = shares(scored.filter((_, index) => sharesBeforePruning[index] > 1));
+  const visible: { row: T; pct: number | null }[] = [];
+  let scoreIndex = 0;
+  let shareIndex = 0;
+  rows.forEach((row, index) => {
+    if (confidence[index] === null) visible.push({ row, pct: null });
+    else if (sharesBeforePruning[scoreIndex++] > 1) visible.push({ row, pct: kept[shareIndex++] });
+  });
+  return visible;
 }
 
 // Distribute confidence across the shown results so the numbers sum to
@@ -991,16 +975,18 @@ function buildUI(): void {
       <div class="kbar-inputrow">
         <span class="kbar-chiprow"></span>
         <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Search — try #tag, @location, /macros to filter options" aria-label="Search" />
-        ${modeBarHTML()}
+               placeholder="Search, or type @, #, or /" aria-label="Search"
+               role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="kbar-results" />
       </div>
+      ${modeBarHTML()}
       <div class="kbar-status" aria-live="polite"></div>
       <div class="kbar-banner" hidden></div>
-      <ul class="kbar-results" role="listbox"></ul>
+      <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-hints">
         <span>Select ${key(K_UP)}${key(K_DOWN)}</span>
         <span>Open ${key(K_RETURN)}</span>
-        <span>Filter ${key(K_TAB)}</span>
+        <span>Complete ${key(K_TAB)}</span>
         <span>Close ${key('esc')}</span>
       </div>
     </div>`;
@@ -1014,9 +1000,9 @@ function buildUI(): void {
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
   });
-  paletteModeRepaint = wireModeBar(overlay.querySelector('.kbar-modes') as HTMLElement, () => {
+  wireModeBar(overlay.querySelector('.kbar-modes') as HTMLElement, () => {
+    paletteChangedMode = true;
     render();
-    input.focus();
   });
   chipsEl.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
@@ -1027,102 +1013,63 @@ function buildUI(): void {
       input.focus();
     }
   });
-  const commitPending = (): boolean => {
-    const typed = typedOf(input);
-    const pending = pendingToken(typed);
-    const best = pending ? bestCompletion(pending) : null;
-    if (!best) return false;
-    addChip(best.chip);
-    const parts = typed.split(/\s+/);
-    parts.pop();
-    input.value = parts.join(' ') + (parts.length ? ' ' : '');
-    renderChips();
-    render();
-    return true;
-  };
-
-  // Collapse a highlighted ghost completion (used by slash commands).
-  const acceptGhost = (): boolean => {
-    if (
-      input.selectionEnd === input.value.length &&
-      input.selectionStart !== null &&
-      input.selectionStart < (input.selectionEnd ?? 0)
-    ) {
-      input.setSelectionRange(input.value.length, input.value.length);
-      render();
-      return true;
-    }
-    return false;
-  };
-
-  let deb: ReturnType<typeof setTimeout>;
-  let deleting = false;
-  input.addEventListener('input', () => {
-    // Inline autocomplete (Zen-style): fill the rest of the best filter
-    // completion and keep it selected, so typing replaces it and Tab
-    // accepts it. Suppressed while deleting.
-    // The ghost always ends with a trailing space, so the completed token
-    // stays highlighted "until the last second" and accepting it reads as
-    // a finished word.
-    if (!deleting && input.selectionStart === input.value.length) {
-      const pending = pendingToken(input.value);
-      const cmdFull = bestCommand(input.value);
-      if (pending && pending.length > 1) {
-        const best = bestCompletion(pending);
-        if (best && best.token.length >= pending.length && best.token.startsWith(pending)) {
-          const base = input.value;
-          input.value = base + best.token.slice(pending.length) + ' ';
-          input.setSelectionRange(base.length, input.value.length);
-        }
-      } else if (cmdFull && input.value.length > 1) {
-        const base = input.value;
-        input.value = cmdFull + ' ';
-        input.setSelectionRange(base.length, input.value.length);
-      }
-    }
-    deleting = false;
-    clearTimeout(deb);
-    deb = setTimeout(render, 90);
+  input.addEventListener('input', (e) => {
+    if (!(e as InputEvent).isComposing) render();
   });
-  const move = (dir: 1 | -1) => {
-    const n = list.children.length;
-    if (n) {
-      active = (active + (dir === 1 ? 1 : n - 1)) % n;
-      paintActive();
-    }
+  input.addEventListener('compositionend', render);
+
+  const rowIndex = (e: MouseEvent): number => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+    return row ? Number(row.id.slice('kbar-opt-'.length)) : -1;
   };
+  list.addEventListener('mousemove', (e) => {
+    const i = rowIndex(e);
+    if (i < 0 || i === active) return;
+    active = i;
+    paintActive();
+  });
+  list.addEventListener('mousedown', (e) => {
+    if (rowIndex(e) >= 0) e.preventDefault();
+  });
+  list.addEventListener('click', (e) => {
+    const row = current[rowIndex(e)];
+    if (row) activateRow(row, e.metaKey || e.ctrlKey);
+  });
+
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.isComposing) return;
+    const selected = current[active];
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && current.length) {
       e.preventDefault();
-      move(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter' && current[active]) {
-      activateRow(current[active], e.metaKey || e.ctrlKey);
-    } else if (e.key === 'Tab') {
-      // Command ghost: Tab accepts the completion text (Enter then runs).
-      if (input.value.startsWith('/') && acceptGhost()) {
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      active = (active + step + current.length) % current.length;
+      paintActive(true);
+    } else if (e.key === 'Enter' && selected) {
+      e.preventDefault();
+      activateRow(selected, e.metaKey || e.ctrlKey);
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      if (selected?.kind === 'commit') {
         e.preventDefault();
-      } else if (commitPending()) {
+        activateRow(selected, false);
+      } else if (
+        selected?.kind === 'run' &&
+        selected.command &&
+        input.value.trim() !== selected.command
+      ) {
         e.preventDefault();
-      } else {
-        const firstCommit = current.findIndex((r) => r.kind === 'commit');
-        if (firstCommit !== -1) {
-          e.preventDefault();
-          activateRow(
-            current[active]?.kind === 'commit' ? current[active] : current[firstCommit],
-            false
-          );
-        }
+        input.value = selected.command;
+        render();
       }
-    } else if (e.key === ' ') {
-      // Space is equivalent to Tab whenever a completion is highlighted,
-      // and also commits a filter typed out verbatim ("@blog" + space).
-      if (input.value.startsWith('/') && acceptGhost()) {
+    } else if (
+      e.key === ' ' &&
+      input.selectionStart === input.value.length &&
+      input.selectionEnd === input.value.length
+    ) {
+      const exact = pendingToken(input.value)?.toLowerCase();
+      const row = current.find((r) => r.kind === 'commit' && chipLabel(r.chip) === exact);
+      if (row) {
         e.preventDefault();
-      } else {
-        const pending = pendingToken(typedOf(input));
-        const exact = pending && bestCompletion(pending)?.token === pending;
-        if ((hasGhost(input) || exact) && commitPending()) e.preventDefault();
+        activateRow(row, false);
       }
     } else if (
       e.key === 'Backspace' &&
@@ -1134,6 +1081,22 @@ function buildUI(): void {
       chips.pop();
       renderChips();
       render();
+    }
+  });
+
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const focusable = Array.from(overlay!.querySelectorAll<HTMLElement>(
+      'input, button:not(:disabled)'
+    )).filter((el) => !el.closest('[hidden]'));
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && e.target === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && e.target === last) {
+      e.preventDefault();
+      first?.focus();
     }
   });
 }
@@ -1151,13 +1114,8 @@ function activateRow(row: Row, newTab: boolean): void {
   }
   if (row.kind === 'commit') {
     addChip(row.chip);
-    // Remove the pending token from the input. Work from typedOf (not the
-    // raw value): a highlighted ghost adds a trailing space, and splitting
-    // that yields an empty last element — pop() would remove it instead of
-    // the token, leaving "@notes" duplicated next to its own chip.
-    const parts = typedOf(input).split(/\s+/).filter(Boolean);
-    parts.pop();
-    input.value = parts.join(' ') + (parts.length ? ' ' : '');
+    const pending = pendingToken(input.value);
+    if (pending) input.value = input.value.slice(0, -pending.length);
     renderChips();
     render();
     input.focus();
@@ -1177,7 +1135,7 @@ function activateRow(row: Row, newTab: boolean): void {
   executed = true;
   lastQuery = '';
   chips = [];
-  if (newTab) window.open(row.u, '_blank');
+  if (newTab) window.open(row.u, '_blank', 'noopener');
   else {
     const [path] = row.u.split('#');
     location.assign(row.u);
@@ -1186,19 +1144,16 @@ function activateRow(row: Row, newTab: boolean): void {
   closePalette();
 }
 
-// Rows are matched by their kbar-opt-N id, not child position: the list
-// also holds non-row <li>s (section labels, empty states) that must never
-// shift the row↔index correspondence.
-function paintActive(): void {
-  list.querySelectorAll<HTMLElement>('li[id^="kbar-opt-"]').forEach((li) => {
-    const i = Number(li.id.slice('kbar-opt-'.length));
-    li.classList.toggle('active', i === active);
-    li.setAttribute('aria-selected', i === active ? 'true' : 'false');
+function paintActive(scroll = false): void {
+  const selected = list.querySelector<HTMLElement>(`#kbar-opt-${active}`);
+  list.querySelectorAll<HTMLElement>('[role="option"]').forEach((li) => {
+    li.classList.toggle('active', li === selected);
+    li.setAttribute('aria-selected', String(li === selected));
   });
-  (list.querySelector(`#kbar-opt-${active}`) as HTMLElement | null)?.scrollIntoView({
-    block: 'nearest',
-  });
-  input.setAttribute('aria-activedescendant', `kbar-opt-${active}`);
+  input.setAttribute('aria-expanded', String(!!selected));
+  if (selected) input.setAttribute('aria-activedescendant', selected.id);
+  else input.removeAttribute('aria-activedescendant');
+  if (scroll) selected?.scrollIntoView({ block: 'nearest' });
 }
 
 // Search should just work — the only state worth narrating is the one
@@ -1250,27 +1205,46 @@ function rowHTML(
     </li>`;
 }
 
+function rowKey(row: Row | undefined): string | undefined {
+  switch (row?.kind) {
+    case 'commit': return chipLabel(row.chip);
+    case 'nav': return row.u;
+    case 'external': return row.url;
+    case 'run': return row.command;
+  }
+}
+
 function render(): void {
-  const raw = typedOf(input);
+  const raw = input.value;
   const pending = pendingToken(raw);
+  const suggestions = pending ? filterSuggestions(pending) : [];
   // Text = everything typed except a filter-in-progress; uncommitted @/#
   // tokens elsewhere are treated as plain text.
-  const text = (pending ? raw.slice(0, raw.length - pending.length) : raw)
-    .replace(/[@#]/g, ' ')
-    .trim();
+  const text = (searchMode === 'smart' && pending && (suggestions.length || pending === '@' || pending === '#')
+    ? raw.slice(0, -pending.length)
+    : raw).trim();
   const scopes = chips.filter((c) => c.kind === 'scope').map((c) => c.value);
   const tags = chips.filter((c) => c.kind === 'tag').map((c) => c.value);
   const externalChip = chips.find((c) => c.kind === 'external');
 
-  active = 0;
+  const selectedKey = renderedQuery === raw ? rowKey(current[active]) : undefined;
+  renderedQuery = raw;
   const rows: Row[] = [];
   const html: string[] = [];
+  const showRows = () => {
+    const selected = selectedKey ? rows.findIndex((row) => rowKey(row) === selectedKey) : -1;
+    current = rows;
+    active = Math.max(0, selected);
+    list.innerHTML = html.join('');
+    if (selected < 0) list.scrollTop = 0;
+    paintActive(selected >= 0);
+  };
 
   // slash-command mode
   if (raw.startsWith('/') && !/\s/.test(raw.trim())) {
     const part = raw.trim().toLowerCase();
     COMMANDS.filter((c) => c.c.startsWith(part)).forEach((c) => {
-      rows.push(c.make());
+      rows.push({ ...c.make(), command: c.c });
       html.push(
         rowHTML(
           rows.length - 1,
@@ -1281,58 +1255,27 @@ function render(): void {
       );
     });
     if (rows.length) {
-      current = rows;
-      list.innerHTML = html.join('');
       statusEl.textContent = 'Commands';
       setBanner(null);
-      wireRows();
-      paintActive();
+      showRows();
       return;
     }
   }
 
   // completion suggestions for a filter being typed
-  if (pending) {
-    if (pending.startsWith('@')) {
-      const part = pending.slice(1).toLowerCase();
-      const cands = [
-        ...INTERNAL_SCOPES.map((s) => ({
-          chip: { kind: 'scope', value: s } as Chip,
-          d: `Search ${s} only`,
-        })),
-        ...Object.entries(EXTERNAL).map(([k, v]) => ({
-          chip: { kind: 'external', value: k } as Chip,
-          d: v.search ? `Search my ${v.name}` : `Open my ${v.name}`,
-        })),
-      ].filter((x) => x.chip.value.startsWith(part));
-      cands.slice(0, 7).forEach((x) => {
-        rows.push({ kind: 'commit', chip: x.chip });
-        html.push(
-          rowHTML(
-            rows.length - 1,
-            `<span class="kbar-cmd">${esc(chipLabel(x.chip))}</span>`,
-            esc(x.d),
-            key(K_TAB)
-          )
-        );
-      });
-    } else {
-      const part = pending.slice(1).toLowerCase();
-      knownTags()
-        .filter((t) => t.startsWith(part))
-        .slice(0, 7)
-        .forEach((t) => {
-          rows.push({ kind: 'commit', chip: { kind: 'tag', value: t } });
-          html.push(
-            rowHTML(
-              rows.length - 1,
-              `<span class="kbar-cmd">#${esc(t)}</span>`,
-              'Filter by tag',
-              key(K_TAB)
-            )
-          );
-        });
-    }
+  suggestions.forEach(({ chip, description }) => {
+    rows.push({ kind: 'commit', chip });
+    html.push(
+      rowHTML(
+        rows.length - 1,
+        `<span class="kbar-cmd">${esc(chipLabel(chip))}</span>`,
+        esc(description),
+        key(K_TAB)
+      )
+    );
+  });
+  if (!index && pending?.startsWith('#') && !text) {
+    html.push('<li class="kbar-empty" role="presentation">Loading tags…</li>');
   }
 
   // external chip: action row using the free text
@@ -1377,12 +1320,11 @@ function render(): void {
   } else if (!externalChip && (text || scopes.length || tags.length)) {
     if (!index) {
       html.push('<li class="kbar-empty">Loading index…</li>');
-      loadIndex().then(() => open && render());
     } else if (searchMode === 'grep' && text) {
       // grep mode in the palette: literal/regex matches, ranked by count
       const re = buildGrepRegex(text);
       if (!re) {
-        setBanner('Invalid pattern.');
+        setBanner('Invalid regular expression.');
       } else {
         setBanner(null);
         let pool = index.entries;
@@ -1410,7 +1352,7 @@ function render(): void {
           );
         });
         if (hits.length) {
-          rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) + '&mode=grep' });
+          rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) });
           html.push(
             `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
                See all matches for “${esc(text)}” <span class="kbar-more-arrow">→</span>
@@ -1419,18 +1361,25 @@ function render(): void {
         }
       }
     } else {
-      const results = smartResults(text, scopes, tags, 5);
-      const qTerms = terms(text);
+      const sections = new Set<string>();
+      const results = smartResults('palette', text, scopes, tags, RERANK_DEPTH)
+        .filter(({ entry }) => {
+          const section = `${entry.u.split('#')[0]}\u0000${entry.h ?? ''}`;
+          if (sections.has(section)) return false;
+          sections.add(section);
+          return true;
+        })
+        .slice(0, 5);
+      const regexes = termRegexes(terms(text));
       if (results.length === 0 && rows.length === 0) {
         html.push(`<li class="kbar-empty">No matches for “${esc(raw.trim())}”.</li>`);
       }
       // No-BS tiers: if nothing on the site genuinely associates with the
       // query, say so plainly instead of dressing up noise; borderline
       // matches get an explicit "weak" banner.
-      const semantic = results.length > 0 && results[0].conf !== null;
-      const topConf = semantic ? (results[0].conf as number) : 1;
-      const noMatch = semantic && topConf < 0.22;
-      weak = semantic && !noMatch && topConf < 0.35;
+      const topConf = results[0]?.conf ?? null;
+      const noMatch = topConf !== null && topConf < 0.22;
+      weak = topConf !== null && !noMatch && topConf < 0.35;
       if (noMatch) {
         setBanner(
           `Nothing on this site really matches <b>“${esc(text)}”</b> — no result associates strongly.`
@@ -1465,21 +1414,15 @@ function render(): void {
 
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
-      let shown = noMatch ? [] : results;
-      let pcts: number[] = [];
-      if (semantic && shown.length) {
-        const pruned = pruneShares(shown.map((r) => r.conf as number));
-        shown = shown.filter((_, i) => pruned.keep[i]);
-        pcts = pruned.pcts.filter((p) => p > 0);
-      }
-      shown.forEach((r, ri) => {
+      const shown = noMatch ? [] : resultShares(results, (r) => r.conf);
+      shown.forEach(({ row: r, pct }) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
           rowHTML(
             rows.length - 1,
             esc(r.entry.t),
-            boldTerms(r.entry.s, qTerms),
-            semantic ? ring(pcts[ri]) : '',
+            markMatches(r.entry.s, regexes),
+            matchIndicator(pct),
             r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
           )
         );
@@ -1513,12 +1456,9 @@ function render(): void {
     }
   }
 
-  current = rows;
-  list.innerHTML = html.join('');
   statusEl.textContent = statusText();
   if (!raw.trim() && chips.length === 0) setBanner(null);
-  wireRows();
-  paintActive();
+  showRows();
 }
 
 function setBanner(msg: string | null): void {
@@ -1530,18 +1470,6 @@ function setBanner(msg: string | null): void {
   } else {
     banner.hidden = true;
   }
-}
-
-function wireRows(): void {
-  list.querySelectorAll<HTMLElement>('li[id^="kbar-opt-"]').forEach((li) => {
-    const i = Number(li.id.slice('kbar-opt-'.length));
-    li.addEventListener('mouseenter', () => {
-      active = i;
-      paintActive();
-    });
-    li.addEventListener('mousedown', (e) => e.preventDefault());
-    li.addEventListener('click', () => current[i] && activateRow(current[i], false));
-  });
 }
 
 // ── arrival flash ──
@@ -1570,7 +1498,10 @@ try {
 // ── open/close & shortcuts ──
 
 function openPalette(): void {
+  if (open) return;
   buildUI();
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  previousOverflow = document.body.style.overflow;
   open = true;
   executed = false;
   overlay!.classList.add('open');
@@ -1582,18 +1513,26 @@ function openPalette(): void {
   render();
   input.focus();
   if (input.value) input.select();
-  loadIndex();
+  if (!index) loadIndex().then(() => { if (open && index) render(); });
 }
 
 function closePalette(): void {
-  if (!overlay) return;
-  if (!executed) lastQuery = typedOf(input);
+  if (!overlay || !open) return;
+  if (!executed) lastQuery = input.value;
+  const restoreFocus = overlay.contains(document.activeElement);
   open = false;
   overlay.classList.remove('open');
-  document.body.style.overflow = '';
+  document.body.style.overflow = previousOverflow;
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+  if (restoreFocus && previousFocus?.isConnected) previousFocus.focus();
+  previousFocus = null;
+  if (paletteChangedMode) pageRepaint?.();
+  paletteChangedMode = false;
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
   const t = e.target as HTMLElement;
   const typing =
     t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -1602,10 +1541,14 @@ document.addEventListener('keydown', (e) => {
     open ? closePalette() : openPalette();
   } else if (e.key === '/' && !typing && !open) {
     e.preventDefault();
-    // On the search page, "/" focuses the page's own search bar.
     const sp = document.getElementById('sp-input') as HTMLInputElement | null;
-    if (sp) sp.focus();
-    else openPalette();
+    if (sp) {
+      sp.focus();
+      if (!sp.value) {
+        sp.value = '/';
+        sp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    } else openPalette();
   } else if (e.key === 'Escape' && open) {
     closePalette();
   }
@@ -1646,6 +1589,7 @@ function initSearchPage(): void {
   const root = document.getElementById('search-page');
   if (!root) return;
   const spInput = document.getElementById('sp-input') as HTMLInputElement;
+  const spSuggestions = document.getElementById('sp-suggestions')!;
   const spStatus = document.getElementById('sp-status')!;
   const spResults = document.getElementById('sp-results')!;
   const spChips = document.getElementById('sp-chips')!;
@@ -1668,34 +1612,119 @@ function initSearchPage(): void {
     setMode('smart');
   spInput.value = params.get('q') || '';
 
-  const pageCompletion = (pending: string): { token: string; chip: Chip } | null => {
-    const best = bestCompletion(pending);
-    return best && best.chip.kind !== 'external' ? best : null;
+  type PageSuggestion = { label: string; description: string } & (
+    { chip: Chip } | { command: (typeof COMMANDS)[number] }
+  );
+  let pageSuggestions: PageSuggestion[] = [];
+  let activeSuggestion = -1;
+  let suggestionsDismissed = false;
+
+  const tokenAtCaret = () => {
+    const caret = spInput.selectionStart;
+    if (caret === null || spInput.selectionEnd !== caret) return null;
+    const value = spInput.value;
+    const prefix = value.slice(0, caret).match(/(?:^|\s)([@#\/]\S*)$/)?.[1];
+    if (!prefix) return null;
+    const start = caret - prefix.length;
+    const end = caret + (value.slice(caret).match(/^\S*/)?.[0].length ?? 0);
+    if (prefix.startsWith('/') && (value.slice(0, start).trim() || value.slice(end).trim())) {
+      return null;
+    }
+    return { prefix, start, end };
+  };
+
+  const suggestionsFor = (prefix: string): PageSuggestion[] => {
+    if (prefix.startsWith('/')) {
+      const fragment = prefix.toLowerCase();
+      return COMMANDS
+        .filter((c) => c.c.startsWith(fragment) && c.c !== '/md' && c.c !== '/sudo')
+        .map((c) => ({ label: c.c, description: c.d, command: c }));
+    }
+    return filterSuggestions(prefix)
+      .filter(({ chip }) => chip.kind !== 'external')
+      .map(({ chip, description }) => ({ label: chipLabel(chip), description, chip }));
+  };
+
+  const dismissSuggestions = () => {
+    pageSuggestions = [];
+    activeSuggestion = -1;
+    spSuggestions.hidden = true;
+    spInput.setAttribute('aria-expanded', 'false');
+    spInput.removeAttribute('aria-activedescendant');
+  };
+
+  const selectSuggestion = (index: number, scroll = false) => {
+    const selected = spSuggestions.children[index] as HTMLElement | undefined;
+    if (!selected) return;
+    const previous = spSuggestions.querySelector('.active');
+    previous?.classList.remove('active');
+    previous?.setAttribute('aria-selected', 'false');
+    selected.classList.add('active');
+    selected.setAttribute('aria-selected', 'true');
+    spInput.setAttribute('aria-activedescendant', selected.id);
+    activeSuggestion = index;
+    if (scroll) {
+      const row = selected.getBoundingClientRect();
+      const list = spSuggestions.getBoundingClientRect();
+      if (row.top < list.top) spSuggestions.scrollTop += row.top - list.top;
+      if (row.bottom > list.bottom) spSuggestions.scrollTop += row.bottom - list.bottom;
+    }
+  };
+
+  const renderSuggestions = () => {
+    const token = !suggestionsDismissed && document.activeElement === spInput
+      ? tokenAtCaret()
+      : null;
+    const next = token ? suggestionsFor(token.prefix) : [];
+    if (!next.length) {
+      dismissSuggestions();
+      return;
+    }
+    const previous = pageSuggestions[activeSuggestion]?.label;
+    pageSuggestions = next;
+    spSuggestions.innerHTML = next.map((option, i) => `
+      <li class="sp-suggestion" id="sp-suggestion-${i}" role="option" aria-selected="false" data-suggestion="${i}">
+        <span class="sp-suggestion-label">${esc(option.label)}</span>
+        <span class="sp-suggestion-description">${esc(option.description)}</span>
+      </li>`).join('');
+    spSuggestions.hidden = false;
+    spInput.setAttribute('aria-expanded', 'true');
+    selectSuggestion(Math.max(0, next.findIndex((option) => option.label === previous)), true);
+  };
+
+  const refreshSuggestions = () => {
+    suggestionsDismissed = false;
+    renderSuggestions();
   };
 
   const paintChips = () => {
     spChips.innerHTML = pageChips
       .map(
         (c, i) =>
-          `<span class="kbar-chip">${esc(chipLabel(c))}<button type="button" data-chip="${i}" aria-label="Remove">×</button></span>`
+          `<span class="kbar-chip">${esc(chipLabel(c))}<button type="button" data-chip="${i}" aria-label="Remove ${esc(chipLabel(c))}">×</button></span>`
       )
       .join('');
   };
 
   const syncUrl = (text: string) => {
-    const p = new URLSearchParams();
+    const url = new URL(location.href);
+    const p = url.searchParams;
+    for (const key of ['q', 'in', 'tags', 'mode']) p.delete(key);
     if (text) p.set('q', text);
     const sc = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
-    if (searchMode !== 'smart') p.set('mode', 'standard');
-    history.replaceState(null, '', `/search/${p.toString() ? '?' + p.toString() : ''}`);
+    p.set('mode', searchMode === 'smart' ? 'semantic' : 'standard');
+    if (url.href !== location.href) history.replaceState(null, '', url);
   };
 
   // grep.app-style facet rail: sections and tags with article counts,
   // computed from the current result set; click to toggle the filter.
   const paintFacets = (results: { entry: Entry }[]) => {
+    const focused = spFacets.contains(document.activeElement)
+      ? (document.activeElement as HTMLButtonElement).dataset
+      : null;
     const docsBySection = new Map<string, Set<string>>();
     const docsByTag = new Map<string, Set<string>>();
     results.forEach(({ entry }) => {
@@ -1710,10 +1739,12 @@ function initSearchPage(): void {
     });
     const has = (kind: string, value: string) =>
       pageChips.some((c) => c.kind === kind && c.value === value);
-    const row = (kind: 'scope' | 'tag', value: string, n: number) =>
-      `<button type="button" class="sp-facet${has(kind, value) ? ' active' : ''}"
+    const row = (kind: 'scope' | 'tag', value: string, n: number) => {
+      const selected = has(kind, value);
+      return `<button type="button" class="sp-facet${selected ? ' active' : ''}" aria-pressed="${selected}"
         data-kind="${kind}" data-value="${esc(value)}">
         <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span><em>${n}</em></button>`;
+    };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
       .map(([s, d]) => row('scope', s, d.size))
@@ -1724,6 +1755,11 @@ function initSearchPage(): void {
       .join('');
     spFacets.innerHTML =
       (secRows ? `<p>Section</p>${secRows}` : '') + (tagRows ? `<p>Tags</p>${tagRows}` : '');
+    if (focused) {
+      const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
+        .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
+      (next ?? spInput).focus({ preventScroll: true });
+    }
   };
 
   const filteredPool = (): Entry[] => {
@@ -1747,11 +1783,15 @@ function initSearchPage(): void {
       spStatus.textContent = 'Loading…';
       return;
     }
-    const typed = typedOf(spInput);
-    const text = typed.trim().replace(/[@#]\S*\s*$/, '').replace(/[@#]/g, ' ').trim();
+    const typed = spInput.value;
+    const pending = searchMode === 'smart' ? tokenAtCaret() : null;
+    // Text search keeps the literal input, including @, # and /.
+    const text = pending && suggestionsFor(pending.prefix).length
+      ? (typed.slice(0, pending.start) + typed.slice(pending.end)).trim()
+      : typed.trim();
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
-    syncUrl(text);
+    syncUrl(typed.trim());
     const improving =
       searchMode === 'smart' && modelState === 'loading'
         ? ` · improving — ${Math.round(modelProgress * 100)}%`
@@ -1761,14 +1801,14 @@ function initSearchPage(): void {
     if (searchMode === 'grep') {
       spView.hidden = true;
       if (!text) {
-        spStatus.textContent = 'Type a pattern to grep the whole site.';
+        spStatus.textContent = 'Enter text or a pattern to search.';
         spResults.innerHTML = '';
         paintFacets(filteredPool().map((entry) => ({ entry })));
         return;
       }
       const re = buildGrepRegex(text);
       if (!re) {
-        spStatus.textContent = 'Invalid pattern.';
+        spStatus.textContent = 'Invalid regular expression.';
         spResults.innerHTML = '';
         return;
       }
@@ -1800,12 +1840,13 @@ function initSearchPage(): void {
     }
 
     // ── smart / keyword modes ──
-    let results = smartResults(text, scopes, tags, 50);
-    results = results.filter((r) => r.conf === null || r.conf > 0.01);
+    const limit = !text && grouped ? index.entries.length : 50;
+    const results = smartResults('page', text, scopes, tags, limit)
+      .filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
     const regexes = termRegexes(qTerms);
     spView.hidden = results.length === 0;
-    paintFacets(results);
+    paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
 
     const itemHTML = (r: Result, pct: number | null) => `
       <li class="sp-item">
@@ -1815,54 +1856,36 @@ function initSearchPage(): void {
           }</span>
           ${text ? excerptHTML(r.entry.o, regexes, 2) : `<span class="sp-line">${esc(r.entry.s)}…</span>`}
         </a>
-        ${pct !== null ? ring(pct) : ''}
+        ${matchIndicator(pct)}
       </li>`;
 
     if (!grouped) {
-      let shown = results;
-      let pcts: number[] = [];
-      const sem = shown.length > 0 && shown[0].conf !== null;
-      if (sem) {
-        const pruned = pruneShares(shown.map((r) => r.conf as number));
-        shown = shown.filter((_, i) => pruned.keep[i]);
-        pcts = pruned.pcts.filter((p) => p > 0);
-      }
+      const shown = resultShares(results, (r) => r.conf);
       spStatus.textContent = `${shown.length} result${shown.length === 1 ? '' : 's'}` + improving;
-      spResults.innerHTML = shown.map((r, i) => itemHTML(r, sem ? pcts[i] : null)).join('');
+      spResults.innerHTML = shown.map(({ row, pct }) => itemHTML(row, pct)).join('');
       return;
     }
-    const groups = new Map<string, { title: string; best: Result; n: number; score: number }>();
+    const groups = new Map<string, { best: Result; n: number }>();
     results.forEach((r) => {
       const doc = r.entry.u.split('#')[0];
       const g = groups.get(doc);
-      if (!g) groups.set(doc, { title: r.entry.t, best: r, n: 1, score: r.score });
-      else {
-        g.n++;
-        if (r.score > g.score) {
-          g.score = r.score;
-          g.best = r;
-        }
-      }
+      if (g) g.n++;
+      else groups.set(doc, { best: r, n: 1 });
     });
-    let arr = [...groups.entries()].sort((a, b) => b[1].score - a[1].score);
-    let pcts: number[] = [];
-    const sem = arr.length > 0 && arr[0][1].best.conf !== null;
-    if (sem) {
-      const pruned = pruneShares(arr.map(([, g]) => g.best.conf as number));
-      arr = arr.filter((_, i) => pruned.keep[i]);
-      pcts = pruned.pcts.filter((p) => p > 0);
-    }
-    const matches = arr.reduce((a, [, g]) => a + g.n, 0);
+    // The first matching section is already the best-ranked one for its article.
+    const shown = resultShares([...groups], ([, group]) => group.best.conf);
+    const matches = shown.reduce((a, { row: [, g] }) => a + g.n, 0);
+    const label = text ? 'article' : 'page';
     spStatus.textContent =
-      `${arr.length} article${arr.length === 1 ? '' : 's'}` +
-      (matches > arr.length ? ` · ${matches} matches` : '') +
+      `${shown.length} ${label}${shown.length === 1 ? '' : 's'}` +
+      (text && matches > shown.length ? ` · ${matches} matches` : '') +
       improving;
-    spResults.innerHTML = arr
+    spResults.innerHTML = shown
       .map(
-        ([doc, g], i) => `
+        ({ row: [doc, g], pct }) => `
         <li class="sp-item">
           <a href="${esc(text ? g.best.entry.u : doc)}">
-            <span class="kbar-title">${esc(g.title)}</span>
+            <span class="kbar-title">${esc(g.best.entry.t)}</span>
             ${
               text
                 ? excerptHTML(g.best.entry.o, regexes, 2)
@@ -1870,7 +1893,7 @@ function initSearchPage(): void {
             }
           </a>
           ${g.n > 1 && text ? `<span class="sp-count">${g.n} matches</span>` : ''}
-          ${sem ? ring(pcts[i]) : ''}
+          ${matchIndicator(pct)}
         </li>`
       )
       .join('');
@@ -1900,55 +1923,108 @@ function initSearchPage(): void {
     const btn = (e.target as HTMLElement).closest('[data-view]') as HTMLElement | null;
     if (!btn) return;
     grouped = btn.dataset.view === 'grouped';
-    spView.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    spView.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
     paint();
   });
   spModes.innerHTML = modeBarHTML();
   wireModeBar(spModes, paint);
 
-  const commitPagePending = (): boolean => {
-    const typed = typedOf(spInput);
-    const pending = pendingToken(typed);
-    const best = pending ? pageCompletion(pending) : null;
-    if (!best) return false;
-    if (!pageChips.some((c) => c.kind === best.chip.kind && c.value === best.chip.value))
-      pageChips.push(best.chip);
-    const parts = typed.split(/\s+/);
-    parts.pop();
-    spInput.value = parts.join(' ') + (parts.length ? ' ' : '');
+  let debounce: ReturnType<typeof setTimeout>;
+  const acceptSuggestion = (index: number): boolean => {
+    const suggestion = pageSuggestions[index];
+    const token = tokenAtCaret();
+    if (!suggestion || !token) return false;
+    const before = spInput.value.slice(0, token.start);
+    spInput.value = before + spInput.value.slice(token.end).trimStart();
+    spInput.setSelectionRange(before.length, before.length);
+    dismissSuggestions();
+    clearTimeout(debounce);
+
+    if ('chip' in suggestion) {
+      const chip = suggestion.chip;
+      if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
+        pageChips.push(chip);
+      }
+    } else if (suggestion.label === '/standard' || suggestion.label === '/semantic') {
+      setMode(suggestion.label === '/standard' ? 'grep' : 'smart');
+    } else {
+      const action = suggestion.command.make();
+      if (action.kind === 'run') action.run();
+    }
     paintChips();
+    paint();
+    spInput.focus();
+    return true;
+  };
+
+  const completeSuggestion = (): boolean => {
+    const suggestion = pageSuggestions[activeSuggestion];
+    if (!suggestion || 'chip' in suggestion) return acceptSuggestion(activeSuggestion);
+    if (spInput.value.trim() === suggestion.label) return false;
+    spInput.value = suggestion.label;
+    spInput.setSelectionRange(suggestion.label.length, suggestion.label.length);
+    refreshSuggestions();
+    clearTimeout(debounce);
     paint();
     return true;
   };
 
-  let deb: ReturnType<typeof setTimeout>;
-  let deleting = false;
-  spInput.addEventListener('input', () => {
-    // no ghost autocomplete in grep mode — patterns are literal text
-    if (searchMode !== 'grep' && !deleting && spInput.selectionStart === spInput.value.length) {
-      const pending = pendingToken(spInput.value);
-      if (pending && pending.length > 1) {
-        const best = pageCompletion(pending);
-        if (best && best.token.length >= pending.length && best.token.startsWith(pending)) {
-          const base = spInput.value;
-          spInput.value = base + best.token.slice(pending.length) + ' ';
-          spInput.setSelectionRange(base.length, spInput.value.length);
-        }
-      }
-    }
-    deleting = false;
-    clearTimeout(deb);
-    deb = setTimeout(paint, 120);
+  const suggestionIndex = (event: Event) => {
+    const option = (event.target as HTMLElement).closest<HTMLElement>('[data-suggestion]');
+    return option ? Number(option.dataset.suggestion) : -1;
+  };
+  spSuggestions.addEventListener('pointerover', (e) => selectSuggestion(suggestionIndex(e)));
+  spSuggestions.addEventListener('mousedown', (e) => e.preventDefault());
+  spSuggestions.addEventListener('click', (e) => acceptSuggestion(suggestionIndex(e)));
+  spInput.addEventListener('focus', refreshSuggestions);
+  spInput.addEventListener('blur', dismissSuggestions);
+  spInput.addEventListener('click', refreshSuggestions);
+  const schedulePageSearch = () => {
+    refreshSuggestions();
+    clearTimeout(debounce);
+    debounce = setTimeout(paint, 120);
+  };
+  spInput.addEventListener('compositionend', schedulePageSearch);
+  spInput.addEventListener('input', (e) => {
+    if (!(e instanceof InputEvent && e.isComposing)) schedulePageSearch();
+  });
+  spInput.addEventListener('keyup', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) refreshSuggestions();
   });
   spInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Backspace' || e.key === 'Delete') deleting = true;
-    if (searchMode === 'grep') return;
-    if (e.key === 'Tab') {
-      if (commitPagePending()) e.preventDefault();
-    } else if (e.key === ' ') {
-      const pending = pendingToken(typedOf(spInput));
-      const exact = pending && pageCompletion(pending)?.token === pending;
-      if ((hasGhost(spInput) || exact) && commitPagePending()) e.preventDefault();
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!pageSuggestions.length) {
+        refreshSuggestions();
+        if (!pageSuggestions.length) return;
+        if (e.key === 'ArrowUp') selectSuggestion(pageSuggestions.length - 1, true);
+      } else {
+        const count = pageSuggestions.length;
+        const direction = e.key === 'ArrowDown' ? 1 : -1;
+        selectSuggestion((activeSuggestion + direction + count) % count, true);
+      }
+      e.preventDefault();
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      if (completeSuggestion()) e.preventDefault();
+    } else if (e.key === 'Enter') {
+      if (acceptSuggestion(activeSuggestion)) e.preventDefault();
+      else {
+        clearTimeout(debounce);
+        paint();
+      }
+    } else if (e.key === 'Escape' && pageSuggestions.length) {
+      e.preventDefault();
+      suggestionsDismissed = true;
+      dismissSuggestions();
+    } else if (searchMode === 'smart' && e.key === ' ') {
+      const token = tokenAtCaret();
+      const exact = pageSuggestions.findIndex((option) =>
+        'chip' in option && option.label === token?.prefix.toLowerCase()
+      );
+      if (acceptSuggestion(exact)) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
       spInput.selectionStart === 0 &&
@@ -1964,7 +2040,10 @@ function initSearchPage(): void {
 
   paintChips();
   pageRepaint = paint;
-  Promise.resolve(loadIndex()).then(paint);
+  void loadIndex().then(() => {
+    renderSuggestions();
+    paint();
+  });
   spInput.focus();
 }
 initSearchPage();

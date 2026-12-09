@@ -10,6 +10,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Hover-expand long sidenotes (desktop) with mobile footnote fallback
 - Left sticky outline rail with active section highlighting and next-heading progress
 - Figure utilities with captions, alignment, and easy size control
+- Search from the keyboard palette or the full search page. Type `@` for
+  sections, `#` for tags, or `/` for commands. Switch to **Text** for literal,
+  case-sensitive, whole-word, or regex matching.
 
 ## Run Locally
 

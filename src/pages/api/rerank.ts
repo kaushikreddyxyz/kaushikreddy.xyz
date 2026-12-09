@@ -34,15 +34,24 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!ai) return json({ error: 'AI binding unavailable' }, 503);
 
   try {
-    const out = await ai.run('@cf/baai/bge-reranker-base', { query, contexts });
+    const out = await ai.run('@cf/baai/bge-reranker-base', { query, contexts, top_k: contexts.length });
     // The model returns results ranked best-first; re-align scores to the
     // input order so the client can zip them with its candidate list.
-    const scores = new Array(contexts.length).fill(0);
+    const scores = new Array<number | null>(contexts.length).fill(null);
     for (const r of out?.response ?? []) {
       const i = typeof r.index === 'number' ? r.index : r.id;
-      if (typeof i === 'number' && i >= 0 && i < scores.length) scores[i] = r.score ?? 0;
+      if (Number.isInteger(i) && i >= 0 && i < scores.length && Number.isFinite(r.score)) {
+        scores[i] = r.score;
+      }
     }
-    return json({ scores });
+    if (!scores.every((score) => score !== null)) {
+      return json({ error: 'incomplete rerank response' }, 502);
+    }
+    // Accept either normalized relevance or logits from the provider.
+    const normalized = scores.every((score) => score >= 0 && score <= 1)
+      ? scores
+      : scores.map((score) => 1 / (1 + Math.exp(-score)));
+    return json({ scores: normalized });
   } catch {
     return json({ error: 'rerank failed' }, 502);
   }
