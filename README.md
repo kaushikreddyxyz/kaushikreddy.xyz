@@ -20,6 +20,9 @@ npm run dev
 
 Then open `http://localhost:4321/`.
 
+For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
+`PPFragment-GlareVariable.ttf` into `public/fonts/`.
+
 Build:
 
 ```bash

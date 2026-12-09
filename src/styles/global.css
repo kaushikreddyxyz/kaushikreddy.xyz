@@ -9,9 +9,10 @@
   --border: #e7e7e7;
   --code-bg: #eef4f1;
   --font: "Supreme", -apple-system, system-ui, sans-serif;
-  --prose-font: "Suisse Intl", -apple-system, system-ui, sans-serif;
+  --prose-font: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
+  --subheading: "PP Fragment Glare", var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
   /* One ink for everything — body text matches headings. */
   --prose: #353535;
@@ -58,13 +59,16 @@ body {
 
 /* ── Headings ── */
 
-h1,
+h1 {
+  font-family: var(--heading);
+}
+
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-family: var(--heading);
+  font-family: var(--subheading);
 }
 
 /* ── Layout ── */
@@ -410,7 +414,6 @@ a:hover {
 }
 
 .blog-entry h2 {
-  font-family: var(--prose-font);
   font-size: 1.15rem;
   font-weight: 500;
   margin: 0;
@@ -522,9 +525,7 @@ a:hover {
   color: var(--text);
 }
 
-/* All headers are Suisse Works in the Regular cut — never bold. Size
-   and dark ink carry the hierarchy. --hw is unset in production — it
-   exists so the font lab can preview other weights live. */
+/* Size carries the hierarchy. The font lab can preview other weights via --hw. */
 .post-content h2 {
   font-size: 2rem;
   font-weight: var(--hw, 400);
@@ -552,9 +553,7 @@ a:hover {
   margin: 1.2rem 0;
 }
 
-/* Bold prose uses the Medium cut (500), not Bold (700): with Suisse
-   Works, 700 inline emphasis outweighs the headings and shouts. Dark
-   ink against the gray body carries the emphasis instead. */
+/* Use the Medium cut for inline emphasis. */
 .post-content strong,
 .post-content b {
   font-weight: 500;
@@ -1847,6 +1846,8 @@ a:hover {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.14);
   padding: 0.8rem 1rem 0.9rem;
   width: 230px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   font-family: var(--font);
   font-size: 0.85rem;
 }

@@ -1,3 +1,21 @@
+/* ── PP Fragment ── prose and subheadings ── */
+
+@font-face {
+  font-family: "PP Fragment Sans";
+  src: url("/fonts/PPFragment-SansVariable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PP Fragment Glare";
+  src: url("/fonts/PPFragment-GlareVariable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── Suisse Intl Mono ── code ── */
 
 @font-face {

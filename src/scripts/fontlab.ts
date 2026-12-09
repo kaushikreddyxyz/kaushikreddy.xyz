@@ -1,7 +1,6 @@
 // Font A/B lab: Cmd/Ctrl+Shift+F (or ?fonts, or the /fonts command).
-// Fine-grained per-role control: prose, headings, UI, and code each get
-// their own typeface, applied live via the CSS tokens (--serif,
-// --heading, --font, --mono) and persisted until Reset.
+// Prose, titles, subheadings, UI, and code each get a typeface,
+// applied live via CSS custom properties and persisted until Reset.
 
 interface Face {
   name: string;
@@ -11,10 +10,12 @@ interface Face {
 
 const FACES: Face[] = [
   { name: 'Suisse Works', stack: '"Suisse Works", Georgia, serif', kind: 'serif' },
+  { name: 'PP Fragment Glare', stack: '"PP Fragment Glare", "Suisse Works", Georgia, serif', kind: 'serif' },
   { name: 'Gambetta', stack: '"Gambetta", Georgia, serif', kind: 'serif' },
   { name: 'Sentient', stack: '"Sentient", Georgia, serif', kind: 'serif' },
   { name: 'Erode', stack: '"Erode", Georgia, serif', kind: 'serif' },
   { name: 'Suisse Intl', stack: '"Suisse Intl", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'PP Fragment Sans', stack: '"PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'General Sans', stack: '"General Sans", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'Switzer', stack: '"Switzer", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'Satoshi', stack: '"Satoshi", -apple-system, system-ui, sans-serif', kind: 'sans' },
@@ -26,9 +27,10 @@ const FACES: Face[] = [
 ];
 
 const SAME = 'Same as prose';
+const PROSE_DEFAULT = 'PP Fragment Sans';
 
 interface Role {
-  key: 'prose' | 'heading' | 'ui' | 'mono';
+  key: 'prose' | 'heading' | 'subheading' | 'ui' | 'mono';
   label: string;
   cssVar: string;
   kinds: ('serif' | 'sans' | 'mono')[];
@@ -43,16 +45,24 @@ const ROLES: Role[] = [
     label: 'Prose',
     cssVar: '--prose-font',
     kinds: ['serif', 'sans'],
-    def: 'Suisse Intl',
+    def: PROSE_DEFAULT,
     sample: 'The quick brown fox jumps over the lazy dog.',
   },
   {
     key: 'heading',
-    label: 'Headings',
+    label: 'Titles',
     cssVar: '--heading',
     kinds: ['serif', 'sans'],
     def: 'Suisse Works',
     sample: 'Localizing Factual Recall',
+  },
+  {
+    key: 'subheading',
+    label: 'Subheadings',
+    cssVar: '--subheading',
+    kinds: ['serif', 'sans'],
+    def: 'PP Fragment Glare',
+    sample: 'Experimental setup',
   },
   {
     key: 'ui',
@@ -90,7 +100,8 @@ const HWEIGHTS: [string, string][] = [
 // (all headers Suisse Works 400, never bold).
 // fontlab3 -> fontlab4 on 2026-07-07: headers Suisse Works / prose
 // Suisse Intl / UI Supreme became the decided scheme.
-const KEY = 'fontlab4';
+// fontlab5 sets the Fragment defaults and separates titles from subheadings.
+const KEY = 'fontlab5';
 type Choice = Record<string, string>;
 
 function stackFor(name: string): string | null {
@@ -136,7 +147,7 @@ function roleHTML(role: Role, choice: Choice): string {
     ...FACES.filter((f) => role.kinds.includes(f.kind)).map((f) => f.name),
   ];
   const pickedStack =
-    picked === SAME ? stackFor(choice['prose'] || 'Suisse Intl') : stackFor(picked);
+    picked === SAME ? stackFor(choice['prose'] || PROSE_DEFAULT) : stackFor(picked);
   return `<div class="fontlab-group" data-role="${role.key}">
     <p>${role.label}</p>
     <select aria-label="${role.label} font">
@@ -156,7 +167,7 @@ function hweightHTML(choice: Choice): string {
   const picked = choice['hweight'] || HW_DEFAULT;
   const headingPick = choice['heading'] || 'Suisse Works';
   const stack =
-    headingPick === SAME ? stackFor(choice['prose'] || 'Suisse Intl') : stackFor(headingPick);
+    headingPick === SAME ? stackFor(choice['prose'] || PROSE_DEFAULT) : stackFor(headingPick);
   const weight = picked === HW_DEFAULT ? '400' : picked;
   return `<div class="fontlab-group" data-role="hweight">
     <p>Heading weight</p>
