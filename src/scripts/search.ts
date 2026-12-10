@@ -46,6 +46,7 @@ interface Model {
 }
 
 let index: { dims: number; calib?: { lo: number; hi: number }; entries: Entry[] } | null = null;
+let indexFacets: ReturnType<typeof collectFacetPages> | null = null;
 let model: Model | null = null;
 let modelProgress = 0;
 let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
@@ -167,6 +168,7 @@ function loadIndex(): Promise<void> {
           e.x = `${e.t} ${e.h || ''} ${e.o}`.toLowerCase();
           e.s = e.o.slice(0, 180);
         });
+        indexFacets = collectFacetPages(j.entries);
         index = j;
       })
       .catch(() => {
@@ -484,6 +486,26 @@ function sectionOf(e: Entry): string {
   const seg = e.u.split('/')[1] || '';
   if (['blog', 'notes', 'research', 'now'].includes(seg)) return seg;
   return e.u === '/' || e.u.startsWith('/#') ? 'home' : seg || 'home';
+}
+
+function collectFacetPages(entries: Entry[]): {
+  docsBySection: Map<string, Set<string>>;
+  docsByTag: Map<string, Set<string>>;
+} {
+  const docsBySection = new Map<string, Set<string>>();
+  const docsByTag = new Map<string, Set<string>>();
+  const addPage = (facet: Map<string, Set<string>>, key: string, doc: string) => {
+    if (!facet.has(key)) facet.set(key, new Set());
+    facet.get(key)!.add(doc);
+  };
+
+  entries.forEach((entry) => {
+    const doc = entry.u.split('#')[0];
+    addPage(docsBySection, sectionOf(entry), doc);
+    (entry.g || []).forEach((tag) => addPage(docsByTag, tag, doc));
+  });
+
+  return { docsBySection, docsByTag };
 }
 
 // ── scoring ──
@@ -1292,10 +1314,7 @@ function onModelProgress(): void {
 }
 
 function knownTags(): string[] {
-  if (!index) return [];
-  const s = new Set<string>();
-  index.entries.forEach((e) => (e.g || []).forEach((t) => s.add(t)));
-  return [...s].sort();
+  return indexFacets ? [...indexFacets.docsByTag.keys()].sort() : [];
 }
 
 function rowHTML(
@@ -1381,13 +1400,20 @@ function render(): void {
 
   // completion suggestions for a filter being typed
   suggestions.forEach(({ chip, description }) => {
+    let indicator = '';
+    if (chip.kind === 'external') {
+      indicator = key(K_TAB);
+    } else if (indexFacets) {
+      const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
+      indicator = `<span class="kbar-kind">${facets.get(chip.value)?.size ?? 0}</span>`;
+    }
     rows.push({ kind: 'commit', chip });
     html.push(
       rowHTML(
         rows.length - 1,
         `<span class="kbar-cmd">${esc(chipLabel(chip))}</span>`,
         esc(description),
-        key(K_TAB)
+        indicator
       )
     );
   });
@@ -1752,18 +1778,7 @@ function initSearchPage(): void {
     const focused = spFacets.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset
       : null;
-    const docsBySection = new Map<string, Set<string>>();
-    const docsByTag = new Map<string, Set<string>>();
-    results.forEach(({ entry }) => {
-      const doc = entry.u.split('#')[0];
-      const sec = sectionOf(entry);
-      if (!docsBySection.has(sec)) docsBySection.set(sec, new Set());
-      docsBySection.get(sec)!.add(doc);
-      (entry.g || []).forEach((t) => {
-        if (!docsByTag.has(t)) docsByTag.set(t, new Set());
-        docsByTag.get(t)!.add(doc);
-      });
-    });
+    const { docsBySection, docsByTag } = collectFacetPages(results.map(({ entry }) => entry));
     const token = tokenAtCaret();
     const matches = token ? matchingFilters(token.prefix) : [];
     const matchingLabels = new Set(matches.map(chipLabel));

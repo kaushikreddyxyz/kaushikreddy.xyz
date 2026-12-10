@@ -9,26 +9,27 @@ const all = (
   )
 ).flat();
 const counts = new Map<string, number>();
-all.forEach((post) =>
-  post.data.tags.forEach((t: string) => {
-    const k = t.toLowerCase();
-    counts.set(k, (counts.get(k) || 0) + 1);
-  })
-);
+for (const post of all) {
+  for (const tag of new Set(post.data.tags.map((tag) => tag.toLowerCase()))) {
+    counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+}
 const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---
 
 <Base title="Tags — Kaushik Reddy" description="Everything, by topic.">
   <section class="blog-list">
     <h1>Tags</h1>
-    <div class="tag-cloud">
+    <ul class="tag-cloud">
       {
         tags.map(([tag, n]) => (
-          <a class="tag-cloud-item" href={`/tags/${tag}/`}>
-            #{tag} <span>{n}</span>
-          </a>
+          <li>
+            <a class="tag-cloud-item" href={`/tags/${encodeURIComponent(tag)}/`}>
+              <span>#{tag}</span><span class="tag-count">{n}</span>
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 </Base>

@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import PostListItem from "../../components/PostListItem.astro";
 import Base from "../../layouts/Base.astro";
 
 export async function getStaticPaths() {
@@ -28,25 +29,11 @@ export async function getStaticPaths() {
 }
 
 const { tag, items } = Astro.props;
-import { formatDate } from "../../lib/format";
-const getPostSlug = (id: string): string => id.replace(/\.mdx?$/, "");
 ---
 
 <Base title={`#${tag} — Kaushik Reddy`} description={`Everything tagged ${tag}.`}>
   <section class="blog-list">
     <h1>#{tag}</h1>
-    {
-      items.map(({ collection, post }) => (
-        <article class="blog-entry">
-          <header>
-            <h2>
-              <a href={`/${collection}/${getPostSlug(post.id)}/`}>{post.data.title}</a>
-            </h2>
-            <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-          </header>
-          {post.data.description && <p>{post.data.description}</p>}
-        </article>
-      ))
-    }
+    {items.map(({ collection, post }) => <PostListItem collection={collection} post={post} />)}
   </section>
 </Base>

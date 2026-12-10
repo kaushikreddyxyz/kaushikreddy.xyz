@@ -69,7 +69,7 @@ textarea {
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p, .footer-links > a, .home-nav > a,
-  .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud,
+  .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud-item > span,
   .sidebar-title, .sidebar-label, .post-alsoon-label,
   .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
   .kbar-chip > span, .sp-facet > :is(span, em), .kbar-more > span,
@@ -248,8 +248,7 @@ a:hover {
 .home-bio a,
 .sidenote a,
 .home-agents a,
-.notfound-hint a,
-.tag-cloud a {
+.notfound-hint a {
   background-image: linear-gradient(
     color-mix(in srgb, var(--accent) 14%, transparent),
     color-mix(in srgb, var(--accent) 14%, transparent)
@@ -264,8 +263,7 @@ a:hover {
 .home-bio a:hover,
 .sidenote a:hover,
 .home-agents a:hover,
-.notfound-hint a:hover,
-.tag-cloud a:hover {
+.notfound-hint a:hover {
   background-size: 100% 100%;
 }
 
@@ -447,6 +445,13 @@ a:hover {
   margin-bottom: 2.8rem;
 }
 
+.blog-entry-link {
+  display: block;
+  padding: 0.45rem 0.65rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
 .blog-entry header {
   display: flex;
   justify-content: space-between;
@@ -459,15 +464,6 @@ a:hover {
   font-weight: 500;
   margin: 0;
   line-height: 1.4;
-}
-
-.blog-entry h2 a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.blog-entry h2 a:hover {
-  color: var(--accent);
 }
 
 .blog-entry time {
@@ -488,6 +484,41 @@ a:hover {
   font-size: var(--reading-size);
   line-height: var(--reading-leading);
   font-weight: 375;
+}
+
+.tag-cloud {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  column-gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-cloud-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.3rem 0.6rem;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tag-count {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.blog-entry-link:is(:hover, :focus-visible),
+.tag-cloud-item:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+
+.blog-entry-link:is(:hover, :focus-visible) p {
+  color: var(--reading-color);
 }
 
 /* ── Post header ── */
@@ -618,7 +649,7 @@ a:hover {
 /* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
 :root:not([data-prose-preview]) :is(
   .home-bio > p,
-  .blog-entry > p,
+  .blog-entry-link > p,
   .post-content > :where(p, ul, ol, dl),
   .post-content > blockquote > p,
   .post-content figcaption,
@@ -1778,16 +1809,20 @@ a:hover {
 
 .kbar-item,
 .sp-facet,
-.sp-item {
+.sp-item,
+.blog-entry-link,
+.tag-cloud-item {
   border-inline-start: 3px solid transparent;
 }
 
-/* The same highlight applies to notices, chips, and highlighted search rows. */
+/* One ruled highlight for notices, chips, and highlighted rows. */
 .ruled-highlight,
 .post-content blockquote,
 .kbar-item.active,
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible),
-.sp-item:is(:hover, :focus-within) {
+.sp-item:is(:hover, :focus-within),
+.blog-entry-link:is(:hover, :focus-visible),
+.tag-cloud-item:is(:hover, :focus-visible) {
   border-inline-start: 3px solid var(--accent);
   border-radius: 0;
   background: var(--ruled-highlight);
@@ -1916,7 +1951,9 @@ a:hover {
   outline-offset: 1px;
 }
 
-.sp-facet:focus-visible {
+.sp-facet:focus-visible,
+.blog-entry-link:focus-visible,
+.tag-cloud-item:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }

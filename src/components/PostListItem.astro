@@ -1,0 +1,26 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { formatDate } from "../lib/format";
+
+type Collection = "blog" | "notes" | "research";
+
+interface Props {
+  collection: Collection;
+  post: CollectionEntry<Collection>;
+}
+
+const { collection, post } = Astro.props;
+const { title, pubDate, description } = post.data;
+const slug = post.id.replace(/\.mdx?$/, "");
+const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
+---
+
+<article class="blog-entry">
+  <a class="blog-entry-link" href={`/${collection}/${slug}/`} aria-labelledby={titleId}>
+    <header>
+      <h2 id={titleId}>{title}</h2>
+      <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+    </header>
+    {description && <p>{description}</p>}
+  </a>
+</article>
