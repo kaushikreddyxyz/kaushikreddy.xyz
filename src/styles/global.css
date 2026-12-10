@@ -1385,16 +1385,9 @@ a:hover {
 }
 
 .kbar .search-message {
-  align-self: flex-end;
-  flex: 0 0 auto;
-  max-inline-size: calc(100% - 2.1rem);
-  margin: 0.4rem 1.05rem 0.65rem;
-  padding: 0.4rem 0.65rem;
+  margin: 0;
+  padding: 0.6rem 1.05rem;
   border: 0;
-  border-inline-start: 2px solid var(--accent);
-  border-radius: 0;
-  background: var(--code-bg);
-  color: var(--text);
   font-size: 0.84rem;
 }
 
@@ -1850,30 +1843,12 @@ a:hover {
   display: none;
 }
 
-.kbar-commandbar:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
+.kbar-commandbar {
   min-height: 1.85rem;
   padding: 0.1rem 1.05rem 0.35rem;
   border-bottom: 1px solid var(--border);
   color: var(--search-muted);
   font-size: 0.78rem;
-}
-
-.kbar-command-back {
-  border: 0;
-  border-radius: var(--radius-small);
-  padding: 0.12rem 0.3rem;
-  background: none;
-  color: var(--accent);
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.kbar-command-back:hover {
-  background: var(--search-hover);
 }
 
 #sp-modes {
@@ -1925,7 +1900,6 @@ a:hover {
 }
 
 .kbar-mode:focus-visible,
-.kbar-command-back:focus-visible,
 .sp-view button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

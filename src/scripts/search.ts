@@ -19,6 +19,7 @@
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
 import { copyText } from './copy-core';
+import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
 import { isLocalPreview } from './local-preview';
 import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
@@ -726,7 +727,7 @@ function copyBibtex(): void {
   year = {${year}},
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
-  copyFromPalette(bib, 'BibTeX');
+  void copyText(bib, 'BibTeX');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -801,15 +802,11 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
       run: () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
     }),
   },
-  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', keep: true, run: copyBibtex }) },
+  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
   {
     c: '/email',
     d: 'Copy my email address',
-    make: () => ({
-      kind: 'run',
-      keep: true,
-      run: () => copyFromPalette(CONTACT_EMAIL, 'email'),
-    }),
+    make: () => ({ kind: 'run', run: () => copyText(CONTACT_EMAIL, 'email') }),
   },
   {
     c: '/latest',
@@ -849,20 +846,12 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/mcp',
     d: 'Copy the URL for the MCP endpoint',
-    make: () => ({
-      kind: 'run',
-      keep: true,
-      run: () => copyFromPalette(MCP_URL, 'MCP endpoint'),
-    }),
+    make: () => ({ kind: 'run', run: () => copyText(MCP_URL, 'MCP endpoint') }),
   },
   {
     c: '/url',
     d: 'Copy URL for this page',
-    make: () => ({
-      kind: 'run',
-      keep: true,
-      run: () => copyFromPalette(location.href.replace(/[?#].*$/, ''), 'link'),
-    }),
+    make: () => ({ kind: 'run', run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link') }),
   },
   {
     c: '/md',
@@ -895,11 +884,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/sudo',
     d: 'Request elevated privileges',
-    make: () => ({
-      kind: 'run',
-      keep: true,
-      run: () => presentPaletteFeedback({ kind: 'notice', text: 'Nice try. This incident will be reported.' }),
-    }),
+    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.') }),
   },
 ];
 
@@ -922,8 +907,6 @@ let enterHint: HTMLElement;
 let escapeHint: HTMLElement;
 let paletteMessage: HTMLParagraphElement;
 let paletteResultsMessage: SearchMessage | null = null;
-let paletteFeedback: SearchMessage | null = null;
-let paletteFeedbackRevision = 0;
 let progressEl: HTMLDivElement;
 let chipsEl: HTMLSpanElement;
 let open = false;
@@ -1049,12 +1032,9 @@ function buildUI(): void {
                aria-controls="kbar-results" />
       </div>
       ${modeBarHTML()}
-      <div class="kbar-commandbar" hidden>
-        <span>Commands</span>
-        <button class="kbar-command-back" type="button">Back to search</button>
-      </div>
-      <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
+      <div class="kbar-commandbar" hidden>Commands</div>
       <p class="search-message" role="status" hidden></p>
+      <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-footer">
         <div class="kbar-hints">
           <span class="kbar-row-hint">Select ${key(K_UP)}${key(K_DOWN)}</span>
@@ -1081,7 +1061,6 @@ function buildUI(): void {
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closePalette();
   });
-  commandBar.querySelector('.kbar-command-back')!.addEventListener('click', returnToSearch);
   wireModeBar(modeBar, () => {
     paletteChangedMode = true;
     render();
@@ -1189,8 +1168,6 @@ function buildUI(): void {
 
 function activateRow(row: Row, newTab: boolean): void {
   if (row.kind === 'run') {
-    clearPaletteFeedback();
-    paintPaletteMessage();
     row.run();
     if (!row.keep) closePalette();
     return;
@@ -1255,29 +1232,10 @@ function setSearchMessage(element: HTMLElement, message: SearchMessage | null): 
   element.hidden = message === null;
 }
 
-function clearPaletteFeedback(): void {
-  paletteFeedback = null;
-  paletteFeedbackRevision++;
-}
-
 function paintPaletteMessage(): void {
   const progress = palette.dataset.view === 'search' ? statusText() : '';
-  setSearchMessage(paletteMessage, paletteFeedback ?? paletteResultsMessage ??
+  setSearchMessage(paletteMessage, paletteResultsMessage ??
     (progress ? { kind: 'loading', text: progress } : null));
-}
-
-function presentPaletteFeedback(message: SearchMessage): void {
-  paletteFeedback = message;
-  paintPaletteMessage();
-}
-
-function copyFromPalette(payload: string, label: string): void {
-  const revision = paletteFeedbackRevision;
-  void copyText(payload, label, (text, copied) => {
-    if (open && revision === paletteFeedbackRevision) {
-      presentPaletteFeedback({ kind: copied ? 'notice' : 'error', text });
-    }
-  });
 }
 
 function indexMessage(): SearchMessage {
@@ -1367,7 +1325,6 @@ function rowKey(row: Row | undefined): string | undefined {
 
 function render(): void {
   const raw = input.value;
-  if (raw !== renderedQuery) clearPaletteFeedback();
   const selectedKey = renderedQuery === raw ? rowKey(current[active]) : undefined;
   renderedQuery = raw;
   const rows: Row[] = [];
@@ -1629,7 +1586,6 @@ function openPalette(): void {
 
 function closePalette(): void {
   if (!overlay || !open) return;
-  clearPaletteFeedback();
   const restoreFocus = overlay.contains(document.activeElement);
   open = false;
   overlay.classList.remove('open');

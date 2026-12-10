@@ -11,19 +11,15 @@ export const copyIcon = (size: number): string =>
 export const checkIcon = (size: number): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-export async function copyText(
-  payload: string,
-  label?: string,
-  report: (text: string, copied: boolean) => void = toast,
-): Promise<void> {
+export async function copyText(payload: string, label?: string): Promise<void> {
   if (!payload) return;
   try {
     await navigator.clipboard.writeText(payload);
   } catch {
-    report('Could not copy to the clipboard.', false);
+    toast('Could not copy to the clipboard.');
     return;
   }
-  report(label ? `Copied ${label}` : 'Copied', true);
+  toast(label ? `Copied ${label}` : 'Copied');
 }
 
 const resetTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
