@@ -47,8 +47,8 @@ test('the title divider tracks the article while its outline is closed or open',
   const progress = nav.getByRole('progressbar', { name: 'Article reading progress' });
   const title = page.locator('.post-header h1');
   await expect(summary).toHaveText(await title.innerText());
-  await expect(summary).toHaveCSS('font-family', await title.evaluate(el => getComputedStyle(el).fontFamily));
-  await expect(summary).toHaveCSS('font-weight', await title.evaluate(el => getComputedStyle(el).fontWeight));
+  const body = page.locator('.post-content > p').first();
+  await expect(summary).toHaveCSS('font-family', await body.evaluate(el => getComputedStyle(el).fontFamily));
   await expect(progress).toBeVisible();
   await expect(progress).toHaveJSProperty('value', 0);
 

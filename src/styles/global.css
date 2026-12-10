@@ -94,8 +94,7 @@ textarea {
 
 /* ── Headings ── */
 
-h1,
-.article-outline summary {
+h1 {
   font-family: var(--heading);
   font-weight: var(--title-weight, 400);
 }
@@ -1184,6 +1183,7 @@ a:hover {
 }
 
 .article-outline summary {
+  font-family: var(--prose-font);
   display: flex;
   align-items: center;
   justify-content: space-between;
