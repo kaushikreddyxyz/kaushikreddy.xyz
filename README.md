@@ -84,6 +84,16 @@ For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
 deploying to dev. Git excludes these licensed files. The deploy command checks
 that every font referenced by `src/styles/fonts.css` is present.
 
+Use the WOFF2 editions for Suisse Works Regular, Suisse Intl Regular, and Suisse
+Intl Mono Regular and Bold. If your local package only has the OTFs, generate
+the web versions next to them:
+
+```sh
+for font in SuisseWorks-Regular SuisseIntl-Regular SuisseIntlMono-Regular SuisseIntlMono-Bold; do
+  uvx --from 'fonttools[woff]' fonttools ttLib.woff2 compress "public/fonts/$font.otf"
+done
+```
+
 ## Authoring Workflow
 
 1. Add a Markdown file in `src/content/blog`.

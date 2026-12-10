@@ -16,24 +16,6 @@
   font-display: swap;
 }
 
-/* ── Suisse Intl Mono ── code ── */
-
-@font-face {
-  font-family: "Suisse Intl Mono";
-  src: url("/fonts/SuisseIntlMono-Regular.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Suisse Intl Mono";
-  src: url("/fonts/SuisseIntlMono-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 /* ── Font-lab candidates (variable, loaded on demand by the lab) ── */
 
 @font-face {
@@ -172,7 +154,7 @@
 
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-Regular.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -287,7 +269,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Regular.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -475,7 +457,7 @@
 
 @font-face {
   font-family: "Suisse Intl Mono";
-  src: url("/fonts/SuisseIntlMono-Regular.otf") format("opentype");
+  src: url("/fonts/SuisseIntlMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -483,7 +465,7 @@
 
 @font-face {
   font-family: "Suisse Intl Mono";
-  src: url("/fonts/SuisseIntlMono-Bold.otf") format("opentype");
+  src: url("/fonts/SuisseIntlMono-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
