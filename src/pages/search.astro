@@ -33,7 +33,7 @@ import Base from "../layouts/Base.astro";
       <div class="sp-facets sp-rail-measure" aria-hidden="true" inert>
         <div class="sp-facet">
           <span class="sp-measure-labels"></span>
-          <span class="item-count"><span class="sp-measure-count"><span>Pg.</span><span data-largest-count></span></span></span>
+          <span class="item-count sp-measure-count"><span>#</span><span data-largest-count></span></span>
         </div>
       </div>
       <aside class="sp-facets" id="sp-facets" aria-label="Filters" hidden>
@@ -42,11 +42,14 @@ import Base from "../layouts/Base.astro";
       <div class="sp-main">
         <p class="search-message" id="sp-message" role="status" hidden></p>
         <div class="sp-results-bar" id="sp-results-bar">
+          <span class="sp-status" id="sp-status" role="status">
+            <span id="sp-count-value"></span>
+            <span id="sp-count-measure" aria-hidden="true"></span>
+          </span>
           <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
             <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
             <button type="button" data-view="flat" aria-pressed="false">Flat</button>
           </span>
-          <span class="sp-status" id="sp-status" role="status"></span>
           <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>
         <ul class="sp-results" id="sp-results"></ul>

@@ -1114,6 +1114,10 @@ function pageCountHTML(count: number): string {
   return `<span class="item-count"><span aria-hidden="true">${count}</span><span class="visually-hidden">${formatPageCount(count)}</span></span>`;
 }
 
+function pageCountHeading(label: string): string {
+  return `<span title="${esc(label)}"><span aria-hidden="true">#</span><span class="visually-hidden">${esc(label)}</span></span>`;
+}
+
 function pageUnitHTML(count: number): string {
   const label = count === 1 ? 'page' : 'pages';
   return `<span class="sp-page-unit">${label}</span><abbr class="sp-short-page-unit" title="${label}" aria-label="${label}">pg.</abbr>`;
@@ -1485,7 +1489,8 @@ function render(): void {
   const showPageCounts = indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external');
   if (showPageCounts) {
     const label = pending?.startsWith('#') ? 'Tags' : 'Sections';
-    html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span><span>Pages</span></li>`);
+    const unit = label === 'Tags' ? 'Pages with this tag' : 'Pages in this section';
+    html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span>${pageCountHeading(unit)}</li>`);
   }
   suggestions.forEach(({ chip, description }, i) => {
     let indicator = '';
@@ -1791,6 +1796,8 @@ function initSearchPage(): void {
   if (!root) return;
   const spInput = document.getElementById('sp-input') as HTMLInputElement;
   const spStatus = document.getElementById('sp-status')!;
+  const countValue = document.getElementById('sp-count-value')!;
+  const countMeasure = document.getElementById('sp-count-measure')!;
   const spMessage = document.getElementById('sp-message')!;
   const spResults = document.getElementById('sp-results')!;
   const spResultsBar = document.getElementById('sp-results-bar')!;
@@ -1808,7 +1815,6 @@ function initSearchPage(): void {
   const measureRow = railMeasure.querySelector<HTMLElement>('.sp-facet')!;
   const measureCount = measureRow.querySelector<HTMLElement>('.sp-measure-count')!;
   let inlineFilters = narrowSearch.matches;
-  let shortPageLabel = false;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
   const requestedPage = Number(params.get('page'));
@@ -2021,7 +2027,7 @@ function initSearchPage(): void {
       const heading = (label: string, kind: 'scope' | 'tag', facets: Map<string, Set<string>>) =>
         `<p class="count-heading"><button type="button" class="sp-facet-label" data-filter-prefix="${kind === 'scope' ? '@' : '#'}"
           aria-label="Filter by ${kind === 'scope' ? 'section' : 'tag'}">${label}</button>${[...facets].some(([value, pages]) => pages.size || has(kind, value))
-          ? (shortPageLabel ? '<span aria-hidden="true" title="Pages">Pg.</span>' : '<span aria-hidden="true">Pages</span>')
+          ? pageCountHeading('Matching pages')
           : ''}</p>`;
       facetList.innerHTML =
         (secRows ? `<div class="sp-facet-group" data-facet-group="scope" role="group" aria-label="Sections">${heading('Section', 'scope', docsBySection)}${secRows}</div>` : '') +
@@ -2087,7 +2093,8 @@ function initSearchPage(): void {
   };
   const clearResults = (message: SearchMessage | null) => {
     showResultsMessage(message);
-    spStatus.textContent = '';
+    countValue.textContent = '';
+    countMeasure.textContent = '';
     spResults.innerHTML = '';
     spPagination.hidden = true;
   };
@@ -2108,7 +2115,7 @@ function initSearchPage(): void {
     }
   };
 
-  const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
+  const resultSlice = <T>(rows: T[], unit: 'page' | 'result', flatTotal = rows.length): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
     if (resultPage > pageCount) {
@@ -2121,7 +2128,14 @@ function initSearchPage(): void {
     const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
     const unitLabel = `${unit}${total === 1 ? '' : 's'}`;
     const unitHTML = unit === 'page' ? pageUnitHTML(total) : unitLabel;
-    spStatus.innerHTML = `${count} ${unitHTML}`;
+    countValue.innerHTML = `${count} ${unitHTML}`;
+    // Reserve the widest real Flat count for this query in either view.
+    // A last page with just one result prints a single index instead of a range.
+    const lastRangeEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
+    const lastRangeStart = Math.floor((lastRangeEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
+    countMeasure.textContent = flatTotal > RESULTS_PER_PAGE
+      ? `${lastRangeStart}–${lastRangeEnd} / ${flatTotal} results`
+      : `${flatTotal} result${flatTotal === 1 ? '' : 's'}`;
     paintPagination(pageCount);
     return rows.slice(start, end);
   };
@@ -2186,7 +2200,7 @@ function initSearchPage(): void {
         }
         rows = [...pages.values()].sort((a, b) => b.count - a.count);
       }
-      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result');
+      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result', hits.length);
       spResults.innerHTML = shown
         .map(
           ({ entry, count }, rowIndex) => resultRow(
@@ -2231,7 +2245,7 @@ function initSearchPage(): void {
       if (!groups.has(doc)) groups.set(doc, r);
     });
     // The first matching section is already the best-ranked one for its article.
-    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page');
+    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page', results.length);
     spResults.innerHTML = resultShares(shown, ([, result]) => result.conf, false)
       .map(
         ({ row: [doc, { entry }], pct }, rowIndex) => resultRow(
@@ -2429,21 +2443,15 @@ function initSearchPage(): void {
   const updateSearchLayout = () => {
     const available = railMeasure.getBoundingClientRect().width;
     const required = measureRow.getBoundingClientRect().width;
-    const fullCountWidth = measureCount.parentElement!.getBoundingClientRect().width;
-    const shortCountWidth = Math.ceil(measureCount.getBoundingClientRect().width);
-    const shortRequired = required - fullCountWidth + shortCountWidth;
-    inlineFilters = narrowSearch.matches || (required > available && shortRequired > available);
-    shortPageLabel = !inlineFilters && required > available;
-    if (shortPageLabel) root.style.setProperty('--sp-short-count-width', `${shortCountWidth}px`);
+    inlineFilters = narrowSearch.matches || required > available;
     if (!inlineFilters) {
-      const contentWidth = shortPageLabel ? shortRequired : required;
-      spFacets.style.setProperty('--sp-rail-content-width', `${Math.ceil(contentWidth)}px`);
+      spFacets.style.setProperty('--sp-rail-content-width', `${Math.ceil(required)}px`);
+      spFacets.style.setProperty('--facet-count-column', `${measureCount.getBoundingClientRect().width}px`);
     }
-    const key = `${narrowSearch.matches}/${inlineFilters}/${shortPageLabel}`;
+    const key = `${narrowSearch.matches}/${inlineFilters}`;
     if (key === layoutKey) return;
     layoutKey = key;
     root.toggleAttribute('data-filter-suggestions', inlineFilters);
-    root.toggleAttribute('data-short-page-label', shortPageLabel);
     dismissedPrefix = '';
     spInput.placeholder = inlineFilters ? 'Search' : widePlaceholder;
     if (inlineFilters) {
@@ -2470,18 +2478,18 @@ function initSearchPage(): void {
   railObserver.observe(measureCount);
   const countObserver = new ResizeObserver(() => {
     const available = spResultsBar.getBoundingClientRect().width;
-    if (!available || !spStatus.textContent) return;
+    if (!available || !countValue.textContent) return;
     const viewWidth = spView.getBoundingClientRect().width;
     const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
-    const required = viewWidth + spOrders.getBoundingClientRect().width
-      + spStatus.getBoundingClientRect().width + gap * (viewWidth ? 2 : 1);
+    const countWidth = Math.max(spStatus.getBoundingClientRect().width, countMeasure.getBoundingClientRect().width);
+    const required = viewWidth + spOrders.getBoundingClientRect().width + countWidth + gap * (viewWidth ? 2 : 1);
     if (required <= available && spStatus.parentElement !== spResultsBar) {
-      spView.after(spStatus);
+      spView.before(spStatus);
     } else if (required > available && spStatus.parentElement !== spResultsFooter) {
       spPagination.before(spStatus);
     }
   });
-  for (const element of [spResultsBar, spView, spOrders, spStatus]) countObserver.observe(element);
+  for (const element of [spResultsBar, spView, spOrders, spStatus, countMeasure]) countObserver.observe(element);
   narrowSearch.addEventListener('change', updateSearchLayout);
   paintChips();
   pageRepaint = paint;
