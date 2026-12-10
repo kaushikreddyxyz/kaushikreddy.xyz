@@ -51,6 +51,24 @@ Build:
 npm run build
 ```
 
+## Working on search
+
+Ranking lives in `src/lib/search-ranking.ts`. The search engine loads the
+index and model, requests cloud scores, and publishes updates. The palette
+(`src/scripts/search.ts`) and the full search page (`src/scripts/search-page.ts`)
+subscribe independently. They share mode controls, filter completion, and
+result formatting. Change full-page grouping and result eligibility in
+`search-page-results.ts`, which supplies both the displayed rows and the
+entries counted by the sidebar.
+
+### Regression tests
+
+Install the test browsers once with `npx playwright install chromium webkit`,
+then run `npm run test:search`. The suite starts the dev server on loopback and
+uses a small fixture index and a controlled reranker response. To test a build
+already being served, set `SEARCH_TEST_URL` to its local origin. Set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed copy of Chrome.
+
 ## Deployment
 
 Run `npm run deploy` to build the draft site and publish it at

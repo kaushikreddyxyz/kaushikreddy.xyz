@@ -71,6 +71,30 @@ test('a rejected semantic result also disappears from the sidebar counts', async
   await expect(page.locator('#sp-results-bar')).toBeHidden();
 });
 
+test('semantic grouping links to the best passage and flat results keep their relevance order', async ({ page }) => {
+  await page.route('**/search/index.json', (route) => route.fulfill({
+    json: { dims: 1, entries: [entries[0], entries[1], note] },
+  }));
+  await page.route('**/api/rerank', (route) => {
+    const { docs } = route.request().postDataJSON();
+    const scores = docs.map(doc => doc.startsWith(note.t) ? 0.81 : doc.includes('Part 1') ? 0.49 : 0.04);
+    return route.fulfill({ json: { scores } });
+  });
+
+  await page.goto('/search/?mode=semantic&q=needle');
+  const links = page.locator('#sp-results .sp-item-link');
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAttribute('href', note.u);
+  await expect(links.nth(1)).toHaveAttribute('href', entries[1].u);
+  await expect(page.locator('#sp-results .kbar-conf')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Flat', exact: true }).click();
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(0)).toHaveAttribute('href', note.u);
+  await expect(links.nth(1)).toHaveAttribute('href', entries[1].u);
+  await expect(links.nth(2)).toHaveAttribute('href', entries[0].u);
+});
+
 test('Tab takes the hovered palette filter and Full search carries it to the page', async ({ page }) => {
   await page.goto('/search/?mode=pattern');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
