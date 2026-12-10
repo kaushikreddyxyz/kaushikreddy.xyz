@@ -1,6 +1,7 @@
 ---
 import { ARROW_LEFT } from "../lib/icons";
 import type { MarkdownHeading } from "astro";
+import { outlineBoundary } from "../../scripts/rehype-outline-start.mjs";
 import OutlineList from "../components/OutlineList.astro";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
@@ -37,6 +38,8 @@ const {
   backLabel = "Blog",
 } = Astro.props;
 const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
+const html = await Astro.slots.render('default');
+const [opening, body = ''] = html.split(outlineBoundary);
 const minutes = readingMinutes(wordCount);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
@@ -82,20 +85,21 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
         </div>
       )}
     </header>
-    {outline.length > 0 && (
-      <nav class="article-outline" aria-label="Article outline">
-        <details>
-          <summary>
-            <span>{title}</span>
-            <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
-          </summary>
-          <div class="outline-scroll"><OutlineList headings={outline} /></div>
-        </details>
-        <progress hidden aria-label="Article reading progress" value="0" max="100"></progress>
-      </nav>
-    )}
     <div class="post-content" data-word-count={wordCount || undefined}>
-      <slot />
+      <Fragment set:html={opening} />
+      {outline.length > 0 && (
+        <nav class="article-outline" aria-label="Article outline">
+          <details>
+            <summary>
+              <span>{title}</span>
+              <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
+            </summary>
+            <div class="outline-scroll"><OutlineList headings={outline} /></div>
+          </details>
+          <progress hidden aria-label="Article reading progress" value="0" max="100"></progress>
+        </nav>
+      )}
+      <Fragment set:html={body} />
     </div>
     {alsoLinks.length > 0 && (
       <footer class="post-alsoon">

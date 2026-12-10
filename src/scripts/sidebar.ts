@@ -14,6 +14,7 @@ function initOutline(nav: HTMLElement): void {
   });
   if (!sections.length) return;
   const wide = matchMedia('(min-width: 66rem)');
+  const firstHeading = sections[0].heading;
   const branches = [...nav.querySelectorAll<HTMLButtonElement>('button[aria-controls]')].map(button => ({
     button,
     list: document.getElementById(button.getAttribute('aria-controls')!)!,
@@ -103,8 +104,14 @@ function initOutline(nav: HTMLElement): void {
     scheduleUpdate();
   }
 
+  function alignWithFirstHeading(): void {
+    const rise = firstHeading.getBoundingClientRect().height + parseFloat(getComputedStyle(firstHeading).marginBlockEnd);
+    nav.style.setProperty('--outline-rise', `${rise}px`);
+  }
+
   function setLayout(): void {
     panel.open = wide.matches;
+    alignWithFirstHeading();
     measureHeader();
   }
   setLayout();
@@ -115,6 +122,7 @@ function initOutline(nav: HTMLElement): void {
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', scheduleUpdate);
   new ResizeObserver(measureHeader).observe(summary);
+  new ResizeObserver(alignWithFirstHeading).observe(firstHeading);
   new ResizeObserver(scheduleUpdate).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 

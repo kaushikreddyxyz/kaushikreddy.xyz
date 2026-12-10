@@ -2,6 +2,7 @@ import { defineConfig } from "astro/config";
 import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeContentImages from "./scripts/rehype-content-images.mjs";
+import rehypeOutlineStart from "./scripts/rehype-outline-start.mjs";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -66,7 +67,7 @@ export default defineConfig({
     },
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
     // Parse authored HTML figures too, so their images get the same defaults as Markdown images.
-    rehypePlugins: [rehypeKatex, rehypeRaw, rehypeContentImages],
+    rehypePlugins: [rehypeKatex, rehypeRaw, rehypeContentImages, rehypeOutlineStart],
     syntaxHighlight: "shiki",
     shikiConfig: {
       themes: {

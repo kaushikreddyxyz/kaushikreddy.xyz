@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 
+test('the outline starts at the first listed heading, including after an introduction', async ({ page }) => {
+  for (const path of ['/blog/stress-test/', '/notes/tools-i-actually-use/']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    const outline = page.getByRole('navigation', { name: 'Article outline' });
+    const first = page.locator(await outline.locator('.outline-row a').first().getAttribute('href'));
+    const offset = async (fromBottom = false) => {
+      const heading = await first.boundingBox();
+      const nav = await outline.boundingBox();
+      return nav.y - heading.y - (fromBottom ? heading.height : 0);
+    };
+    await expect.poll(() => offset()).toBeCloseTo(0, 0);
+    await page.setViewportSize({ width: 390, height: 812 });
+    await expect.poll(() => offset(true)).toBeGreaterThanOrEqual(0);
+    expect(await offset(true)).toBeLessThan(16);
+  }
+});
+
 test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/blog/localizing-factual-recall/');

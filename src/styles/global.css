@@ -243,7 +243,7 @@ a:hover {
 }
 
 /* Prose and footer links use a highlight that rises from the bottom. */
-.post-content a,
+.post-content a:not(:where(.article-outline a)),
 .home-bio a,
 .home-quick-links a,
 .sidenote a,
@@ -257,7 +257,7 @@ a:hover {
   transition: background-size 130ms ease-out, color 120ms;
 }
 
-.post-content a:hover,
+.post-content a:not(:where(.article-outline a)):hover,
 .home-bio a:hover,
 .home-quick-links a:hover,
 .sidenote a:hover,
@@ -1192,10 +1192,10 @@ a:hover {
 .article-outline {
   position: sticky;
   top: var(--chrome-h);
-  align-self: start;
   z-index: 35;
   color: var(--text);
   background: var(--bg);
+  font-family: var(--font);
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -1252,6 +1252,7 @@ a:hover {
   list-style: none;
 }
 .article-outline ul ul { padding-inline-start: 0.8rem; }
+.article-outline li { margin: 0; }
 
 .outline-row {
   display: flex;
@@ -1293,17 +1294,14 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
-  .post:has(> .article-outline) {
+  .article-outline {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;
-    display: grid;
-    grid-template-columns: calc(var(--outline-space) - var(--outline-gap)) minmax(0, 1fr);
-    column-gap: var(--outline-gap);
+    float: inline-start;
+    width: calc(var(--outline-space) - var(--outline-gap));
     margin-inline-start: calc(-1 * var(--outline-space));
-  }
-  .post:has(> .article-outline) > :not(.article-outline) { grid-column: 2; }
-  .article-outline {
-    grid-area: 2 / 1;
+    margin-inline-end: var(--outline-gap);
+    margin-block-start: calc(-1 * var(--outline-rise, 0.7rem));
     top: calc(var(--chrome-h) + 1.5rem);
   }
   .article-outline summary {
@@ -1318,7 +1316,7 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .post:has(> .article-outline) .post-content [id] {
+  .post-content:has(> .article-outline) [id] {
     scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
