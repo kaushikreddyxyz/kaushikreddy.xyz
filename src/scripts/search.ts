@@ -1005,17 +1005,14 @@ function chipLabel(c: Chip): string {
   return c.kind === 'tag' ? `#${c.value}` : `@${c.value}`;
 }
 
+function chipHTML(chip: Chip, index: number): string {
+  const label = esc(chipLabel(chip));
+  const arrow = chip.kind === 'external' ? ' <span aria-hidden="true">↗</span>' : '';
+  return `<span class="kbar-chip"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
+}
+
 function renderChips(): void {
-  chipsEl.innerHTML = chips
-    .map(
-      (c, i) =>
-        `<span class="kbar-chip kbar-chip-live${c.kind === 'external' ? ' is-ext' : ''}">${esc(
-          chipLabel(c)
-        )}${c.kind === 'external' ? ' ↗' : ''}<button type="button" data-chip="${i}" aria-label="Remove ${esc(
-          chipLabel(c)
-        )}">×</button></span>`
-    )
-    .join('');
+  chipsEl.innerHTML = chips.map(chipHTML).join('');
 }
 
 function buildUI(): void {
@@ -1704,12 +1701,7 @@ function initSearchPage(): void {
   };
 
   const paintChips = () => {
-    spChips.innerHTML = pageChips
-      .map(
-        (c, i) =>
-          `<span class="kbar-chip">${esc(chipLabel(c))}<button type="button" data-chip="${i}" aria-label="Remove ${esc(chipLabel(c))}">×</button></span>`
-      )
-      .join('');
+    spChips.innerHTML = pageChips.map(chipHTML).join('');
   };
 
   const syncUrl = (text: string) => {
