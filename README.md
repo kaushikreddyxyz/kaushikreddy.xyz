@@ -20,8 +20,10 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   Grouped and Flat views. Sections and tags appear in a sidebar when their
   labels fit on one line. In tighter layouts, type `@` or `#`, or tap their
   shortcuts, for suggestions beneath the field. Phone results are grouped by
-  page. Pattern uses **Aa** for case, underlined **ab** for whole words, and
-  `.*` for regex. Lists paginate at 100 rows.
+  page. The search field includes **Semantic** and **Pattern** controls. In
+  Pattern mode, wide fields show **Match case**, **Whole words**, and **Regex**.
+  Compact fields use **Aa**, underlined **ab**, and `.*` for those options.
+  Lists paginate at 100 rows.
 
 ## Run Locally
 

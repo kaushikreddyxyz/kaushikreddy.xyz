@@ -74,7 +74,7 @@ textarea {
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .sidebar-title, .sidebar-label, .post-alsoon-label,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
-  .kbar-mode, .kbar-match-label,
+  .kbar-mode,
   .kbar-chip > span, .kbar-more > span,
   #sp-status, .sp-count, .sp-facets > p,
   .fontlab-head strong, .fontlab-group > p,
@@ -1375,6 +1375,7 @@ a:hover {
 }
 
 .kbar-inputrow {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1383,6 +1384,11 @@ a:hover {
   padding: 0.65rem 1.05rem;
 }
 
+.kbar[data-view="search"] .kbar-inputrow {
+  border-block-end: 1px solid var(--border);
+}
+
+.kbar-query,
 .kbar-chiprow {
   display: contents;
 }
@@ -1641,6 +1647,7 @@ a:hover {
 }
 
 .sp-inputrow {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1894,6 +1901,45 @@ a:hover {
   padding-inline-end: 0.4rem;
 }
 
+.sp-facet-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  scale: none;
+  cursor: pointer;
+}
+
+.sp-facet-label:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-page[data-section-active] [data-filter-prefix="@"],
+.search-page[data-tag-active] [data-filter-prefix="#"] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+
+.search-page .sp-filter-shortcuts button:focus-visible {
+  text-decoration: underline double var(--accent);
+  text-underline-offset: 0.24em;
+}
+
+@media (pointer: coarse) {
+  .sp-facet-label {
+    min-block-size: 28px;
+  }
+
+  .sp-facets .count-heading {
+    align-items: center;
+  }
+}
+
 .sp-facet-group + .sp-facet-group {
   margin-top: 1.55rem;
 }
@@ -2011,14 +2057,12 @@ a:hover {
 
 .kbar-modes {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.15rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.kbar > .kbar-modes {
-  padding-inline: 1.05rem;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
 .kbar-modes[hidden],
@@ -2035,7 +2079,7 @@ a:hover {
 }
 
 #sp-modes {
-  margin-top: 0.25rem;
+  display: contents;
 }
 
 .sp-disclosure {
@@ -2061,15 +2105,16 @@ a:hover {
 
 .kbar-mode-group,
 .kbar-options:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
-  gap: 0.25rem 0.65rem;
+  gap: 0.1rem;
 }
 
-.kbar-options {
-  justify-content: flex-end;
-  margin-inline-start: auto;
+.kbar-options:not([hidden]) + .kbar-mode-group::before {
+  content: "";
+  block-size: 1.05rem;
+  border-inline-start: 1px solid var(--border);
+  margin-inline-end: 0.25rem;
 }
 
 @media (min-width: 561px) and (max-width: 800px) {
@@ -2123,30 +2168,15 @@ a:hover {
     display: none;
   }
 
-  #sp-modes .kbar-mode-group {
-    column-gap: 0.45rem;
-  }
-
   .search-page .kbar-mode {
     padding-inline: 0;
-  }
-
-  .sp-inputrow .kbar-options:not([hidden]) {
-    flex: none;
-    max-width: 100%;
-    justify-content: flex-start;
-    margin-inline-start: 0;
-  }
-
-  .sp-inputrow .kbar-match-label {
-    display: none;
   }
 
   @supports (field-sizing: content) {
     .sp-input {
       field-sizing: content;
       flex-basis: auto;
-      min-width: min(6rem, 100%);
+      min-width: min(4.25rem, 100%);
       max-width: 100%;
     }
   }
@@ -2172,15 +2202,6 @@ a:hover {
   column-gap: 0.5rem;
   margin-top: 0.25rem;
   border-bottom: 1px solid var(--border);
-}
-
-.search-page[data-filter-suggestions] #sp-modes {
-  flex: 1;
-  margin-top: 0;
-}
-
-.search-page[data-filter-suggestions] #sp-modes .kbar-modes {
-  border: none;
 }
 
 .search-page[data-filter-suggestions] .sp-filter-shortcuts {
@@ -2253,12 +2274,6 @@ a:hover {
   block-size: 100%;
 }
 
-.kbar-match-label {
-  margin-inline-end: 0.35rem;
-  font-size: var(--search-control-size);
-  color: var(--search-muted);
-}
-
 .kbar-mode:hover {
   color: var(--text);
 }
@@ -2270,26 +2285,46 @@ a:hover {
   text-decoration-thickness: 1px;
 }
 
-.kbar-options:not([hidden]) {
-  column-gap: 0.15rem;
-}
-
-.kbar-options button {
+.kbar-modes .kbar-mode {
   display: grid;
   place-items: center;
   min-inline-size: 28px;
   padding: 0;
   scale: none;
-  font-size: max(1rem, 14px);
+  color: #000;
+  text-decoration: none;
   line-height: 1;
 }
 
+.kbar-control-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding-inline: 0.3rem;
+  white-space: nowrap;
+}
+
 .kbar-match-glyph {
-  display: grid;
-  place-items: center;
-  min-inline-size: 1.7em;
-  block-size: 1.6em;
-  border-radius: var(--radius-small);
+  font-size: max(1rem, 14px);
+}
+
+.kbar-control-name {
+  display: none;
+}
+
+@container (min-width: 34rem) {
+  .kbar-match-glyph {
+    display: none;
+  }
+  .kbar-control-name {
+    display: inline;
+  }
+  .kbar-control-face {
+    padding-inline: 0.45rem;
+  }
 }
 
 .kbar-options [data-gopt="word"] .kbar-match-glyph {
@@ -2297,30 +2332,32 @@ a:hover {
   text-underline-offset: 0.14em;
 }
 
-.kbar-options button:is([aria-pressed="true"], :focus-visible) {
+.kbar-modes .kbar-mode:is(:hover, [aria-pressed="true"], :focus-visible) {
+  color: #000;
   text-decoration: none;
   outline: none;
 }
 
-.kbar-options button[aria-pressed="true"] .kbar-match-glyph {
+.kbar-modes .kbar-mode[aria-pressed="true"] .kbar-control-face {
   background: var(--ruled-highlight);
-  font-weight: 550;
+  box-shadow: inset 0 calc(-1 * var(--highlight-rule-width)) var(--accent);
 }
 
-.kbar-options button:focus-visible .kbar-match-glyph {
-  outline: 2px solid var(--accent);
+.kbar-modes .kbar-mode:focus-visible .kbar-control-face {
+  outline: 1px solid currentColor;
   outline-offset: 1px;
 }
 
 @media (pointer: coarse) {
-  .kbar-options button {
+  .kbar-modes .kbar-mode {
     min-inline-size: 36px;
   }
 }
 
 @media (forced-colors: active) {
-  .kbar-options button[aria-pressed="true"] .kbar-match-glyph {
-    border: 1px solid ButtonText;
+  .kbar-modes .kbar-mode[aria-pressed="true"] .kbar-control-face {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }
 
@@ -2425,15 +2462,6 @@ a:hover {
 }
 
 @media (max-width: 480px) {
-  .kbar > .kbar-modes {
-    justify-content: space-between;
-  }
-
-  .kbar .kbar-options {
-    margin-inline-start: 0;
-    justify-content: flex-start;
-  }
-
   .kbar-item:has(.search-result-meta) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2579,13 +2607,22 @@ a:hover {
 
   .kbar-inputrow {
     flex-shrink: 0;
-    padding-inline-end: 3.5rem;
+    --close-reserve: 2.45rem;
+    padding-inline-end: calc(1.05rem + var(--close-reserve));
     max-block-size: max(3.5rem, min(8rem, calc(var(--kbar-viewport-height) * 0.38)));
     overflow-y: auto;
   }
 
   .kbar-input {
-    min-width: min(10rem, 100%);
+    min-width: min(6rem, 100%);
+  }
+
+  @supports (field-sizing: content) {
+    .kbar-input {
+      field-sizing: content;
+      flex-basis: auto;
+      max-width: 100%;
+    }
   }
 
   .kbar-close {
@@ -2646,6 +2683,26 @@ a:hover {
     opacity: 1;
   }
 
+}
+
+@media (max-width: 360px) {
+  .kbar-mode-group .kbar-control-face {
+    padding-inline: 0.2rem;
+  }
+
+  /* The close button occupies the query line. Let the controls below use
+     the full field width so they can stay together on the smallest phones. */
+  .kbar[data-view="search"] .kbar-inputrow:has(.kbar-options:not([hidden])) {
+    padding-inline-end: 1.05rem;
+  }
+
+  .kbar[data-view="search"] .kbar-inputrow:has(.kbar-options:not([hidden])) .kbar-query {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    inline-size: calc(100% - var(--close-reserve));
+  }
 }
 
 /* ── Font lab ── */

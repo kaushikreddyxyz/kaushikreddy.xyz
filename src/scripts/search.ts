@@ -104,20 +104,23 @@ function key(glyph: string): string {
 
 function modeBarHTML(): string {
   return `<div class="kbar-modes">
-    <span class="kbar-mode-group" role="group" aria-label="Search mode">
-      <button type="button" data-mode="smart" class="kbar-mode">Semantic</button>
-      <button type="button" data-mode="grep" class="kbar-mode">Pattern</button>
-    </span>
     <span class="kbar-options" role="group" aria-label="Match" hidden>
-      <span class="kbar-match-label" aria-hidden="true">Match</span>
       <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case" title="Match case">
-        <span class="kbar-match-glyph" aria-hidden="true">Aa</span>
+        <span class="kbar-control-face" aria-hidden="true"><span class="kbar-match-glyph">Aa</span><span class="kbar-control-name">Match case</span></span>
       </button>
       <button type="button" data-gopt="word" class="kbar-mode" aria-label="Whole words" title="Match whole words">
-        <span class="kbar-match-glyph" aria-hidden="true">ab</span>
+        <span class="kbar-control-face" aria-hidden="true"><span class="kbar-match-glyph">ab</span><span class="kbar-control-name">Whole words</span></span>
       </button>
       <button type="button" data-gopt="regex" class="kbar-mode" aria-label="Regex" title="Use a regular expression">
-        <span class="kbar-match-glyph" aria-hidden="true">.*</span>
+        <span class="kbar-control-face" aria-hidden="true"><span class="kbar-match-glyph">.*</span><span class="kbar-control-name">Regex</span></span>
+      </button>
+    </span>
+    <span class="kbar-mode-group" role="group" aria-label="Search mode">
+      <button type="button" data-mode="smart" class="kbar-mode" aria-label="Semantic" title="Semantic search">
+        <span class="kbar-control-face">Semantic</span>
+      </button>
+      <button type="button" data-mode="grep" class="kbar-mode" aria-label="Pattern" title="Pattern search">
+        <span class="kbar-control-face">Pattern</span>
       </button>
     </span>
   </div>`;
@@ -1138,17 +1141,19 @@ function buildUI(): void {
     <div class="kbar" role="dialog" aria-modal="true" aria-label="Search and commands">
       <div class="kbar-progress"><span></span></div>
       <div class="kbar-inputrow">
-        <span class="kbar-chiprow"></span>
-        <input class="kbar-input" type="text" autocomplete="off" autocapitalize="none"
-               enterkeyhint="search" spellcheck="false"
-               placeholder="Search, or type @, #, or /" aria-label="Search"
-               role="combobox" aria-autocomplete="list" aria-expanded="false"
-               aria-controls="kbar-results" />
+        <div class="kbar-query">
+          <span class="kbar-chiprow"></span>
+          <input class="kbar-input" type="text" autocomplete="off" autocapitalize="none"
+                 enterkeyhint="search" spellcheck="false"
+                 placeholder="Search, or type @, #, or /" aria-label="Search"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false"
+                 aria-controls="kbar-results" />
+        </div>
+        ${modeBarHTML()}
       </div>
       <button type="button" class="kbar-close" aria-label="Close search">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
       </button>
-      ${modeBarHTML()}
       <div class="kbar-commandbar" hidden>Commands</div>
       <p class="search-message" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
@@ -1954,6 +1959,9 @@ function initSearchPage(): void {
     const nextPrefix = token && matchingLabels.size ? token.prefix : '';
     if (filterPrefix !== nextPrefix) dismissedPrefix = '';
     filterPrefix = nextPrefix;
+    const editingPrefix = token && token.prefix !== dismissedPrefix ? token.prefix[0] : '';
+    root.toggleAttribute('data-section-active', editingPrefix === '@' || pageChips.some((chip) => chip.kind === 'scope'));
+    root.toggleAttribute('data-tag-active', editingPrefix === '#' || pageChips.some((chip) => chip.kind === 'tag'));
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     if (inlineFilters) {
       const show = Boolean(candidate && filterPrefix !== dismissedPrefix);
@@ -2012,8 +2020,9 @@ function initSearchPage(): void {
         .sort((a, b) => b[1].size - a[1].size)
         .map(([t, d]) => row('tag', t, d.size))
         .join('');
-      const heading = (label: string, kind: Chip['kind'], facets: Map<string, Set<string>>) =>
-        `<p class="count-heading"><span>${label}</span>${[...facets].some(([value, pages]) => pages.size || has(kind, value))
+      const heading = (label: string, kind: 'scope' | 'tag', facets: Map<string, Set<string>>) =>
+        `<p class="count-heading"><button type="button" class="sp-facet-label" data-filter-prefix="${kind === 'scope' ? '@' : '#'}"
+          aria-label="Filter by ${kind === 'scope' ? 'section' : 'tag'}">${label}</button>${[...facets].some(([value, pages]) => pages.size || has(kind, value))
           ? (shortPageLabel ? '<span aria-hidden="true" title="Pages">Pg.</span>' : '<span aria-hidden="true">Pages</span>')
           : ''}</p>`;
       facetList.innerHTML =
@@ -2021,8 +2030,10 @@ function initSearchPage(): void {
         (tagRows ? `<div class="sp-facet-group" data-facet-group="tag" role="group" aria-label="Tags">${heading('Tags', 'tag', docsByTag)}${tagRows}</div>` : '');
       spFacets.hidden = !secRows && !tagRows;
       if (focused) {
-        const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
-          .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
+        const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('button'))
+          .find((button) => focused.filterPrefix
+            ? button.dataset.filterPrefix === focused.filterPrefix
+            : button.dataset.kind === focused.kind && button.dataset.value === focused.value);
         if (next?.getClientRects().length) next.focus({ preventScroll: true });
         else spInput.focus({ preventScroll: true });
       }
@@ -2315,8 +2326,6 @@ function initSearchPage(): void {
     paint();
   });
   spModes.innerHTML = modeBarHTML();
-  const modeBar = spModes.querySelector<HTMLElement>('.kbar-modes')!;
-  const matchOptions = modeBar.querySelector<HTMLElement>('.kbar-options')!;
   const inputRow = document.getElementById('sp-inputrow')!;
   const widePlaceholder = spInput.placeholder;
   wireModeBar(root, paint);
@@ -2352,19 +2361,18 @@ function initSearchPage(): void {
     clearTimeout(debounce);
     debounce = setTimeout(paint, 120);
   };
-  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-filter-prefix]')) {
-    button.addEventListener('click', () => {
-      const prefix = button.dataset.filterPrefix!;
-      const token = tokenAtCaret();
-      const end = spInput.value.length;
-      const gap = !token && /\S$/.test(spInput.value) ? ' ' : '';
-      spInput.setRangeText(gap + prefix, token?.start ?? end, token?.end ?? end, 'end');
-      facetCursor = undefined;
-      dismissedPrefix = '';
-      spInput.focus({ preventScroll: true });
-      schedulePageSearch();
-    });
-  }
+  root.addEventListener('click', (event) => {
+    const prefix = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter-prefix]')?.dataset.filterPrefix;
+    if (!prefix) return;
+    const token = tokenAtCaret();
+    const end = spInput.value.length;
+    const gap = !token && /\S$/.test(spInput.value) ? ' ' : '';
+    spInput.setRangeText(gap + prefix, token?.start ?? end, token?.end ?? end, 'end');
+    facetCursor = undefined;
+    dismissedPrefix = '';
+    spInput.focus({ preventScroll: true });
+    schedulePageSearch();
+  });
   wireSearchInput(spInput, () => {
     facetCursor = undefined;
     schedulePageSearch();
@@ -2441,8 +2449,6 @@ function initSearchPage(): void {
     root.toggleAttribute('data-short-page-label', shortPageLabel);
     dismissedPrefix = '';
     spInput.placeholder = inlineFilters ? 'Search' : widePlaceholder;
-    const matchParent = narrowSearch.matches ? inputRow : modeBar;
-    if (matchOptions.parentElement !== matchParent) matchParent.append(matchOptions);
     if (inlineFilters) {
       if (inputRow.nextElementSibling !== spFacets) inputRow.after(spFacets);
       spFacets.setAttribute('role', 'listbox');
