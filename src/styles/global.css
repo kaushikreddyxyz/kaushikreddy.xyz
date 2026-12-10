@@ -2058,9 +2058,7 @@ a:hover {
   align-items: center;
   gap: 0.35rem;
   flex-wrap: wrap;
-  justify-content: flex-end;
   max-inline-size: 100%;
-  margin-inline-start: auto;
 }
 
 .kbar-modes[hidden],
@@ -2668,6 +2666,10 @@ a:hover {
 }
 
 @media (max-width: 360px) {
+  .kbar-modes {
+    column-gap: 0.2rem;
+  }
+
   /* The close button occupies the query line. Let the controls below use
      the full field width so they can stay together on the smallest phones. */
   .kbar[data-view="search"] .kbar-inputrow:has(.kbar-options:not([hidden])) {
