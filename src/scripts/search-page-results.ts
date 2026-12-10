@@ -57,12 +57,11 @@ function bestPassages(hits: Result[]): Result[] {
 // no query the sidebar instead describes every page eligible under the chips.
 export function searchPageResults(entries: Entry[], query: PageQuery): PageResults {
   const { text, scopes, tags, completingFilter, grouped } = query;
+  if (!text) return emptyPageResults(null, filteredEntries(entries, scopes, tags));
   if (searchMode === 'grep') {
-    const pool = filteredEntries(entries, scopes, tags);
-    if (!text) return emptyPageResults(null, pool);
     const regex = buildGrepRegex(text, grepOpts);
     if (!regex) return emptyPageResults(INVALID_REGEX);
-    const hits = patternHits(pool, regex);
+    const hits = patternHits(filteredEntries(entries, scopes, tags), regex);
     return {
       rows: grouped ? groupPatternHits(hits) : hits,
       passageCount: hits.length,
@@ -81,7 +80,7 @@ export function searchPageResults(entries: Entry[], query: PageQuery): PageResul
   return {
     rows: grouped ? bestPassages(hits) : hits,
     passageCount: hits.length,
-    facetEntries: text ? hits.map(({ entry }) => entry) : filteredEntries(entries, scopes, tags),
+    facetEntries: hits.map(({ entry }) => entry),
     message: completingFilter && message?.kind === 'weak' ? null : message,
     regexes: termRegexes(terms(text)),
   };
@@ -112,20 +111,20 @@ const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: strin
   </li>`;
 };
 
-export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string, grouped: boolean, expanded: Set<string>): string {
+export function renderPageHits(shown: PageHit[], regexes: RegExp[], grouped: boolean, expanded: Set<string>): string {
   // Shares are relative to the sorted, paginated set. Pattern results carry
   // exact occurrence counts instead and never receive a relevance ring.
   return resultShares(shown, hit => 'conf' in hit ? hit.conf : null, false)
     .map(({ row: hit, pct }, rowIndex) => {
       const entry = hit.entry;
-      const href = grouped && !text ? entry.u.split('#')[0] : entry.u;
+      const href = entry.u;
       let snippets: string[];
       let indicators: string;
       if ('count' in hit) {
         snippets = excerptHTML(patternText(entry), regexes, 4);
         indicators = `<span class="sp-count">${formatMatchCount(hit.count)}</span>`;
       } else {
-        snippets = text ? excerptHTML(entry.o, regexes, 2) : [`<span class="sp-line">${esc(entry.s)}…</span>`];
+        snippets = excerptHTML(entry.o, regexes, 2);
         indicators = matchIndicator(pct);
       }
       return resultRow(rowIndex, entry, href, snippets, indicators, expanded.has(href), grouped ? null : entry.h);

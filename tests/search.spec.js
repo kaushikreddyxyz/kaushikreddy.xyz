@@ -8,7 +8,7 @@ const blog = {
 };
 const note = {
   t: 'Field notes', u: '/notes/field/', h: null, o: 'Needle and beacon.',
-  g: ['tools'], d: '2025-05-04', w: 3, l: 3, v: 'AA==',
+  g: ['tools', 'tooling'], d: '2025-05-04', w: 3, l: 3, v: 'AA==',
 };
 const entries = [
   ...Array.from({ length: 100 }, (_, i) => ({
@@ -47,6 +47,39 @@ test('Pattern search paginates passages, groups by page, and restores sorting fr
   await expect(count).toHaveText('1 page', { useInnerText: true });
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(blog.t);
+});
+
+test('Semantic waits for query text and stays blank if scores arrive after clearing', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/rerank', async route => {
+    await gate;
+    const { docs } = route.request().postDataJSON();
+    await route.fulfill({ json: { scores: docs.map(() => 0.95) } });
+  });
+  const rows = page.locator('#sp-results > li');
+  const input = page.locator('#sp-input');
+  await page.goto('/search/?mode=semantic&in=notes');
+  await expect(page.locator('#sp-facets [data-value="notes"]')).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('#sp-results-bar')).toBeHidden();
+  await expect(page.locator('#sp-message')).toBeHidden();
+  const request = page.waitForRequest('**/api/rerank');
+  try {
+    await input.fill('beacon');
+    await request;
+    await expect(rows).toHaveCount(1);
+    await input.fill('   ');
+    await expect(rows).toHaveCount(0);
+    const response = page.waitForResponse('**/api/rerank');
+    release();
+    await response;
+    await expect(page.locator('#sp-count-value')).toBeEmpty();
+    await expect(page.locator('#sp-message')).toBeHidden();
+    await expect(rows).toHaveCount(0);
+  } finally {
+    release();
+  }
 });
 
 test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {
@@ -139,4 +172,50 @@ test.describe('phone layout', () => {
     await expect(page.getByRole('button', { name: 'Flat', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#sp-facets [data-value="tools"]')).toBeVisible();
   });
+});
+
+test('page completion skips applied sections and tags on desktop and phone', async ({ page }) => {
+  await page.goto('/search/?mode=pattern&q=needle&in=notes&tags=tooling');
+  const field = page.locator('#sp-input');
+  await field.fill('needle @n');
+  await expect(field).toHaveAttribute('aria-activedescendant', 'sp-facet-scope-now');
+  await expect(page.locator('#sp-facet-scope-notes')).toHaveAttribute('aria-pressed', 'true');
+  await field.press('Tab');
+  await expect(page.getByRole('button', { name: 'Remove @notes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+
+  // The desktop list still supports deliberately toggling a filter off.
+  await page.locator('#sp-facet-scope-notes').click();
+  await expect(page.getByRole('button', { name: 'Remove @notes' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 812 });
+  await field.fill('needle #tool');
+  const options = page.getByRole('listbox', { name: 'Filter suggestions' }).getByRole('option');
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText('#tools');
+  await field.press('Tab');
+  await expect(page.getByRole('button', { name: 'Remove #tools' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove #tooling' })).toBeVisible();
+  await field.fill('needle #tool');
+  await expect(page.getByRole('listbox', { name: 'Filter suggestions' })).toBeHidden();
+});
+
+test('palette completion offers the remaining filter for a repeated prefix', async ({ page }) => {
+  await page.goto('/search/?mode=pattern');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  for (const [prefix, selected, remaining] of [
+    ['@n', '@notes', '@now'],
+    ['#tool', '#tooling', '#tools'],
+  ]) {
+    await field.fill(selected);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(selected);
+    await field.press('Tab');
+    await field.fill(prefix);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(remaining);
+    await field.press('Tab');
+    await expect(palette.getByRole('button', { name: 'Remove ' + selected })).toBeVisible();
+    await expect(palette.getByRole('button', { name: 'Remove ' + remaining })).toBeVisible();
+  }
 });

@@ -117,6 +117,10 @@ export interface Chip {
   value: string;
 }
 
+export function hasChip(chips: Chip[], candidate: Chip): boolean {
+  return chips.some((chip) => chip.kind === candidate.kind && chip.value === candidate.value);
+}
+
 // The trailing token, only if it looks like a filter being typed.
 export function pendingToken(raw: string): string | null {
   if (/\s$/.test(raw)) return null;

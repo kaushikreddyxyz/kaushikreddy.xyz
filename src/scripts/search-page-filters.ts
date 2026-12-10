@@ -1,7 +1,7 @@
 import { indexFacets } from '../lib/search-engine';
 import { collectFacetPages, type Entry } from '../lib/search-matching';
 import {
-  chipLabel, filterSuggestions, INTERNAL_SCOPES, isFilterCompletionKey, knownTags,
+  chipLabel, filterSuggestions, hasChip, INTERNAL_SCOPES, isFilterCompletionKey, knownTags,
   pendingToken, wireSearchInput, type Chip,
 } from './search-controls';
 import { chipHTML, esc, pageCountHeading, pageCountHTML, pageUnitHTML } from './search-presentation';
@@ -57,6 +57,8 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
   const matchingFilters = (prefix: string) => filterSuggestions(prefix)
     .map(({ chip }) => chip)
     .filter(({ kind }) => kind !== 'external');
+  const availableFilters = (prefix: string) =>
+    matchingFilters(prefix).filter((chip) => !hasChip(pageChips, chip));
 
   const facetButtons = () => [...spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet.prefix-match')];
   const facetLabel = (button: HTMLButtonElement) => (button.dataset.kind === 'scope' ? '@' : '#') + button.dataset.value;
@@ -78,7 +80,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
   };
 
   const chosenFilter = (prefix: string) => {
-    const matches = matchingFilters(prefix);
+    const matches = availableFilters(prefix);
     const preferred = facetCursor ?? prefix.toLowerCase();
     return matches.find((chip) => chipLabel(chip) === preferred) ?? matches[0];
   };
@@ -125,7 +127,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
       : null;
     const { docsBySection, docsByTag } = collectFacetPages(results);
     const token = tokenAtCaret();
-    const matches = token ? matchingFilters(token.prefix) : [];
+    const matches = token ? availableFilters(token.prefix) : [];
     const matchingLabels = new Set(matches.map(chipLabel));
     const nextPrefix = token && matchingLabels.size ? token.prefix : '';
     if (filterPrefix !== nextPrefix) dismissedPrefix = '';
@@ -241,7 +243,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
     if (!token || (inlineFilters && dismissedPrefix === token.prefix)) return false;
     const chip = selected ?? chosenFilter(token.prefix);
     if (!chip) return false;
-    if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
+    if (!hasChip(pageChips, chip)) {
       pageChips.push(chip);
     }
     removeToken(token);

@@ -21,7 +21,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   labels fit on one line. Its `#` column counts matching pages. In tighter
   layouts, type `@` or `#`, or tap their shortcuts, for suggestions beneath
   the field. Phone results are grouped by
-  page. The search field underlines the active **Semantic** or **Pattern**
+  page. Both modes wait for query text before displaying results. Filter
+  completion skips sections and tags already applied. The search field
+  underlines the active **Semantic** or **Pattern**
   mode. In Pattern mode, **Aa** toggles case sensitivity, underlined **ab**
   toggles whole-word matching, and `.*` toggles regex. Lists paginate at
   100 rows. When the result count would crowd the toolbar, it appears below

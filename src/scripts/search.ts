@@ -11,7 +11,7 @@ import {
   buildGrepRegex, excerptsOf, filteredEntries, patternHits, patternText, termRegexes, terms, type SearchMode,
 } from '../lib/search-matching';
 import {
-  chipLabel, compactSearchUI, EXTERNAL, filterSuggestions, filterValues, grepOpts, isFilterCompletionKey,
+  chipLabel, compactSearchUI, EXTERNAL, filterSuggestions, filterValues, grepOpts, hasChip, isFilterCompletionKey,
   modeBarHTML, pendingToken, searchMode, seeAllUrl, setMode, wireModeBar, wireSearchInput, type Chip,
 } from './search-controls';
 import { initSearchPage } from './search-page';
@@ -43,7 +43,7 @@ let chips: Chip[] = [];
 
 function addChip(chip: Chip): void {
   if (chip.kind === 'external') chips = chips.filter((c) => c.kind !== 'external');
-  if (!chips.some((c) => c.kind === chip.kind && c.value === chip.value)) chips.push(chip);
+  if (!hasChip(chips, chip)) chips.push(chip);
 }
 
 // ── UI ──
@@ -403,10 +403,11 @@ function render(): void {
   setPaletteView('search');
   lastQuery = raw;
   const pending = pendingToken(raw);
-  const suggestions = pending ? filterSuggestions(pending) : [];
+  const matches = pending ? filterSuggestions(pending) : [];
+  const suggestions = matches.filter(({ chip }) => !hasChip(chips, chip));
   // A recognized trailing filter is separate from the query in either mode.
   // A trailing space (Shift+Space for an exact filter) keeps the token literal.
-  const completingFilter = pending !== null && (suggestions.length > 0 || pending.length === 1);
+  const completingFilter = pending !== null && (matches.length > 0 || pending.length === 1);
   const text = (completingFilter ? raw.slice(0, -pending.length) : raw).trim();
   const { scopes, tags } = filterValues(chips);
   const externalChip = chips.find((c) => c.kind === 'external');
