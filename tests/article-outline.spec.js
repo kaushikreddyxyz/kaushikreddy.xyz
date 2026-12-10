@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('the outline starts at the first listed heading, including after an introduction', async ({ page }) => {
-  for (const path of ['/blog/stress-test/', '/notes/tools-i-actually-use/']) {
+  for (const path of ['/blog/stress-test/', '/blog/lorem-ipsum/']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const outline = page.getByRole('navigation', { name: 'Article outline' });
@@ -16,6 +16,27 @@ test('the outline starts at the first listed heading, including after an introdu
     await expect.poll(() => offset(true)).toBeGreaterThanOrEqual(0);
     expect(await offset(true)).toBeLessThan(16);
   }
+});
+
+test('short mobile articles reclaim the outline space and respond to reflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/research/sae-feature-geometry/');
+  const nav = page.locator('.article-outline');
+  const heading = page.locator('.post-content h2').first();
+  await expect(nav).toBeHidden();
+  const chrome = await page.locator('.topbar').boundingBox();
+  await expect(heading).toHaveCSS('scroll-margin-top', (chrome.height + 10) + 'px');
+
+  await page.setViewportSize({ width: 320, height: 260 });
+  await expect(nav).toBeVisible();
+  await nav.locator('summary').click();
+  await expect(nav.locator('details')).toHaveAttribute('open', '');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(nav).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('details')).toHaveAttribute('open', '');
 });
 
 test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {

@@ -46,7 +46,7 @@ const kindLabels: Record<string, string> = {
   lesswrong: "LessWrong",
   substack: "Substack",
   pdf: "PDF",
-  scholar: "Scholar",
+  scholar: "Google Scholar",
   arxiv: "arXiv",
   x: "X",
   github: "GitHub",
@@ -102,9 +102,9 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       <Fragment set:html={body} />
     </div>
     {alsoLinks.length > 0 && (
-      <footer class="post-alsoon">
-        <span class="post-alsoon-label">Also on</span>
-        <SocialIcons links={alsoLinks} size={17} />
+      <footer class="post-crossposts">
+        <span>Crossposted</span>
+        <SocialIcons links={alsoLinks} size={18} crosspost />
       </footer>
     )}
   </article>

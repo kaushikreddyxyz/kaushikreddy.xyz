@@ -69,10 +69,10 @@ textarea {
 :where(
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
-  .site-footer p, .footer-links > a,
+  .site-footer p,
   .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .back, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
-  .post-alsoon-label,
+  .post-crossposts > span,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
   .kbar-mode,
   .filter-chip > span, .kbar-more > span,
@@ -192,9 +192,7 @@ main > * {
   z-index: 45; /* above the rail (40): the rail never draws over the footer */
   min-height: var(--chrome-h);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 1rem;
   padding: 0 20px;
   margin-top: 4rem;
   background: var(--accent);
@@ -215,20 +213,6 @@ main > * {
   color: #fff;
 }
 
-.footer-links {
-  display: flex;
-  gap: 1.1rem;
-}
-
-.footer-links a {
-  color: rgba(255, 255, 255, 0.78);
-  text-decoration: none;
-}
-
-.footer-links a:hover {
-  color: #fff;
-}
-
 /* ── Links ── */
 
 a {
@@ -244,6 +228,7 @@ a:hover {
 
 /* Prose and footer links use a highlight that rises from the bottom. */
 .post-content a:not(:where(.article-outline a)),
+.post-crossposts a,
 .home-bio a,
 .home-quick-links a,
 .sidenote a,
@@ -258,6 +243,7 @@ a:hover {
 }
 
 .post-content a:not(:where(.article-outline a)):hover,
+.post-crossposts a:is(:hover, :focus-visible),
 .home-bio a:hover,
 .home-quick-links a:hover,
 .sidenote a:hover,
@@ -338,7 +324,7 @@ a:hover {
   }
 
   .home .portrait {
-    width: clamp(7rem, 33vw, 10rem);
+    width: min(62vw, 18rem, 100%);
     justify-self: center;
   }
 
@@ -378,8 +364,6 @@ a:hover {
 
 .icon-link svg {
   display: block;
-  width: 19px;
-  height: 19px;
 }
 
 .icon-link:hover {
@@ -1316,7 +1300,7 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .post-content:has(> .article-outline) [id] {
+  .post-content:has(> .article-outline:not([hidden])) [id] {
     scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
@@ -2960,21 +2944,43 @@ a:hover {
   100% { background: transparent; }
 }
 
-/* ── Also-on row (post footer) ── */
+/* ── Article crossposts, following any endnotes ── */
 
-.post-alsoon {
+.post-crossposts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.25rem 0.65rem;
   margin-top: 2.2rem;
-  padding-top: 1rem;
+  padding-top: 0.7rem;
   border-top: 1px solid var(--accent);
+  font-size: 0.88rem;
+  color: var(--reading-color);
 }
 
-.post-alsoon-label {
-  font-family: var(--font);
-  font-size: 0.78rem;
-  color: var(--muted);
+.post-crossposts .icon-row {
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.post-crossposts .icon-link {
+  justify-content: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  color: var(--text);
+  transition: background-size 130ms ease-out;
+}
+
+.post-crossposts .brand-icon {
+  filter: none;
+  opacity: 1;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .post-crossposts .icon-link {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 /* ── 404 ── */
@@ -3054,23 +3060,7 @@ a:hover {
   }
 
   .site-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.3rem;
     padding: 0.75rem clamp(0.85rem, 4.8vw, 1.5rem);
-  }
-
-  .footer-links {
-    flex-wrap: wrap;
-    gap: 0.2rem 1rem;
-  }
-
-  .footer-links a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 32px;
-    min-inline-size: 24px;
   }
 
   .blog-list h1,

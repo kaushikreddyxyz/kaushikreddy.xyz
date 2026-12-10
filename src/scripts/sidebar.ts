@@ -65,6 +65,7 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function updateFromScroll(): void {
+    if (nav.hidden) return;
     const readingTop = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop);
     const body = content.getBoundingClientRect();
     // Start at the first line and finish when the last line enters the viewport.
@@ -109,8 +110,21 @@ function initOutline(nav: HTMLElement): void {
     nav.style.setProperty('--outline-rise', `${rise}px`);
   }
 
+  function updateVisibility(): void {
+    // Count the body and its endnotes, excluding the outline’s own space.
+    // Two screens of reading or less can use the phone’s full reading area.
+    const readingHeight = window.innerHeight - parseFloat(getComputedStyle(nav).top);
+    const short = !wide.matches && content.offsetHeight - nav.offsetHeight <= 2 * readingHeight;
+    if (nav.hidden !== short) {
+      nav.hidden = short;
+      if (short) panel.open = false;
+    }
+    scheduleUpdate();
+  }
+
   function setLayout(): void {
     panel.open = wide.matches;
+    updateVisibility();
     alignWithFirstHeading();
     measureHeader();
   }
@@ -120,10 +134,10 @@ function initOutline(nav: HTMLElement): void {
   wide.addEventListener('change', setLayout);
   window.addEventListener('hashchange', followHash);
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', scheduleUpdate);
+  window.addEventListener('resize', updateVisibility);
   new ResizeObserver(measureHeader).observe(summary);
   new ResizeObserver(alignWithFirstHeading).observe(firstHeading);
-  new ResizeObserver(scheduleUpdate).observe(content);
+  new ResizeObserver(updateVisibility).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 
   nav.addEventListener('click', event => {
