@@ -11,12 +11,19 @@ export const copyIcon = (size: number): string =>
 export const checkIcon = (size: number): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-// Programmatic copies (palette commands, section links, …) route
-// through here too, so every copy on the site shares one behavior.
-export function copyText(payload: string, label?: string): void {
+export async function copyText(
+  payload: string,
+  label?: string,
+  report: (text: string, copied: boolean) => void = toast,
+): Promise<void> {
   if (!payload) return;
-  navigator.clipboard?.writeText(payload);
-  toast(label ? `Copied ${label}` : 'Copied');
+  try {
+    await navigator.clipboard.writeText(payload);
+  } catch {
+    report('Could not copy to the clipboard.', false);
+    return;
+  }
+  report(label ? `Copied ${label}` : 'Copied', true);
 }
 
 const resetTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();

@@ -1,6 +1,7 @@
-// Font A/B lab: Cmd/Ctrl+Shift+F (or ?fonts, or the /fonts command).
+// Local font A/B lab: Cmd/Ctrl+Shift+F (or ?fonts, or the /fonts command).
 // Prose, titles, subheadings, UI, and code each get a typeface,
 // applied live via CSS custom properties and persisted until Reset.
+import { isLocalPreview } from './local-preview';
 
 interface Face {
   name: string;
@@ -136,8 +137,6 @@ function apply(choice: Choice): void {
   else root.removeProperty('--hw');
 }
 
-apply(stored());
-
 let panel: HTMLDivElement | null = null;
 
 function roleHTML(role: Role, choice: Choice): string {
@@ -189,7 +188,8 @@ function paintPanel(): void {
     <button type="button" class="fontlab-reset" data-fl-reset>Reset all to defaults</button>`;
 }
 
-function togglePanel(): void {
+export function toggleFontLab(): void {
+  if (!isLocalPreview) return;
   if (panel) {
     panel.remove();
     panel = null;
@@ -214,7 +214,7 @@ function togglePanel(): void {
   });
   panel.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-fl-close]')) togglePanel();
+    if (t.closest('[data-fl-close]')) toggleFontLab();
     if (t.closest('[data-fl-reset]')) {
       try {
         localStorage.removeItem(KEY);
@@ -225,14 +225,13 @@ function togglePanel(): void {
   });
 }
 
-document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
-    e.preventDefault();
-    togglePanel();
-  }
-});
-
-// Reachable from the search palette's /fonts command.
-(window as any).__fontlabToggle = togglePanel;
-
-if (new URLSearchParams(location.search).has('fonts')) togglePanel();
+if (isLocalPreview) {
+  apply(stored());
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      toggleFontLab();
+    }
+  });
+  if (new URLSearchParams(location.search).has('fonts')) toggleFontLab();
+}

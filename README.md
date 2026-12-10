@@ -12,8 +12,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for
   sections or `#` for tags. In the palette, type `/` to browse commands and
-  press Esc to return to search. Switch to **Pattern** for literal,
-  case-sensitive, whole-word, or regex matching.
+  press Esc to return to search. Use **Full search** in the palette to keep your
+  query, filters, and matching options on the full page. Switch to **Pattern**
+  for literal, case-sensitive, whole-word, or regex matching.
 
 ## Run Locally
 

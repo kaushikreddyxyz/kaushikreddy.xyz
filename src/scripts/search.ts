@@ -19,8 +19,9 @@
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
 import { copyText } from './copy-core';
-import { toast } from './toast';
-import { MCP_URL, FEEDBACK_FORM_URL, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
+import { toggleFontLab } from './fontlab';
+import { isLocalPreview } from './local-preview';
+import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
 
 interface Entry {
   t: string;
@@ -101,14 +102,14 @@ function key(glyph: string): string {
 function modeBarHTML(): string {
   return `<div class="kbar-modes">
     <span class="kbar-mode-group" role="group" aria-label="Search mode">
-      <button type="button" data-mode="smart" class="kbar-mode" title="Use semantic search (/semantic)">Semantic</button>
-      <button type="button" data-mode="grep" class="kbar-mode" title="Use pattern search (/pattern)">Pattern</button>
+      <button type="button" data-mode="smart" class="kbar-mode">Semantic</button>
+      <button type="button" data-mode="grep" class="kbar-mode">Pattern</button>
     </span>
     <span class="kbar-options" role="group" aria-label="Match by" hidden>
       <span class="kbar-match-label" aria-hidden="true">Match by</span>
-      <button type="button" data-gopt="case" class="kbar-mode" title="Match case">Case</button>
+      <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case">Case</button>
       <button type="button" data-gopt="word" class="kbar-mode">Whole words</button>
-      <button type="button" data-gopt="regex" class="kbar-mode" title="Use a regular expression">Regex</button>
+      <button type="button" data-gopt="regex" class="kbar-mode">Regex</button>
     </span>
   </div>`;
 }
@@ -355,8 +356,10 @@ function smartResults(surface: SearchSurface, text: string, scopes: string[], ta
   const cands = runSearch(text, scopes, tags, Math.max(limit, RERANK_DEPTH));
   if (!cands.length) {
     // The cross-encoder can only rerank candidates. Try local retrieval
-    // for queries with no keyword match, without sending an empty request.
-    if (!saveData && runSearch('', scopes, tags, 1).length) loadModel();
+    // for meaningful queries with no keyword match, without sending an empty request.
+    if (!saveData && !hasOnlyRepeatedLetterRuns(terms(text)) && runSearch('', scopes, tags, 1).length) {
+      loadModel();
+    }
     return [];
   }
   const head = cands.slice(0, RERANK_DEPTH);
@@ -475,6 +478,14 @@ function sectionOf(e: Entry): string {
 
 function terms(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 1);
+}
+
+function distinctQueryWords(text: string): string {
+  return [...new Set(text.toLowerCase().trim().split(/\s+/))].join(' ');
+}
+
+function hasOnlyRepeatedLetterRuns(queryTerms: string[]): boolean {
+  return queryTerms.length > 0 && queryTerms.every((term) => /(\p{L})\1{4,}/u.test(term));
 }
 
 // Light stemming so plurals and simple suffixes still match — used only
@@ -612,13 +623,23 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
       .map((e) => ({ entry: e, score: 1, conf: null }));
   }
 
-  const qTerms = terms(text);
+  const rawTerms = terms(text);
+  const qTerms = [...new Set(rawTerms)];
+  // Long letter runs can dominate the subword embedding. Keep them searchable
+  // when they actually occur in the corpus, but skip semantic guesses otherwise.
+  if (
+    searchMode === 'smart' &&
+    hasOnlyRepeatedLetterRuns(qTerms) &&
+    !pool.some((entry) => qTerms.some((term) => entry.x.includes(term)))
+  ) {
+    return [];
+  }
   const lex = bm25(pool, qTerms);
   const maxLex = Math.max(...lex, 1e-6);
 
   let ranked: Result[];
   if (model && modelState === 'ready' && searchMode === 'smart') {
-    const qv = embed(model, text);
+    const qv = embed(model, distinctQueryWords(text));
     const sem = pool.map((e) => {
       const v = decodeVec(e);
       let dot = 0;
@@ -632,7 +653,7 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
     ranked = order.map((i) => {
       const e = pool[i];
       let s = 0.62 * Math.max(0, sem[i] / maxSem) + 0.28 * (lex[i] / maxLex);
-      if (qTerms.length >= 2 && e.x.includes(phrase)) s += 0.1;
+      if (rawTerms.length >= 2 && e.x.includes(phrase)) s += 0.1;
       if (qTerms.some((t) => e.t.toLowerCase().includes(t))) s += 0.06;
       return { entry: e, score: s, conf: calibrate(sem[i]) };
     });
@@ -655,13 +676,21 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   return out;
 }
 
+function writeSearchMode(params: URLSearchParams): void {
+  params.set('mode', searchMode === 'grep' ? 'pattern' : 'semantic');
+  for (const [option, enabled] of Object.entries(grepOpts)) {
+    if (searchMode === 'grep' && enabled) params.set(option, '1');
+    else params.delete(option);
+  }
+}
+
 // URL of the full-results page for the current query state.
 function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
   const p = new URLSearchParams();
   if (text) p.set('q', text);
   if (scopes.length) p.set('in', scopes.join(','));
   if (tags.length) p.set('tags', tags.join(','));
-  p.set('mode', searchMode === 'grep' ? 'pattern' : 'semantic');
+  writeSearchMode(p);
   return `/search/?${p.toString()}`;
 }
 
@@ -697,13 +726,13 @@ function copyBibtex(): void {
   year = {${year}},
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
-  copyText(bib, 'BibTeX');
+  copyFromPalette(bib, 'BibTeX');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
 // somewhere lives in the @ command space (which doubles as focused
 // search). Available when the input starts with "/".
-// /book: native Cal.com booking. The embed SDK is loaded lazily on
+// /calendar: native Cal.com booking. The embed SDK is loaded lazily on
 // first use and opens their booking flow as an in-page modal (branded
 // with the site accent). If the embed fails to come up, fall back to
 // opening cal.com in a new tab so booking always works.
@@ -760,8 +789,8 @@ function openCalBooking(): void {
 
 const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }> }[] = [
   {
-    c: '/chat',
-    d: 'Book a time to chat with me.',
+    c: CAL_COMMAND,
+    d: 'Open my booking calendar',
     make: () => ({ kind: 'run', run: openCalBooking }),
   },
   {
@@ -772,13 +801,14 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
       run: () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
     }),
   },
-  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', run: copyBibtex }) },
+  { c: '/cite', d: 'Copy BibTeX for this page', make: () => ({ kind: 'run', keep: true, run: copyBibtex }) },
   {
     c: '/email',
     d: 'Copy my email address',
     make: () => ({
       kind: 'run',
-      run: () => copyText(CONTACT_EMAIL, 'email'),
+      keep: true,
+      run: () => copyFromPalette(CONTACT_EMAIL, 'email'),
     }),
   },
   {
@@ -821,7 +851,8 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
     d: 'Copy the URL for the MCP endpoint',
     make: () => ({
       kind: 'run',
-      run: () => copyText(MCP_URL, 'MCP endpoint'),
+      keep: true,
+      run: () => copyFromPalette(MCP_URL, 'MCP endpoint'),
     }),
   },
   {
@@ -829,7 +860,8 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
     d: 'Copy URL for this page',
     make: () => ({
       kind: 'run',
-      run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
+      keep: true,
+      run: () => copyFromPalette(location.href.replace(/[?#].*$/, ''), 'link'),
     }),
   },
   {
@@ -851,14 +883,6 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
     }),
   },
   {
-    c: '/fonts',
-    d: 'Open the font lab',
-    make: () => ({
-      kind: 'run',
-      run: () => (window as any).__fontlabToggle?.(),
-    }),
-  },
-  {
     c: '/pattern',
     d: 'Use pattern search',
     make: () => ({ kind: 'run', keep: true, run: () => switchPaletteMode('grep') }),
@@ -870,10 +894,22 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   },
   {
     c: '/sudo',
-    d: 'A joke about elevated privileges',
-    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.') }),
+    d: 'Request elevated privileges',
+    make: () => ({
+      kind: 'run',
+      keep: true,
+      run: () => presentPaletteFeedback({ kind: 'notice', text: 'Nice try. This incident will be reported.' }),
+    }),
   },
 ];
+
+if (isLocalPreview) {
+  COMMANDS.push({
+    c: '/fonts',
+    d: 'Open the font lab',
+    make: () => ({ kind: 'run', run: toggleFontLab }),
+  });
+}
 
 let overlay: HTMLDivElement | null = null;
 let palette: HTMLDivElement;
@@ -881,10 +917,13 @@ let input: HTMLInputElement;
 let list: HTMLUListElement;
 let modeBar: HTMLDivElement;
 let commandBar: HTMLDivElement;
+let fullSearchLink: HTMLAnchorElement;
 let enterHint: HTMLElement;
 let escapeHint: HTMLElement;
-let statusEl: HTMLDivElement;
 let paletteMessage: HTMLParagraphElement;
+let paletteResultsMessage: SearchMessage | null = null;
+let paletteFeedback: SearchMessage | null = null;
+let paletteFeedbackRevision = 0;
 let progressEl: HTMLDivElement;
 let chipsEl: HTMLSpanElement;
 let open = false;
@@ -904,6 +943,7 @@ function setPaletteView(view: 'search' | 'commands'): void {
   modeBar.hidden = commands;
   chipsEl.hidden = commands;
   commandBar.hidden = !commands;
+  fullSearchLink.hidden = commands;
   progressEl.hidden = commands;
   input.setAttribute('aria-label', commands ? 'Filter commands' : 'Search');
   list.setAttribute('aria-label', commands ? 'Command results' : 'Search results');
@@ -1013,14 +1053,16 @@ function buildUI(): void {
         <span>Commands</span>
         <button class="kbar-command-back" type="button">Back to search</button>
       </div>
-      <div class="kbar-status" aria-live="polite"></div>
       <p class="search-message" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
-      <div class="kbar-hints">
-        <span class="kbar-row-hint">Select ${key(K_UP)}${key(K_DOWN)}</span>
-        <span class="kbar-row-hint"><span class="kbar-hint-enter">Open</span> ${key(K_RETURN)}</span>
-        <span class="kbar-row-hint">Complete ${key(K_TAB)}</span>
-        <span><span class="kbar-hint-escape">Close</span> ${key('esc')}</span>
+      <div class="kbar-footer">
+        <div class="kbar-hints">
+          <span class="kbar-row-hint">Select ${key(K_UP)}${key(K_DOWN)}</span>
+          <span class="kbar-row-hint"><span class="kbar-hint-enter">Open</span> ${key(K_RETURN)}</span>
+          <span class="kbar-row-hint">Complete ${key(K_TAB)}</span>
+          <span><span class="kbar-hint-escape">Close</span> ${key('esc')}</span>
+        </div>
+        <a class="kbar-full-search" href="/search/">Full search <span aria-hidden="true">→</span></a>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -1029,9 +1071,9 @@ function buildUI(): void {
   list = overlay.querySelector('.kbar-results')!;
   modeBar = overlay.querySelector('.kbar-modes')!;
   commandBar = overlay.querySelector('.kbar-commandbar')!;
+  fullSearchLink = overlay.querySelector('.kbar-full-search')!;
   enterHint = overlay.querySelector('.kbar-hint-enter')!;
   escapeHint = overlay.querySelector('.kbar-hint-escape')!;
-  statusEl = overlay.querySelector('.kbar-status')!;
   paletteMessage = overlay.querySelector('.search-message')!;
   progressEl = overlay.querySelector('.kbar-progress')!;
   chipsEl = overlay.querySelector('.kbar-chiprow')!;
@@ -1104,6 +1146,7 @@ function buildUI(): void {
       }
     } else if (
       e.key === ' ' &&
+      !e.shiftKey &&
       input.selectionStart === input.value.length &&
       input.selectionEnd === input.value.length
     ) {
@@ -1130,7 +1173,7 @@ function buildUI(): void {
   overlay.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.defaultPrevented) return;
     const focusable = Array.from(overlay!.querySelectorAll<HTMLElement>(
-      'input, button:not(:disabled)'
+      'input, button:not(:disabled), a[href]'
     )).filter((el) => !el.closest('[hidden]'));
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -1146,6 +1189,8 @@ function buildUI(): void {
 
 function activateRow(row: Row, newTab: boolean): void {
   if (row.kind === 'run') {
+    clearPaletteFeedback();
+    paintPaletteMessage();
     row.run();
     if (!row.keep) closePalette();
     return;
@@ -1210,6 +1255,31 @@ function setSearchMessage(element: HTMLElement, message: SearchMessage | null): 
   element.hidden = message === null;
 }
 
+function clearPaletteFeedback(): void {
+  paletteFeedback = null;
+  paletteFeedbackRevision++;
+}
+
+function paintPaletteMessage(): void {
+  const progress = palette.dataset.view === 'search' ? statusText() : '';
+  setSearchMessage(paletteMessage, paletteFeedback ?? paletteResultsMessage ??
+    (progress ? { kind: 'loading', text: progress } : null));
+}
+
+function presentPaletteFeedback(message: SearchMessage): void {
+  paletteFeedback = message;
+  paintPaletteMessage();
+}
+
+function copyFromPalette(payload: string, label: string): void {
+  const revision = paletteFeedbackRevision;
+  void copyText(payload, label, (text, copied) => {
+    if (open && revision === paletteFeedbackRevision) {
+      presentPaletteFeedback({ kind: copied ? 'notice' : 'error', text });
+    }
+  });
+}
+
 function indexMessage(): SearchMessage {
   return indexLoadFailed
     ? { kind: 'error', text: 'Search could not load. Reload the page to try again.' }
@@ -1219,7 +1289,7 @@ function indexMessage(): SearchMessage {
 function noResults(text: string): SearchMessage {
   return {
     kind: 'empty',
-    text: text ? `No results for “${text}”.` : 'No results with these filters.',
+    text: text ? 'No results.' : 'No results with these filters.',
   };
 }
 
@@ -1233,7 +1303,7 @@ function semanticMessage(results: Result[], text: string): SearchMessage | null 
   if (confidence === null) return null;
   if (confidence < 0.22) return noResults(text);
   return confidence < 0.35
-    ? { kind: 'weak', text: `Showing possible matches for “${text}”.` }
+    ? { kind: 'weak', text: 'Showing possible matches.' }
     : null;
 }
 
@@ -1248,7 +1318,7 @@ function onModelProgress(): void {
   if (settled) pageRepaint?.();
   if (!open || !overlay) return;
   const searching = palette.dataset.view === 'search';
-  if (searching) statusEl.textContent = paletteMessage.dataset.kind === 'loading' ? '' : statusText();
+  if (searching) paintPaletteMessage();
   const bar = progressEl.querySelector('span') as HTMLSpanElement;
   if (modelState === 'loading') {
     progressEl.classList.add('determinate');
@@ -1297,6 +1367,7 @@ function rowKey(row: Row | undefined): string | undefined {
 
 function render(): void {
   const raw = input.value;
+  if (raw !== renderedQuery) clearPaletteFeedback();
   const selectedKey = renderedQuery === raw ? rowKey(current[active]) : undefined;
   renderedQuery = raw;
   const rows: Row[] = [];
@@ -1326,11 +1397,11 @@ function render(): void {
         )
       );
     });
-    statusEl.textContent = '';
-    setSearchMessage(paletteMessage, rows.length ? null : {
+    paletteResultsMessage = rows.length ? null : {
       kind: 'empty',
-      text: `No commands match “${raw.trim()}”.`,
-    });
+      text: 'No matching commands.',
+    };
+    paintPaletteMessage();
     showRows(part === '/' ? -1 : 0);
     return;
   }
@@ -1339,13 +1410,14 @@ function render(): void {
   lastQuery = raw;
   const pending = pendingToken(raw);
   const suggestions = pending ? filterSuggestions(pending) : [];
-  // In Semantic mode, a filter-in-progress is separate from the search text.
-  const text = (searchMode === 'smart' && pending && (suggestions.length || pending === '@' || pending === '#')
-    ? raw.slice(0, -pending.length)
-    : raw).trim();
+  // A recognized trailing filter is separate from the query in either mode.
+  // A trailing space (Shift+Space for an exact filter) keeps the token literal.
+  const completingFilter = pending !== null && (suggestions.length > 0 || pending.length === 1);
+  const text = (completingFilter ? raw.slice(0, -pending.length) : raw).trim();
   const scopes = chips.filter((c) => c.kind === 'scope').map((c) => c.value);
   const tags = chips.filter((c) => c.kind === 'tag').map((c) => c.value);
   const externalChip = chips.find((c) => c.kind === 'external');
+  fullSearchLink.href = seeAllUrl(text, scopes, tags);
 
   // completion suggestions for a filter being typed
   suggestions.forEach(({ chip, description }) => {
@@ -1418,7 +1490,7 @@ function render(): void {
           .filter((h) => h.count > 0)
           .sort((a, b) => b.count - a.count)
           .slice(0, 5);
-        if (hits.length === 0) message = noResults(text);
+        if (hits.length === 0 && !completingFilter) message = noResults(text);
         hits.forEach((h) => {
           rows.push({ kind: 'nav', u: h.entry.u });
           const ex = excerptsOf(h.entry.o, [re], 1);
@@ -1432,14 +1504,6 @@ function render(): void {
             )
           );
         });
-        if (hits.length) {
-          rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) });
-          html.push(
-            `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-               See all matches for “${esc(text)}” <span class="kbar-more-arrow">→</span>
-             </li>`
-          );
-        }
       }
     } else {
       const sections = new Set<string>();
@@ -1452,7 +1516,10 @@ function render(): void {
         })
         .slice(0, 5);
       const regexes = termRegexes(terms(text));
-      message = semanticMessage(results, text);
+      const matchMessage = semanticMessage(results, text);
+      if (!completingFilter || (matchMessage?.kind !== 'empty' && matchMessage?.kind !== 'weak')) {
+        message = matchMessage;
+      }
       // Bare filters with no query: the primary action is the aggregate
       // destination itself — the section page for @scope, the tag page
       // for #tag — pre-highlighted so Enter goes straight there. The
@@ -1478,7 +1545,7 @@ function render(): void {
 
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
-      const shown = message?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf);
+      const shown = matchMessage?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf);
       shown.forEach(({ row: r, pct }) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(
@@ -1491,16 +1558,7 @@ function render(): void {
           )
         );
       });
-      // escape hatches: full results page, and browse links for active
-      // scopes/tags — so a dead-end search always has a next step.
-      if (text && shown.length) {
-        rows.push({ kind: 'nav', u: seeAllUrl(text, scopes, tags) });
-        html.push(
-          `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-             See all results for “${esc(text)}” <span class="kbar-more-arrow">→</span>
-           </li>`
-        );
-      }
+      // Offer browse links for any active scopes and tags.
       if (text) {
         scopes.forEach((s) => {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
@@ -1522,8 +1580,8 @@ function render(): void {
     }
   }
 
-  statusEl.textContent = message?.kind === 'loading' ? '' : statusText();
-  setSearchMessage(paletteMessage, message);
+  paletteResultsMessage = message;
+  paintPaletteMessage();
   showRows();
 }
 
@@ -1571,6 +1629,7 @@ function openPalette(): void {
 
 function closePalette(): void {
   if (!overlay || !open) return;
+  clearPaletteFeedback();
   const restoreFocus = overlay.contains(document.activeElement);
   open = false;
   overlay.classList.remove('open');
@@ -1657,9 +1716,14 @@ function initSearchPage(): void {
   ];
   let grouped = true;
   const urlMode = params.get('mode');
-  if (urlMode === 'pattern' || urlMode === 'grep' || urlMode === 'standard') setMode('grep');
-  else if (urlMode === 'smart' || urlMode === 'keyword' || urlMode === 'semantic' || urlMode === 'vector')
+  if (urlMode === 'pattern' || urlMode === 'grep' || urlMode === 'standard') {
+    for (const option of Object.keys(grepOpts) as (keyof typeof grepOpts)[]) {
+      grepOpts[option] = params.get(option) === '1';
+    }
+    setMode('grep');
+  } else if (urlMode === 'smart' || urlMode === 'keyword' || urlMode === 'semantic' || urlMode === 'vector') {
     setMode('smart');
+  }
   spInput.value = params.get('q') || '';
 
   const tokenAtCaret = () => {
@@ -1695,13 +1759,13 @@ function initSearchPage(): void {
   const syncUrl = (text: string) => {
     const url = new URL(location.href);
     const p = url.searchParams;
-    for (const key of ['q', 'in', 'tags', 'mode']) p.delete(key);
+    for (const key of ['q', 'in', 'tags']) p.delete(key);
     if (text) p.set('q', text);
     const sc = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
-    p.set('mode', searchMode === 'smart' ? 'semantic' : 'pattern');
+    writeSearchMode(p);
     if (url.href !== location.href) history.replaceState(null, '', url);
   };
 

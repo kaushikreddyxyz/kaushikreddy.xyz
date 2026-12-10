@@ -69,7 +69,7 @@ textarea {
   .site-footer p, .footer-links > a, .home-nav > a,
   .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud,
   .sidebar-title, .sidebar-label, .post-alsoon-label,
-  .kbar-title, .kbar-snippet, .kbar-status, .kbar-label, .kbar-kind,
+  .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
   .kbar-chip, .kbar-more,
   #sp-status, .sp-count, .sp-facets > p,
   .fontlab-head strong, .fontlab-group > p,
@@ -1384,7 +1384,10 @@ a:hover {
 }
 
 .kbar .search-message {
-  margin: 0.8rem 1.05rem;
+  margin: 0;
+  padding: 0.6rem 1.05rem;
+  border: 0;
+  font-size: 0.84rem;
 }
 
 .kbar-input {
@@ -1401,16 +1404,6 @@ a:hover {
 
 .kbar-input::placeholder {
   color: var(--search-muted);
-}
-
-.kbar-status {
-  font-size: 0.75rem;
-  color: var(--search-muted);
-  padding: 0.55rem 1.05rem 0.1rem;
-}
-
-.kbar-status:empty {
-  display: none;
 }
 
 .kbar-results {
@@ -1575,6 +1568,7 @@ a:hover {
   font-size: 0.85rem;
   color: var(--accent);
   border-top: 1px solid var(--border);
+  border-radius: 0;
   margin-top: 0.3rem;
   padding-top: 0.55rem;
 }
@@ -1988,15 +1982,44 @@ a:hover {
   white-space: normal;
 }
 
-.kbar-hints {
+.kbar-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.9rem;
   padding: 0.45rem 1.05rem;
   border-top: 1px solid var(--border);
+}
+
+.kbar-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
   font-size: 0.72rem;
   color: var(--search-muted);
+}
+
+.kbar-full-search {
+  margin-inline-start: auto;
+  border-radius: var(--radius-small);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.kbar-full-search:hover {
+  text-decoration: underline;
+}
+
+.kbar-full-search:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.kbar-full-search span {
+  margin-inline-start: 0.18rem;
 }
 
 .kbar-hints span {
@@ -2014,7 +2037,8 @@ a:hover {
     font-size: 2.45rem;
   }
 
-  .kbar-hints {
+  .kbar-hints,
+  .kbar-footer:has(.kbar-full-search[hidden]) {
     display: none;
   }
 }
