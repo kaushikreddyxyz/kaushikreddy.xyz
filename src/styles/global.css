@@ -338,7 +338,7 @@ a:hover {
   }
 
   .home .portrait {
-    width: clamp(5.5rem, 26vw, 8rem);
+    width: clamp(7rem, 33vw, 10rem);
     justify-self: center;
   }
 

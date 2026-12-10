@@ -21,6 +21,8 @@ $\mu_n=\frac{\mu_0/\sigma_0^2 + n\bar{x}/\sigma^2}{1/\sigma_0^2 + n/\sigma^2}$ s
 
 Inline code references like `jax.grad(loss_fn)` or `torch.compile(model)` should stay compact.[^code-note]
 
+#### Gaussian posterior
+
 ```python
 from dataclasses import dataclass
 
