@@ -2,7 +2,7 @@
 title: "Kaushik Reddy"
 description: "Research Intern at Redwood Research working on technical AI safety."
 name: "Kaushik Reddy"
-portrait: "/portrait.svg"
+portrait: "/portrait.webp"
 social:
   - label: Cal
     url: "https://cal.com/kaushikreddyxyz"
@@ -25,4 +25,4 @@ I'm a Research Intern at Redwood Research, where I work on technical AI safety t
 
 I'm originally from suburban Massachusetts, which is among the best places to grow up. Since then, I've lived in Boston and London, and now I'm in the Bay Area.
 
-I've been lucky to know many people who were generous with their time and advice. If I can help you with something, please reach out via email: kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span>
+I've been lucky to know many people who were generous with their time and guidance. If I can help you with something, please reach out via email: kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span>
