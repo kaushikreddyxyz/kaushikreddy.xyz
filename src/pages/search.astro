@@ -22,11 +22,11 @@ import Base from "../layouts/Base.astro";
     </div>
     <div class="sp-query-controls">
       <div id="sp-modes"></div>
-      <div class="sp-facet-menus" id="sp-facet-menus" role="group" aria-label="Filters">
-        <button type="button" class="sp-disclosure kbar-mode" data-facet-view="scope" aria-expanded="false"
-          aria-controls="sp-facet-list" hidden>Sections</button>
-        <button type="button" class="sp-disclosure kbar-mode" data-facet-view="tag" aria-expanded="false"
-          aria-controls="sp-facet-list" hidden>Tags</button>
+      <div class="sp-filter-shortcuts" role="group" aria-label="Add a search filter">
+        <button type="button" class="kbar-mode" data-filter-prefix="@"
+          aria-label="Filter by section" aria-controls="sp-facets">@ Section</button>
+        <button type="button" class="kbar-mode" data-filter-prefix="#"
+          aria-label="Filter by tag" aria-controls="sp-facets"># Tag</button>
       </div>
     </div>
     <div class="sp-layout">
@@ -43,8 +43,6 @@ import Base from "../layouts/Base.astro";
               <button type="button" data-view="flat" aria-pressed="false">Flat</button>
             </span>
           </span>
-          <button type="button" class="sp-sort-toggle sp-disclosure kbar-mode" id="sp-sort-toggle"
-            aria-expanded="false" aria-controls="sp-orders">Sort</button>
           <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>
         <ul class="sp-results" id="sp-results"></ul>

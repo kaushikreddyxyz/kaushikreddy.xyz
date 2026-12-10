@@ -16,11 +16,11 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   press Esc to return to search. Use **Full search** in the palette to keep your
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
-  search page, choose Grouped or Flat and sort by relevance, date, title, or
-  length. Result lists paginate at 100 rows. On phones, **Sections** and **Tags**
-  each open the full list with page counts. Pattern shows its matching options
-  below the modes, and the results toolbar opens the ordering choices.
-  Each row shows one excerpt and lets you expand the others.
+  search page, sort by relevance, date, title, or length. Wider screens offer
+  Grouped and Flat views alongside a section and tag index. On phones, results
+  are grouped by page. Type `@` or `#`, or tap the corresponding shortcut, to
+  get filter suggestions beneath the field. Pattern’s matching options sit
+  inside the field. Lists paginate at 100 rows.
 
 ## Run Locally
 
