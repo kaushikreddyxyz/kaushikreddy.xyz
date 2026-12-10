@@ -193,6 +193,21 @@ function findMatches(o: string, regexes: RegExp[]): { i: number; len: number }[]
   return hits.sort((a, b) => a.i - b.i);
 }
 
+function patternHits(entries: Entry[], pattern: RegExp, limit: number) {
+  return entries.map((entry) => {
+    const matches = entry.o.matchAll(pattern);
+    let count = 0;
+    while (!matches.next().done) count++;
+    return { entry, count };
+  }).filter((hit) => hit.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
+
+function formatMatchCount(count: number): string {
+  return `${count} ${count === 1 ? 'match' : 'matches'}`;
+}
+
 function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
   const hits = findMatches(o, regexes);
   const out: string[] = [];
@@ -1483,11 +1498,7 @@ function render(): void {
         let pool = index.entries;
         if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
         if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
-        const hits = pool
-          .map((entry) => ({ entry, count: findMatches(entry.o, [re]).length }))
-          .filter((h) => h.count > 0)
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5);
+        const hits = patternHits(pool, re, 5);
         if (hits.length === 0 && !completingFilter) message = noResults(text);
         hits.forEach((h) => {
           rows.push({ kind: 'nav', u: h.entry.u });
@@ -1497,7 +1508,7 @@ function render(): void {
               rows.length - 1,
               esc(h.entry.t),
               ex.length ? markMatches(ex[0], [re]) : esc(h.entry.s),
-              `<span class="kbar-kind">${h.count}</span>`,
+              `<span class="kbar-kind">${formatMatchCount(h.count)}</span>`,
               h.entry.h ? `<span class="kbar-crumb"> › ${esc(h.entry.h)}</span>` : ''
             )
           );
@@ -1898,11 +1909,7 @@ function initSearchPage(): void {
         paintFacets([]);
         return;
       }
-      const hits = filteredPool()
-        .map((entry) => ({ entry, count: findMatches(entry.o, [re]).length }))
-        .filter((h) => h.count > 0)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 100);
+      const hits = patternHits(filteredPool(), re, 100);
       paintFacets(hits);
       if (hits.length === 0) {
         clearResults(completingFilter ? null : noResults(text));
@@ -1910,7 +1917,7 @@ function initSearchPage(): void {
       }
       showResultsMessage(null);
       const total = hits.reduce((a, h) => a + h.count, 0);
-      spStatus.textContent = `${total} match${total === 1 ? '' : 'es'} in ${hits.length} section${
+      spStatus.textContent = `${formatMatchCount(total)} in ${hits.length} section${
         hits.length === 1 ? '' : 's'
       }`;
       spResults.innerHTML = hits
@@ -1923,7 +1930,7 @@ function initSearchPage(): void {
               }</span>
               ${excerptHTML(h.entry.o, [re], 4)}
             </a>
-            <span class="sp-count">${h.count}</span>
+            <span class="sp-count">${formatMatchCount(h.count)}</span>
           </li>`
         )
         .join('');
@@ -1988,7 +1995,7 @@ function initSearchPage(): void {
                 : `<span class="sp-line">${esc(g.best.entry.s)}…</span>`
             }
           </a>
-          ${g.n > 1 && text ? `<span class="sp-count">${g.n} matches</span>` : ''}
+          ${g.n > 1 && text ? `<span class="sp-count">${formatMatchCount(g.n)}</span>` : ''}
           ${matchIndicator(pct)}
         </li>`
       )

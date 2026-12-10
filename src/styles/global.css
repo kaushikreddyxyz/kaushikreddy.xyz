@@ -446,10 +446,6 @@ a:hover {
   margin: clamp(1.5rem, 7vh, 4rem) 0 2rem;
 }
 
-.blog-entry {
-  margin-bottom: 2.8rem;
-}
-
 .blog-entry-link {
   display: block;
   padding: 0.45rem 0.65rem;
@@ -1586,6 +1582,7 @@ a:hover {
   color: var(--muted);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .kbar-conf {
