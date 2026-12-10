@@ -124,6 +124,11 @@ The desktop renderer maps these to margin sidenotes while preserving the canonic
 
 ### Figures with Caption + Alignment + Dimensions
 
+Markdown images and HTML figures are rendered with native lazy loading and
+asynchronous decoding. Local public images also get dimensions at build time
+so the browser can reserve space while they load. For an image that should
+load immediately, use an `<img>` with `loading="eager"`.
+
 Use this block directly in Markdown:
 
 ```html

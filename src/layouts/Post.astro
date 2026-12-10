@@ -117,12 +117,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
     }
   });
 
-  // Content images load lazily and decode off the main thread.
-  document.querySelectorAll('.post-content img').forEach((img) => {
-    img.setAttribute('loading', 'lazy');
-    img.setAttribute('decoding', 'async');
-  });
-
   initTooltips();
   initCopyButtons();
 </script>
