@@ -94,7 +94,8 @@ textarea {
 
 /* ── Headings ── */
 
-h1 {
+h1,
+.article-outline summary {
   font-family: var(--heading);
   font-weight: var(--title-weight, 400);
 }
