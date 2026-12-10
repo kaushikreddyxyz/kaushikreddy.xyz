@@ -492,6 +492,35 @@ function isFilterCompletionKey(event: KeyboardEvent, field: HTMLInputElement, pr
   );
 }
 
+// Phone keyboards can insert a space without sending a Space keydown.
+function wireSearchInput(
+  field: HTMLInputElement,
+  update: () => void,
+  completeTypedSpace: (prefix: string) => boolean
+): void {
+  let literalSpace = false;
+  field.addEventListener('keydown', (event) => {
+    literalSpace = event.key === ' ' && event.shiftKey;
+  });
+  field.addEventListener('keyup', () => { literalSpace = false; });
+  field.addEventListener('beforeinput', () => {
+    if (field.selectionStart !== field.selectionEnd) literalSpace = true;
+  });
+  field.addEventListener('input', (inputEvent) => {
+    const event = inputEvent as InputEvent;
+    const keepLiteral = literalSpace;
+    literalSpace = false;
+    if (event.isComposing) return;
+    if (!keepLiteral && event.inputType === 'insertText' && event.data === ' ' &&
+        field.selectionStart === field.value.length && field.selectionEnd === field.value.length) {
+      const prefix = pendingToken(field.value.slice(0, -1));
+      if (prefix && prefix.length > 1 && completeTypedSpace(prefix)) return;
+    }
+    update();
+  });
+  field.addEventListener('compositionend', update);
+}
+
 function filterSuggestions(pending: string): { chip: Chip; description: string }[] {
   const part = pending.slice(1).toLowerCase();
   if (pending.startsWith('@')) {
@@ -1153,10 +1182,16 @@ function buildUI(): void {
       input.focus();
     }
   });
-  input.addEventListener('input', (e) => {
-    if (!(e as InputEvent).isComposing) render();
-  });
-  input.addEventListener('compositionend', render);
+  const completeFilter = (exact: string | null, spaceInserted = false) => {
+    const selected = current[active];
+    const row = selected?.kind === 'commit' ? selected : current.find((candidate) =>
+      candidate.kind === 'commit' && chipLabel(candidate.chip) === exact?.toLowerCase());
+    if (!row) return false;
+    if (spaceInserted) input.value = input.value.slice(0, -1);
+    activateRow(row, false);
+    return true;
+  };
+  wireSearchInput(input, render, (prefix) => completeFilter(prefix, true));
 
   const rowIndex = (e: MouseEvent): number => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
@@ -1190,16 +1225,7 @@ function buildUI(): void {
       e.preventDefault();
       activateRow(selected, e.metaKey || e.ctrlKey);
     } else if (isFilterCompletionKey(e, input, pendingToken(input.value))) {
-      let row = selected?.kind === 'commit' ? selected : undefined;
-      if (!row && e.key === ' ') {
-        const exact = pendingToken(input.value)?.toLowerCase();
-        row = current.find((result): result is Extract<Row, { kind: 'commit' }> =>
-          result.kind === 'commit' && chipLabel(result.chip) === exact);
-      }
-      if (row) {
-        e.preventDefault();
-        activateRow(row, false);
-      }
+      if (completeFilter(e.key === ' ' ? pendingToken(input.value) : null)) e.preventDefault();
     } else if (
       e.key === 'Tab' &&
       !e.shiftKey &&
@@ -1764,11 +1790,14 @@ function initSearchPage(): void {
   const sortControls = root.querySelector<HTMLElement>('[data-sort-controls]')!;
   const spFacets = document.getElementById('sp-facets')!;
   const spFilterToggle = document.getElementById('sp-filter-toggle')!;
+  const spFilterCount = document.getElementById('sp-filter-count')!;
+  const spSortToggle = document.getElementById('sp-sort-toggle')!;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
   const requestedPage = Number(params.get('page'));
   let resultPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   let resultContext: string | null = null;
+  const expandedExcerpts = new Set<string>();
   let pageChips: Chip[] = [
     ...(params.get('in') || '').split(',').filter(Boolean).map(
       (s): Chip => ({ kind: 'scope', value: s })
@@ -1929,7 +1958,9 @@ function initSearchPage(): void {
     spFacets.innerHTML =
       (secRows ? `<div class="sp-facet-group">${heading('Section', docsBySection)}${secRows}</div>` : '') +
       (tagRows ? `<div class="sp-facet-group">${heading('Tags', docsByTag)}${tagRows}</div>` : '');
-    spFilterToggle.hidden = !secRows && !tagRows;
+    const activeFilters = pageChips.length + (searchMode === 'grep' ? Object.values(grepOpts).filter(Boolean).length : 0);
+    spFilterCount.textContent = activeFilters ? ` · ${activeFilters}` : '';
+    spFilterToggle.hidden = searchMode !== 'grep' && !secRows && !tagRows;
     updateFilterDisclosure();
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     markFacetCursor(candidate
@@ -1956,20 +1987,29 @@ function initSearchPage(): void {
 
   const excerptHTML = (o: string, regexes: RegExp[], max: number) => {
     const ex = excerptsOf(o, regexes, max);
-    if (!ex.length) return `<span class="sp-line">${esc(o.slice(0, 160))}…</span>`;
-    return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`).join('');
+    if (!ex.length) return [`<span class="sp-line">${esc(o.slice(0, 160))}…</span>`];
+    return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`);
   };
 
-  const resultRow = (entry: Entry, href: string, snippet: string, indicators: string, heading = entry.h) => `
+  const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: string[], indicators: string, heading = entry.h) => {
+    const [preview, ...more] = snippets;
+    const excerptsId = `sp-excerpts-${rowIndex}`;
+    const moreLabel = `${more.length} more excerpt${more.length === 1 ? '' : 's'}`;
+    const expanded = expandedExcerpts.has(href);
+    return `
     <li class="sp-item">
       <a class="sp-item-link" href="${esc(href)}">
         <span class="sp-item-text">
           <span class="kbar-title">${resultTitle(entry, heading)}</span>
-          ${snippet}
+          ${preview}
+          ${more.length ? `<span class="sp-more-excerpts" id="${excerptsId}">${more.join('')}</span>` : ''}
         </span>
         ${resultMeta(entry, indicators)}
       </a>
+      ${more.length ? `<button type="button" class="sp-excerpt-toggle sp-disclosure"
+        aria-expanded="${expanded}" aria-controls="${excerptsId}" data-more-label="${moreLabel}">${expanded ? 'Fewer excerpts' : moreLabel}</button>` : ''}
     </li>`;
+  };
 
   let pageResultsMessage: SearchMessage | null = null;
   const paintPageMessage = () => {
@@ -2012,8 +2052,8 @@ function initSearchPage(): void {
     const start = (resultPage - 1) * RESULTS_PER_PAGE;
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
-    const count = pageCount > 1 ? `${range} / ${total}` : String(total);
-    spStatus.textContent = `${count} ${unit}${total === 1 ? '' : 's'}`;
+    const count = pageCount > 1 ? `<span class="sp-status-range">${range} / ${total}</span>` : String(total);
+    spStatus.innerHTML = `${count} ${unit}${total === 1 ? '' : 's'}`;
     paintPagination(pageCount);
     return rows.slice(start, end);
   };
@@ -2036,7 +2076,10 @@ function initSearchPage(): void {
     const grouped = groupedByMode[searchMode];
     const context = JSON.stringify([text, scopes, tags, searchMode, grouped, sortOrder?.key,
       searchMode === 'grep' ? grepOpts : null]);
-    if (resultContext !== null && resultContext !== context) resultPage = 1;
+    if (resultContext !== null && resultContext !== context) {
+      resultPage = 1;
+      expandedExcerpts.clear();
+    }
     resultContext = context;
     for (const button of viewButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.view === (grouped ? 'grouped' : 'flat')));
@@ -2078,8 +2121,8 @@ function initSearchPage(): void {
       const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result');
       spResults.innerHTML = shown
         .map(
-          ({ entry, count }) => resultRow(
-            entry,
+          ({ entry, count }, rowIndex) => resultRow(
+            rowIndex, entry,
             entry.u,
             excerptHTML(patternText(entry), [re], 4),
             `<span class="sp-count">${formatMatchCount(count)}</span>`,
@@ -2104,12 +2147,12 @@ function initSearchPage(): void {
     showResultsMessage(completingFilter && message?.kind === 'weak' ? null : message);
 
     const snippet = (entry: Entry) =>
-      text ? excerptHTML(entry.o, regexes, 2) : `<span class="sp-line">${esc(entry.s)}…</span>`;
+      text ? excerptHTML(entry.o, regexes, 2) : [`<span class="sp-line">${esc(entry.s)}…</span>`];
 
     if (!grouped) {
       const shown = resultSlice(sortResults(results, ({ entry }) => entry), 'result');
-      spResults.innerHTML = resultShares(shown, ({ conf }) => conf, false).map(({ row: { entry }, pct }) =>
-        resultRow(entry, entry.u, snippet(entry), matchIndicator(pct))
+      spResults.innerHTML = resultShares(shown, ({ conf }) => conf, false).map(({ row: { entry }, pct }, rowIndex) =>
+        resultRow(rowIndex, entry, entry.u, snippet(entry), matchIndicator(pct))
       ).join('');
       return;
     }
@@ -2122,8 +2165,8 @@ function initSearchPage(): void {
     const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page');
     spResults.innerHTML = resultShares(shown, ([, result]) => result.conf, false)
       .map(
-        ({ row: [doc, { entry }], pct }) => resultRow(
-          entry,
+        ({ row: [doc, { entry }], pct }, rowIndex) => resultRow(
+          rowIndex, entry,
           text ? entry.u : doc,
           snippet(entry),
           matchIndicator(pct),
@@ -2134,6 +2177,16 @@ function initSearchPage(): void {
   };
 
   let debounce: ReturnType<typeof setTimeout>;
+  spResults.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.sp-excerpt-toggle');
+    if (!button) return;
+    const expand = button.getAttribute('aria-expanded') === 'false';
+    const href = button.parentElement!.querySelector('a')!.getAttribute('href')!;
+    if (expand) expandedExcerpts.add(href);
+    else expandedExcerpts.delete(href);
+    button.setAttribute('aria-expanded', String(expand));
+    button.textContent = expand ? 'Fewer excerpts' : button.dataset.moreLabel!;
+  });
   spPagination.addEventListener('click', (e) => {
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-page]');
     if (!button || button.getAttribute('aria-current') === 'page') return;
@@ -2176,15 +2229,28 @@ function initSearchPage(): void {
       paint();
     });
   }
+  const updateSortToggle = () => {
+    const label = sortOrder?.label.replace(/ first$/, '') ?? 'sort';
+    spSortToggle.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+    spSortToggle.classList.toggle('has-sort', Boolean(sortOrder));
+    spSortToggle.setAttribute('aria-label', `Sort results, ${sortOrder?.label ?? 'relevance'}`);
+  };
+  spSortToggle.addEventListener('click', () => {
+    spSortToggle.setAttribute('aria-expanded', String(spSortToggle.getAttribute('aria-expanded') === 'false'));
+  });
   wireSortControls(sortControls, sortOrder, (order) => {
     sortOrder = order;
+    updateSortToggle();
     paint();
   });
+  updateSortToggle();
   spModes.innerHTML = modeBarHTML();
+  const matchOptions = spModes.querySelector<HTMLElement>('.kbar-options')!;
+  matchOptions.id = 'sp-match-options';
+  matchOptions.before(spFilterToggle);
   wireModeBar(spModes, paint);
 
-  const commitFilter = (): boolean => {
-    const token = tokenAtCaret();
+  const commitFilter = (token = tokenAtCaret()): boolean => {
     if (!token) return false;
     const chip = chosenFilter(token.prefix);
     if (!chip) return false;
@@ -2206,13 +2272,13 @@ function initSearchPage(): void {
     clearTimeout(debounce);
     debounce = setTimeout(paint, 120);
   };
-  const onSearchInput = (e: Event) => {
-    if (e instanceof InputEvent && e.isComposing) return;
+  wireSearchInput(spInput, () => {
     facetCursor = undefined;
     schedulePageSearch();
-  };
-  spInput.addEventListener('compositionend', onSearchInput);
-  spInput.addEventListener('input', onSearchInput);
+  }, (prefix) => {
+    const end = spInput.value.length;
+    return commitFilter({ prefix, start: end - 1 - prefix.length, end });
+  });
   spInput.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) schedulePageSearch();
   });

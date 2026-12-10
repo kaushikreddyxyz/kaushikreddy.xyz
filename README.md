@@ -17,7 +17,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
   search page, choose Grouped or Flat and sort by relevance, date, title, or
-  length. Result lists paginate at 100 rows.
+  length. Result lists paginate at 100 rows. On phones, **Filters** opens the
+  section, tag, and Pattern controls. **Sort** opens the ordering choices.
+  Each row shows one excerpt and lets you expand the others.
 
 ## Run Locally
 

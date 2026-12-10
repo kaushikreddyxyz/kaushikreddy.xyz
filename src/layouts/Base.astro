@@ -12,6 +12,8 @@ interface Props {
 
 const { title, description = "AI safety researcher working on mechanistic interpretability." } = Astro.props;
 const path = Astro.url.pathname;
+const sections = ["Notes", "Blog", "Research"];
+const pagePath = path.replace(/\/$/, "");
 // Machine-access hints: every content page advertises its raw-markdown
 // twin, and every page advertises the MCP server.
 const rawMatch = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
@@ -45,9 +47,11 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
     <header class="topbar">
       <a class="site-name" href="/">Kaushik Reddy</a>
       <nav class="nav-links" aria-label="Site">
-        <a href="/notes" class:list={[{ active: path.startsWith("/notes") }]}>Notes</a>
-        <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
-        <a href="/research" class:list={[{ active: path.startsWith("/research") }]}>Research</a>
+        {sections.map((label) => {
+          const href = `/${label.toLowerCase()}`;
+          const current = pagePath === href ? "page" : pagePath.startsWith(`${href}/`) ? "location" : undefined;
+          return <a href={href} aria-current={current}>{label}</a>;
+        })}
         <button class="nav-search" type="button" data-open-search aria-label="Search">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <kbd aria-hidden="true"></kbd>

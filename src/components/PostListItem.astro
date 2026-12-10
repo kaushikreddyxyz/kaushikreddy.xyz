@@ -23,8 +23,8 @@ const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
 >
   <a class="blog-entry-link" href={`/${collection}/${slug}/`} aria-labelledby={titleId}>
     <header>
-      <h2 id={titleId}>{title}</h2>
       <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+      <h2 id={titleId}>{title}</h2>
     </header>
     {description && <p>{description}</p>}
   </a>

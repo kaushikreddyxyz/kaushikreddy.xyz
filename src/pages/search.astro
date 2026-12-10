@@ -22,13 +22,9 @@ import Base from "../layouts/Base.astro";
     </div>
     <div class="sp-query-controls">
       <div id="sp-modes"></div>
-      <button type="button" class="sp-filter-toggle kbar-mode" id="sp-filter-toggle"
-        aria-expanded="false" aria-controls="sp-facets" hidden>
-        Filters
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+      <button type="button" class="sp-filter-toggle sp-disclosure kbar-mode" id="sp-filter-toggle"
+        aria-expanded="false" aria-controls="sp-match-options sp-facets" hidden>
+        Filters<span id="sp-filter-count"></span>
       </button>
     </div>
     <p class="search-message" id="sp-message" role="status" hidden></p>
@@ -43,7 +39,9 @@ import Base from "../layouts/Base.astro";
               <button type="button" data-view="flat" aria-pressed="false">Flat</button>
             </span>
           </span>
-          <SortControls resetLabel="Relevance" />
+          <button type="button" class="sp-sort-toggle sp-disclosure kbar-mode" id="sp-sort-toggle"
+            aria-expanded="false" aria-controls="sp-orders">Sort</button>
+          <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>
         <ul class="sp-results" id="sp-results"></ul>
         <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>
