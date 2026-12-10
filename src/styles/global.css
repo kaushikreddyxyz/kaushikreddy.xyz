@@ -6,6 +6,7 @@
   --muted: #848484;
   --accent: #2a7a57;
   --accent-pop: #ff563f;
+  --link-highlight: color-mix(in srgb, var(--accent) 14%, transparent);
   --border: #e7e7e7;
   --code-bg: #eef4f1;
   --highlight-strength: 16%;
@@ -172,7 +173,8 @@ main > * {
   font-size: 0.95rem;
 }
 
-.nav-links a {
+.nav-links a,
+.nav-search {
   color: rgba(255, 255, 255, 0.92);
   text-decoration: none;
   transition: color 120ms;
@@ -187,6 +189,7 @@ main > * {
 }
 
 .site-footer {
+  --link-highlight: rgb(255 255 255 / 18%);
   position: relative;
   z-index: 45; /* above the rail (40): the rail never draws over the footer */
   min-height: var(--chrome-h);
@@ -222,7 +225,6 @@ main > * {
 .footer-links a {
   color: rgba(255, 255, 255, 0.78);
   text-decoration: none;
-  transition: color 120ms;
 }
 
 .footer-links a:hover {
@@ -242,33 +244,26 @@ a:hover {
   color: color-mix(in srgb, var(--accent) 75%, black);
 }
 
-/* Prose links: on hover a soft accent highlight rises quickly from the
-   underline to fill the link (bottom-anchored background-size animation).
-   Rule of thumb: every link that RENDERS as an underlined accent text
-   link gets this; chrome/nav links (topbar, footer, home-nav, back,
-   listing titles, icon rows, rail, palette) are exempt — they aren't
-   underlined text links. Keep this list in sync when adding a new
-   prose surface. */
+/* Prose and footer links use a highlight that rises from the bottom. */
 .post-content a,
 .home-bio a,
 .sidenote a,
 .home-agents a,
-.notfound-hint a {
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--accent) 14%, transparent),
-    color-mix(in srgb, var(--accent) 14%, transparent)
-  );
+.notfound-hint a,
+.site-footer a {
+  background-image: linear-gradient(var(--link-highlight), var(--link-highlight));
   background-repeat: no-repeat;
   background-size: 100% 0;
   background-position: 0 100%;
-  transition: background-size 130ms ease-out;
+  transition: background-size 130ms ease-out, color 120ms;
 }
 
 .post-content a:hover,
 .home-bio a:hover,
 .sidenote a:hover,
 .home-agents a:hover,
-.notfound-hint a:hover {
+.notfound-hint a:hover,
+.site-footer a:is(:hover, :focus-visible) {
   background-size: 100% 100%;
 }
 
@@ -1294,12 +1289,10 @@ a:hover {
   gap: 0.35rem;
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.9);
   font-family: var(--font);
   font-size: 0.95rem;
   padding: 0;
   cursor: pointer;
-  transition: color 130ms;
 }
 
 .nav-search:hover {
@@ -1309,7 +1302,6 @@ a:hover {
 .nav-search kbd {
   font-family: var(--font);
   font-size: 0.88rem;
-  opacity: 0.8;
 }
 
 .nav-search kbd:empty {
