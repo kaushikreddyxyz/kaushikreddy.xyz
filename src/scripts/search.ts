@@ -1790,10 +1790,9 @@ function initSearchPage(): void {
   const sortControls = root.querySelector<HTMLElement>('[data-sort-controls]')!;
   const spFacets = document.getElementById('sp-facets')!;
   const facetList = document.getElementById('sp-facet-list')!;
-  const facetViews = [...spFacets.querySelectorAll<HTMLButtonElement>('[data-facet-view]')];
-  const facetPages = spFacets.querySelector<HTMLElement>('.sp-facet-pages')!;
-  const spFilterToggle = document.getElementById('sp-filter-toggle')!;
-  const spFilterCount = document.getElementById('sp-filter-count')!;
+  const facetMenus = document.getElementById('sp-facet-menus')!;
+  const facetViews = [...facetMenus.querySelectorAll<HTMLButtonElement>('[data-facet-view]')];
+  const compactFacets = matchMedia('(max-width: 800px)');
   const spSortToggle = document.getElementById('sp-sort-toggle')!;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
@@ -1904,42 +1903,32 @@ function initSearchPage(): void {
 
   // Keep current result counts and retain the filter roster while a prefix is typed.
   let facetResults: { entry: Entry }[] = [];
-  let preferredFacetView = 'scope';
-  let lastFilterPrefix: string | undefined;
-  let filtersOpenedManually = false;
-  let matchingFilterPrefix = false;
-  let dismissedFilterPrefix = false;
-  const updateFilterDisclosure = () => {
-    const expanded = filtersOpenedManually || (matchingFilterPrefix && !dismissedFilterPrefix);
-    spFilterToggle.setAttribute('aria-expanded', String(expanded));
-    spFacets.toggleAttribute('data-expanded', expanded);
-  };
-  spFilterToggle.addEventListener('click', () => {
-    const closing = spFilterToggle.getAttribute('aria-expanded') === 'true';
-    filtersOpenedManually = !closing;
-    dismissedFilterPrefix = closing && matchingFilterPrefix;
-    updateFilterDisclosure();
-  });
-
+  let manualFacet = '';
+  let filterPrefix = '';
+  let dismissedPrefix = '';
   const updateFacetView = () => {
-    const groups = [...facetList.querySelectorAll<HTMLElement>('[data-facet-group]')];
-    const current = groups.find((group) => group.dataset.facetGroup === preferredFacetView) ?? groups[0];
-    const kind = current?.dataset.facetGroup ?? '';
-    if (spFacets.dataset.view !== kind) facetList.scrollTop = 0;
+    const automatic = filterPrefix && filterPrefix !== dismissedPrefix;
+    const kind = automatic ? (filterPrefix.startsWith('#') ? 'tag' : 'scope') : manualFacet;
     spFacets.dataset.view = kind;
-    facetPages.hidden = !current?.querySelector('.item-count');
     for (const button of facetViews) {
-      button.hidden = !groups.some((group) => group.dataset.facetGroup === button.dataset.facetView);
-      button.disabled = groups.length < 2;
-      button.setAttribute('aria-pressed', String(button.dataset.facetView === kind));
+      button.setAttribute('aria-expanded', String(button.dataset.facetView === kind));
     }
   };
   for (const button of facetViews) {
     button.addEventListener('click', () => {
-      preferredFacetView = button.dataset.facetView!;
+      dismissedPrefix = filterPrefix;
+      manualFacet = spFacets.dataset.view === button.dataset.facetView ? '' : button.dataset.facetView!;
       updateFacetView();
     });
   }
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !compactFacets.matches || !spFacets.dataset.view) return;
+    const trigger = facetViews.find((button) => button.dataset.facetView === spFacets.dataset.view);
+    manualFacet = '';
+    dismissedPrefix = filterPrefix;
+    updateFacetView();
+    if (facetList.contains(document.activeElement)) trigger?.focus({ preventScroll: true });
+  });
 
   const paintFacets = (results = facetResults) => {
     facetResults = results;
@@ -1948,16 +1937,14 @@ function initSearchPage(): void {
       : null;
     const { docsBySection, docsByTag } = collectFacetPages(results.map(({ entry }) => entry));
     const token = tokenAtCaret();
-    if (token && (token.prefix !== lastFilterPrefix || document.activeElement === spInput)) {
-      preferredFacetView = token.prefix.startsWith('#') ? 'tag' : 'scope';
-    }
-    lastFilterPrefix = token?.prefix;
     const matches = token ? matchingFilters(token.prefix) : [];
     const matchingLabels = new Set(matches.map(chipLabel));
-    matchingFilterPrefix = matchingLabels.size > 0;
-    if (!token) dismissedFilterPrefix = false;
-    if (token) {
-      for (const section of INTERNAL_SCOPES) {
+    const nextPrefix = token && matchingLabels.size ? token.prefix : '';
+    if (filterPrefix !== nextPrefix) dismissedPrefix = '';
+    filterPrefix = nextPrefix;
+    if (token || (index && compactFacets.matches)) {
+      const sections = token ? INTERNAL_SCOPES : indexFacets!.docsBySection.keys();
+      for (const section of sections) {
         if (!docsBySection.has(section)) docsBySection.set(section, new Set());
       }
       for (const tag of knownTags()) {
@@ -1974,9 +1961,12 @@ function initSearchPage(): void {
     const row = (kind: 'scope' | 'tag', value: string, count: number) => {
       const selected = has(kind, value);
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
+      const countHTML = compactFacets.matches
+        ? `<span class="item-count">${formatPageCount(count)}</span>`
+        : count || selected ? pageCountHTML(count) : '';
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count || selected ? pageCountHTML(count) : ''}</button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${countHTML}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
@@ -1993,30 +1983,25 @@ function initSearchPage(): void {
       (secRows ? `<div class="sp-facet-group" data-facet-group="scope" role="group" aria-label="Sections">${heading('Section', 'scope', docsBySection)}${secRows}</div>` : '') +
       (tagRows ? `<div class="sp-facet-group" data-facet-group="tag" role="group" aria-label="Tags">${heading('Tags', 'tag', docsByTag)}${tagRows}</div>` : '');
     spFacets.hidden = !secRows && !tagRows;
+    for (const button of facetViews) {
+      button.hidden = button.dataset.facetView === 'scope' ? !secRows : !tagRows;
+    }
     updateFacetView();
-    const activeFilters = pageChips.length + (searchMode === 'grep' ? Object.values(grepOpts).filter(Boolean).length : 0);
-    spFilterCount.textContent = activeFilters ? ` · ${activeFilters}` : '';
-    spFilterToggle.hidden = searchMode !== 'grep' && !secRows && !tagRows;
-    updateFilterDisclosure();
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     markFacetCursor(candidate
       ? facetButtons().find((button) => facetLabel(button) === chipLabel(candidate))
       : undefined);
-    const cursor = facetList.querySelector<HTMLElement>('.filter-cursor');
-    if (cursor?.getClientRects().length && facetList.scrollHeight > facetList.clientHeight) {
-      const row = cursor.getBoundingClientRect();
-      const panel = facetList.getBoundingClientRect();
-      if (row.top < panel.top) facetList.scrollTop += row.top - panel.top;
-      else if (row.bottom > panel.bottom) facetList.scrollTop += row.bottom - panel.bottom;
-    }
     if (focused) {
       const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
         .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
       if (next?.getClientRects().length) next.focus({ preventScroll: true });
-      else if (spFilterToggle.getClientRects().length) spFilterToggle.focus({ preventScroll: true });
-      else spInput.focus({ preventScroll: true });
+      else {
+        const trigger = facetViews.find((button) => button.dataset.facetView === focused.kind && button.offsetWidth);
+        (trigger ?? spInput).focus({ preventScroll: true });
+      }
     }
   };
+  compactFacets.addEventListener('change', () => paintFacets());
 
   const filteredPool = (): Entry[] => {
     if (!index) return [];
@@ -2292,8 +2277,7 @@ function initSearchPage(): void {
   updateSortToggle();
   spModes.innerHTML = modeBarHTML();
   const matchOptions = spModes.querySelector<HTMLElement>('.kbar-options')!;
-  matchOptions.id = 'sp-match-options';
-  matchOptions.before(spFilterToggle);
+  matchOptions.before(facetMenus);
   wireModeBar(spModes, paint);
 
   const commitFilter = (token = tokenAtCaret()): boolean => {
@@ -2341,8 +2325,8 @@ function initSearchPage(): void {
           ? (step > 0 ? 0 : buttons.length - 1)
           : (i + step + buttons.length) % buttons.length];
         e.preventDefault();
-        dismissedFilterPrefix = false;
-        updateFilterDisclosure();
+        dismissedPrefix = '';
+        updateFacetView();
         markFacetCursor(next);
         next.scrollIntoView({ block: 'nearest' });
         return;

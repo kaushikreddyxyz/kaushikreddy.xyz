@@ -22,18 +22,15 @@ import Base from "../layouts/Base.astro";
     </div>
     <div class="sp-query-controls">
       <div id="sp-modes"></div>
-      <button type="button" class="sp-filter-toggle sp-disclosure kbar-mode" id="sp-filter-toggle"
-        aria-expanded="false" aria-controls="sp-match-options sp-facets" hidden>
-        Filters<span id="sp-filter-count"></span>
-      </button>
+      <div class="sp-facet-menus" id="sp-facet-menus" role="group" aria-label="Filters">
+        <button type="button" class="sp-disclosure kbar-mode" data-facet-view="scope" aria-expanded="false"
+          aria-controls="sp-facet-list" hidden>Sections</button>
+        <button type="button" class="sp-disclosure kbar-mode" data-facet-view="tag" aria-expanded="false"
+          aria-controls="sp-facet-list" hidden>Tags</button>
+      </div>
     </div>
     <div class="sp-layout">
       <aside class="sp-facets" id="sp-facets" aria-label="Filters" hidden>
-        <div class="sp-facet-switcher" role="group" aria-label="Filter category">
-          <button type="button" class="kbar-mode" data-facet-view="scope" aria-controls="sp-facet-list">Sections</button>
-          <button type="button" class="kbar-mode" data-facet-view="tag" aria-controls="sp-facet-list">Tags</button>
-          <span class="sp-facet-pages" aria-hidden="true">Pages</span>
-        </div>
         <div id="sp-facet-list"></div>
       </aside>
       <div class="sp-main">
