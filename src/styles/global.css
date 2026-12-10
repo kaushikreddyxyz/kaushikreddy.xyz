@@ -1835,7 +1835,7 @@ a:hover {
   inset-inline: calc(-1 * var(--highlight-rule-width)) 0;
   inset-block-end: 0;
   block-size: 1px;
-  background: var(--accent);
+  background: var(--border);
   pointer-events: none;
 }
 
@@ -1895,7 +1895,7 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.15rem 1rem;
-  border-bottom: 1px solid var(--accent);
+  border-bottom: 1px solid var(--border);
 }
 
 .kbar > .kbar-modes {
@@ -1910,7 +1910,7 @@ a:hover {
 .kbar-commandbar {
   min-height: 1.85rem;
   padding: 0.1rem 1.05rem 0.35rem;
-  border-bottom: 1px solid var(--accent);
+  border-bottom: 1px solid var(--border);
   color: var(--search-muted);
   font-size: 0.78rem;
 }
@@ -2030,7 +2030,7 @@ a:hover {
   align-items: center;
   gap: 0.35rem 0.9rem;
   padding: 0.45rem 1.05rem;
-  border-top: 1px solid var(--accent);
+  border-top: 1px solid var(--border);
 }
 
 .kbar-hints {
