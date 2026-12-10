@@ -1,3 +1,4 @@
+import { CHEVRON_RIGHT, I_EXTERNAL } from '../lib/icons';
 import { formatPageCount } from '../lib/format';
 import { indexLoadFailed, modelProgress, modelState } from '../lib/search-engine';
 import type { Entry, Result } from '../lib/search-matching';
@@ -8,7 +9,7 @@ export function formatMatchCount(count: number): string {
 }
 
 export function resultTitle(entry: Entry, heading = entry.h): string {
-  return esc(entry.t) + (heading ? `<span class="kbar-crumb"> › ${esc(heading)}</span>` : '');
+  return esc(entry.t) + (heading ? `<span class="kbar-crumb"> ${CHEVRON_RIGHT} ${esc(heading)}</span>` : '');
 }
 
 export function resultMeta(entry: Entry, indicators: string): string {
@@ -119,7 +120,7 @@ export function pageUnitHTML(count: number): string {
 
 export function chipHTML(chip: Chip, index: number): string {
   const label = esc(chipLabel(chip));
-  const arrow = chip.kind === 'external' ? ' <span aria-hidden="true">↗</span>' : '';
+  const arrow = chip.kind === 'external' ? ` ${I_EXTERNAL}` : '';
   return `<span class="kbar-chip ruled-highlight"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
 }
 

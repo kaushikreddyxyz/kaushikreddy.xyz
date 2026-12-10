@@ -1,4 +1,5 @@
 import { indexFacets } from '../lib/search-engine';
+import { CAL_URL } from '../lib/site-actions.mjs';
 import type { SearchMode } from '../lib/search-matching';
 
 export let searchMode: SearchMode = 'smart';
@@ -99,8 +100,8 @@ export const EXTERNAL: Record<
       `https://huggingface.co/models?author=kaushikreddyxyz&search=${encodeURIComponent(q)}`,
   },
   cal: {
-    name: 'Cal',
-    profile: 'https://cal.com/kaushikreddyxyz',
+    name: 'calendar',
+    profile: CAL_URL,
   },
   scholar: {
     name: 'Google Scholar',

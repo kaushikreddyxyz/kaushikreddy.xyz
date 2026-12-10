@@ -198,3 +198,46 @@ test('palette completion offers the remaining filter for a repeated prefix', asy
     await expect(palette.getByRole('button', { name: 'Remove ' + remaining })).toBeVisible();
   }
 });
+
+test('Elsewhere marks external suggestions and opens the calendar directly from @', async ({ page, context }) => {
+  await context.route('https://cal.com/**', route => route.fulfill({ body: 'Calendar' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  await palette.getByRole('combobox').fill('@');
+  const elsewhere = palette.getByText('Elsewhere', { exact: true });
+  await expect(elsewhere).toBeVisible();
+  const external = palette.locator('.kbar-label:text-is("Elsewhere") ~ [role=option]');
+  await expect(external.filter({ hasText: '@cal' })).toHaveCount(1);
+  await expect(external.locator('.kbar-ext svg')).toHaveCount(await external.count());
+  await expect(palette.getByRole('option').filter({ hasText: '@blog' }).locator('.kbar-ext')).toHaveCount(0);
+
+  const [calendar] = await Promise.all([
+    context.waitForEvent('page'),
+    palette.getByRole('option').filter({ hasText: '@cal' }).locator('.kbar-ext svg').click(),
+  ]);
+  await expect(calendar).toHaveURL('https://cal.com/kaushikreddyxyz');
+  expect(await calendar.evaluate(() => window.opener === null)).toBe(true);
+  await expect(palette).toBeHidden();
+});
+
+test('a partial Elsewhere prefix opens with Enter and still completes with Tab', async ({ page, context }) => {
+  await context.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Search', exact: true });
+  await trigger.click();
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  await field.fill('two words @g');
+  await expect(palette.getByText('Elsewhere', { exact: true })).toBeVisible();
+  await expect(palette.getByText('Sections', { exact: true })).toHaveCount(0);
+  const [github] = await Promise.all([context.waitForEvent('page'), field.press('Enter')]);
+  await expect(github).toHaveURL('https://github.com/search?q=user%3Akaushikreddyxyz%20two%20words');
+  await github.close();
+  await trigger.click();
+  await field.fill('@g');
+  await field.press('Tab');
+  await expect(palette.getByRole('button', { name: 'Remove @gh' })).toBeVisible();
+  await expect(palette.getByText('Elsewhere', { exact: true })).toBeVisible();
+  await expect(palette.getByRole('option').filter({ hasText: 'Open my GitHub' })).toBeVisible();
+});

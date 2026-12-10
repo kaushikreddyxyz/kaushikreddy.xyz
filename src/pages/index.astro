@@ -1,4 +1,5 @@
 ---
+import { ARROW_RIGHT } from "../lib/icons";
 import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
@@ -20,8 +21,8 @@ const d = home.data;
       <div class="home-links">
         <SocialIcons links={d.social} />
         <nav class="home-nav" aria-label="Site sections">
-          <a href="/now">Now</a>
-          <a href="https://forms.gle/k9dc6qC48kgQvR9y7" data-palette="/feedback">Feedback</a>
+          <a href="/now">Now <Fragment set:html={ARROW_RIGHT} /></a>
+          <a href="https://forms.gle/k9dc6qC48kgQvR9y7" data-palette="/feedback">Feedback <Fragment set:html={ARROW_RIGHT} /></a>
         </nav>
       </div>
     </div>

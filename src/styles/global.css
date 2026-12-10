@@ -388,12 +388,17 @@ a:hover {
   text-decoration: none;
 }
 
-.home-nav a::after {
-  content: " →";
+.nav-icon {
+  display: inline-block;
+  vertical-align: -0.12em;
+  flex: none;
+}
+
+.home-nav .nav-icon {
   opacity: 0.55;
 }
 
-.home-nav a:hover::after {
+.home-nav a:hover .nav-icon {
   opacity: 1;
 }
 
@@ -3120,6 +3125,7 @@ a:hover {
 
   .back {
     display: inline-flex;
+    gap: 0.3em;
     align-items: center;
     min-block-size: 36px;
     margin-bottom: 0.55rem;

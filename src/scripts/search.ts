@@ -21,18 +21,7 @@ import {
   modelProgressMessage, noResults, pageCountHeading, pageCountHTML, resultMeta, resultShares,
   resultTitle, semanticMessage, setSearchMessage, type SearchMessage,
 } from './search-presentation';
-import { ARROW_UP as K_UP, ARROW_DOWN as K_DOWN } from './sort-controls';
-
-// Palette icons, embedded verbatim from their sources: link-external is a
-// VS Code codicon; keycap glyphs are Lucide (corner-down-left, arrow-up,
-// arrow-down, arrow-right-to-line) — stroke icons read better at keycap
-// size than filled ones.
-const I_EXTERNAL =
-  '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M15 9.5V12.5C15 13.879 13.879 15 12.5 15H3.5C2.121 15 1 13.879 1 12.5V3.5C1 2.121 2.121 1 3.5 1H6.5C6.776 1 7 1.224 7 1.5C7 1.776 6.776 2 6.5 2H3.5C2.673 2 2 2.673 2 3.5V12.5C2 13.327 2.673 14 3.5 14H12.5C13.327 14 14 13.327 14 12.5V9.5C14 9.224 14.224 9 14.5 9C14.776 9 15 9.224 15 9.5ZM14.5 1H9.5C9.224 1 9 1.224 9 1.5C9 1.776 9.224 2 9.5 2H13.293L9.147 6.146C8.952 6.341 8.952 6.658 9.147 6.853C9.245 6.951 9.373 6.999 9.501 6.999C9.629 6.999 9.757 6.95 9.855 6.853L14.001 2.707V6.5C14.001 6.776 14.225 7 14.501 7C14.777 7 15.001 6.776 15.001 6.5V1.5C15.001 1.224 14.777 1 14.501 1H14.5Z"/></svg>';
-const K_RETURN =
-  '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>';
-const K_TAB =
-  '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12H3"/><path d="m11 18 6-6-6-6"/><path d="M21 5v14"/></svg>';
+import { ARROW_DOWN as K_DOWN, ARROW_RIGHT, ARROW_UP as K_UP, I_EXTERNAL, K_RETURN, K_TAB } from '../lib/icons';
 
 // A keycap: fixed rounded square, flex-centered so glyphs LOOK centered.
 function key(glyph: string): string {
@@ -58,7 +47,7 @@ const MACROS = [
 type Row =
   | { kind: 'nav'; u: string }
   | { kind: 'external'; url: string }
-  | { kind: 'commit'; chip: Chip }
+  | { kind: 'filter'; chip: Chip; url?: string }
   | { kind: 'run'; run: () => void; keep?: boolean; command?: string };
 
 const commands = createPaletteCommands(switchPaletteMode);
@@ -148,7 +137,7 @@ function buildUI(): void {
           <span class="kbar-row-hint">Complete ${key(K_TAB)}</span>
           <span><span class="kbar-hint-escape">Close</span> ${key('esc')}</span>
         </div>
-        <a class="kbar-full-search" href="/search/">Full search <span aria-hidden="true">→</span></a>
+        <a class="kbar-full-search" href="/search/">Full search <span aria-hidden="true">${ARROW_RIGHT}</span></a>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -183,11 +172,11 @@ function buildUI(): void {
   });
   const completeFilter = (exact: string | null, spaceInserted = false) => {
     const selected = current[active];
-    const row = selected?.kind === 'commit' ? selected : current.find((candidate) =>
-      candidate.kind === 'commit' && chipLabel(candidate.chip) === exact?.toLowerCase());
-    if (!row) return false;
+    const row = selected?.kind === 'filter' ? selected : current.find((candidate) =>
+      candidate.kind === 'filter' && chipLabel(candidate.chip) === exact?.toLowerCase());
+    if (row?.kind !== 'filter') return false;
     if (spaceInserted) input.value = input.value.slice(0, -1);
-    activateRow(row, false);
+    commitFilterChip(row.chip);
     return true;
   };
   wireSearchInput(input, render, (prefix) => completeFilter(prefix, true));
@@ -266,26 +255,40 @@ function buildUI(): void {
   });
 }
 
+function commitFilterChip(chip: Chip): void {
+  addChip(chip);
+  const pending = pendingToken(input.value);
+  if (pending) input.value = input.value.slice(0, -pending.length);
+  renderChips();
+  render();
+  input.focus();
+}
+
+function externalDestination(chip: Chip, text: string): string {
+  const destination = EXTERNAL[chip.value];
+  return text && destination.search ? destination.search(text) : destination.profile;
+}
+
+function openElsewhere(url: string): void {
+  window.open(url, '_blank', 'noopener');
+  lastQuery = '';
+  chips = [];
+  closePalette();
+}
+
 function activateRow(row: Row, newTab: boolean): void {
   if (row.kind === 'run') {
     row.run();
     if (!row.keep) closePalette();
     return;
   }
-  if (row.kind === 'commit') {
-    addChip(row.chip);
-    const pending = pendingToken(input.value);
-    if (pending) input.value = input.value.slice(0, -pending.length);
-    renderChips();
-    render();
-    input.focus();
+  if (row.kind === 'filter') {
+    if (row.url) openElsewhere(row.url);
+    else commitFilterChip(row.chip);
     return;
   }
   if (row.kind === 'external') {
-    window.open(row.url, '_blank', 'noopener');
-    lastQuery = '';
-    chips = [];
-    closePalette();
+    openElsewhere(row.url);
     return;
   }
   try {
@@ -353,7 +356,7 @@ function rowHTML(
 
 function rowKey(row: Row | undefined): string | undefined {
   switch (row?.kind) {
-    case 'commit': return chipLabel(row.chip);
+    case 'filter': return chipLabel(row.chip);
     case 'nav': return row.u;
     case 'external': return row.url;
     case 'run': return row.command;
@@ -420,17 +423,22 @@ function render(): void {
     const unit = label === 'Tags' ? 'Pages with this tag' : 'Pages in this section';
     html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span>${pageCountHeading(unit)}</li>`);
   }
-  suggestions.forEach(({ chip, description }, i) => {
+  let elsewhereShown = false;
+  const externalIndicator = `<span class="kbar-ext">${I_EXTERNAL}<span class="visually-hidden">Opens in a new tab</span></span>`;
+  const showElsewhere = () => {
+    if (!elsewhereShown) html.push('<li class="kbar-label" aria-hidden="true">Elsewhere</li>');
+    elsewhereShown = true;
+  };
+  suggestions.forEach(({ chip, description }) => {
     let indicator = '';
     if (chip.kind === 'external') {
-      if (showPageCounts && suggestions[i - 1]?.chip.kind !== 'external') {
-        html.push('<li class="kbar-label" aria-hidden="true">Elsewhere</li>');
-      }
+      showElsewhere();
+      indicator = externalIndicator;
     } else if (indexFacets) {
       const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
       indicator = pageCountHTML(facets.get(chip.value)?.size ?? 0);
     }
-    rows.push({ kind: 'commit', chip });
+    rows.push({ kind: 'filter', chip, url: chip.kind === 'external' ? externalDestination(chip, text) : undefined });
     html.push(
       rowHTML(
         rows.length - 1,
@@ -446,8 +454,9 @@ function render(): void {
 
   // external chip: action row using the free text
   if (externalChip) {
+    showElsewhere();
     const ext = EXTERNAL[externalChip.value];
-    const url = text && ext.search ? ext.search(text) : ext.profile;
+    const url = externalDestination(externalChip, text);
     rows.push({ kind: 'external', url });
     html.push(
       rowHTML(
@@ -456,7 +465,7 @@ function render(): void {
           ? `Search my ${esc(ext.name)} for “${esc(text)}”`
           : `Open my ${esc(ext.name)}`,
         esc(url),
-        `<span class="kbar-ext">${I_EXTERNAL}</span>`
+        externalIndicator
       )
     );
   }
@@ -531,7 +540,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
           html.push(
             `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
-               <span>Go to ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">→</span>
+               <span>Go to ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">${ARROW_RIGHT}</span>
              </li>`
           );
         });
@@ -539,7 +548,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
           html.push(
             `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
-               <span>Go to everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">→</span>
+               <span>Go to everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">${ARROW_RIGHT}</span>
              </li>`
           );
         });
@@ -565,7 +574,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
           html.push(
             `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-               <span>Browse all of ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">→</span>
+               <span>Browse all of ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">${ARROW_RIGHT}</span>
              </li>`
           );
         });
@@ -573,7 +582,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
           html.push(
             `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-               <span>Browse everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">→</span>
+               <span>Browse everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">${ARROW_RIGHT}</span>
              </li>`
           );
         });

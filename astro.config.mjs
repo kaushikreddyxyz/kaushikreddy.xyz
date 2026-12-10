@@ -52,6 +52,17 @@ export default defineConfig({
 
   markdown: {
     smartypants: true,
+    remarkRehype: {
+      footnoteBackContent(_, occurrence) {
+        const arrow = {
+          type: "element", tagName: "svg",
+          properties: { className: ["nav-icon"], width: "1em", height: "1em", ariaHidden: "true", focusable: "false" },
+          children: [{ type: "element", tagName: "use", properties: { href: "/icons/navigation.svg#corner-down-left" }, children: [] }],
+        };
+        if (occurrence === 1) return [arrow];
+        return [arrow, { type: "element", tagName: "sup", properties: {}, children: [{ type: "text", value: String(occurrence) }] }];
+      },
+    },
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
     rehypePlugins: [rehypeKatex],
     syntaxHighlight: "shiki",

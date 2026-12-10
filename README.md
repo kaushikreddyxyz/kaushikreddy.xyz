@@ -12,7 +12,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for
   sections or `#` for tags, then press Tab or Space to apply a highlighted
-  filter. In the palette, type `/` to browse commands and
+  filter. In the palette, **Elsewhere** groups external `@` destinations.
+  Click one or press Enter to open it in a new tab. Tab completes it as a
+  chip so you can search destinations that support it. Type `/` to browse commands and
   press Esc to return to search. Use **Full search** in the palette to keep your
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
