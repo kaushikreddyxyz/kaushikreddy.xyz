@@ -111,7 +111,7 @@ function modeBarHTML(): string {
     <span class="kbar-options" role="group" aria-label="Match by" hidden>
       <span class="kbar-match-label" aria-hidden="true">Match by</span>
       <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case">Case</button>
-      <button type="button" data-gopt="word" class="kbar-mode">Whole words</button>
+      <button type="button" data-gopt="word" class="kbar-mode">Whole Words</button>
       <button type="button" data-gopt="regex" class="kbar-mode">Regex</button>
     </span>
   </div>`;
