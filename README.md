@@ -41,8 +41,8 @@ npm run dev
 
 Then open `http://localhost:4321/`.
 
-For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
-`PPFragment-GlareVariable.ttf` into `public/fonts/`. Add `?prose=airy` or
+For the Fragment typography preview, copy `PPFragment-SansVariable.woff2` and
+`PPFragment-GlareVariable.woff2` into `public/fonts/`. Add `?prose=airy` or
 `?prose=light` to compare body text at its natural proportions.
 
 Menu lists use straight dividers and a left accent on hover or focus. Palette
@@ -84,14 +84,19 @@ For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
 deploying to dev. Git excludes these licensed files. The deploy command checks
 that every font referenced by `src/styles/fonts.css` is present.
 
-Use the WOFF2 editions for Suisse Works Regular and Medium, Suisse Intl Regular,
-and Suisse Intl Mono Light, Regular, and Bold. If your local package only has the
-OTFs, generate the web versions next to them:
+The site uses WOFF2. If your local package only has TTF or OTF files, generate
+the web versions next to them:
 
 ```sh
-for font in SuisseWorks-Regular SuisseWorks-Medium SuisseIntl-Regular \
-  SuisseIntlMono-Light SuisseIntlMono-Regular SuisseIntlMono-Bold; do
-  uvx --from 'fonttools[woff]' fonttools ttLib.woff2 compress "public/fonts/$font.otf"
+for font in public/fonts/*.otf public/fonts/*.ttf; do
+  [ -f "$font" ] || continue
+  [ -f "${font%.*}.woff2" ] || uvx --from 'fonttools[woff]' fonttools ttLib.woff2 compress "$font"
+done
+for font in SuisseWorks-Regular SuisseIntlMono-Regular; do
+  uvx --from 'fonttools[woff]' pyftsubset "public/fonts/$font.woff2" \
+    --flavor=woff2 --layout-features='*' \
+    --unicodes='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' \
+    --output-file="public/fonts/$font-Latin.woff2"
 done
 ```
 

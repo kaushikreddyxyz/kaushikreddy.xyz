@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: "PP Fragment Sans";
-  src: url("/fonts/PPFragment-SansVariable.ttf") format("truetype");
+  src: url("/fonts/PPFragment-SansVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -10,7 +10,7 @@
 
 @font-face {
   font-family: "PP Fragment Glare";
-  src: url("/fonts/PPFragment-GlareVariable.ttf") format("truetype");
+  src: url("/fonts/PPFragment-GlareVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -120,7 +120,7 @@
 
 @font-face {
   font-family: "Work Sans";
-  src: url("/fonts/WorkSans-VariableFont_wght.ttf") format("truetype");
+  src: url("/fonts/WorkSans-VariableFont_wght.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -128,7 +128,7 @@
 
 @font-face {
   font-family: "Work Sans";
-  src: url("/fonts/WorkSans-Italic-VariableFont_wght.ttf") format("truetype");
+  src: url("/fonts/WorkSans-Italic-VariableFont_wght.woff2") format("woff2");
   font-weight: 100 900;
   font-style: italic;
   font-display: swap;
@@ -138,7 +138,7 @@
 
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-Book.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-Book.woff2") format("woff2");
   font-weight: 350;
   font-style: normal;
   font-display: swap;
@@ -146,7 +146,7 @@
 
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-BookItalic.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-BookItalic.woff2") format("woff2");
   font-weight: 350;
   font-style: italic;
   font-display: swap;
@@ -160,9 +160,20 @@
   font-display: swap;
 }
 
+/* Prefer the smaller Latin face where it covers the text. The full face
+   above supplies additional characters when a page needs them. */
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-Italic.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-Regular-Latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Suisse Works";
+  src: url("/fonts/SuisseWorks-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -178,7 +189,7 @@
 
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-MediumItalic.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-MediumItalic.woff2") format("woff2");
   font-weight: 500;
   font-style: italic;
   font-display: swap;
@@ -187,7 +198,7 @@
 /* Register the Bold cut for weight previews in the font lab. */
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-Bold.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -195,7 +206,7 @@
 
 @font-face {
   font-family: "Suisse Works";
-  src: url("/fonts/SuisseWorks-BoldItalic.otf") format("opentype");
+  src: url("/fonts/SuisseWorks-BoldItalic.woff2") format("woff2");
   font-weight: 700;
   font-style: italic;
   font-display: swap;
@@ -205,7 +216,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Thin.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Thin.woff2") format("woff2");
   font-weight: 100;
   font-style: normal;
   font-display: swap;
@@ -213,7 +224,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-ThinItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-ThinItalic.woff2") format("woff2");
   font-weight: 100;
   font-style: italic;
   font-display: swap;
@@ -221,7 +232,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-ExtraLight.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-ExtraLight.woff2") format("woff2");
   font-weight: 200;
   font-style: normal;
   font-display: swap;
@@ -229,7 +240,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-ExtraLightItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-ExtraLightItalic.woff2") format("woff2");
   font-weight: 200;
   font-style: italic;
   font-display: swap;
@@ -237,7 +248,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Light.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Light.woff2") format("woff2");
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -245,7 +256,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-LightItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-LightItalic.woff2") format("woff2");
   font-weight: 300;
   font-style: italic;
   font-display: swap;
@@ -253,7 +264,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Book.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Book.woff2") format("woff2");
   font-weight: 350;
   font-style: normal;
   font-display: swap;
@@ -261,7 +272,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-BookItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-BookItalic.woff2") format("woff2");
   font-weight: 350;
   font-style: italic;
   font-display: swap;
@@ -277,7 +288,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Italic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -285,7 +296,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Medium.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -293,7 +304,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-MediumItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-MediumItalic.woff2") format("woff2");
   font-weight: 500;
   font-style: italic;
   font-display: swap;
@@ -301,7 +312,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-SemiBold.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -309,7 +320,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-SemiBoldItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-SemiBoldItalic.woff2") format("woff2");
   font-weight: 600;
   font-style: italic;
   font-display: swap;
@@ -317,7 +328,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Bold.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -325,7 +336,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-BoldItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-BoldItalic.woff2") format("woff2");
   font-weight: 700;
   font-style: italic;
   font-display: swap;
@@ -333,7 +344,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-Black.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Black.woff2") format("woff2");
   font-weight: 900;
   font-style: normal;
   font-display: swap;
@@ -341,7 +352,7 @@
 
 @font-face {
   font-family: "Suisse Intl";
-  src: url("/fonts/SuisseIntl-BlackItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-BlackItalic.woff2") format("woff2");
   font-weight: 900;
   font-style: italic;
   font-display: swap;
@@ -351,7 +362,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-ThinCondensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-ThinCondensed.woff2") format("woff2");
   font-weight: 100;
   font-style: normal;
   font-display: swap;
@@ -359,7 +370,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-ThinCondIta.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-ThinCondIta.woff2") format("woff2");
   font-weight: 100;
   font-style: italic;
   font-display: swap;
@@ -367,7 +378,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-LightCondensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-LightCondensed.woff2") format("woff2");
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -375,7 +386,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-LightCondIta.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-LightCondIta.woff2") format("woff2");
   font-weight: 300;
   font-style: italic;
   font-display: swap;
@@ -383,7 +394,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-Condensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-Condensed.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -391,7 +402,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-CondensedItalic.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-CondensedItalic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -399,7 +410,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-MediumCondensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-MediumCondensed.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -407,7 +418,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-MedCondIta.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-MedCondIta.woff2") format("woff2");
   font-weight: 500;
   font-style: italic;
   font-display: swap;
@@ -415,7 +426,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-SemiBoldCondensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-SemiBoldCondensed.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -423,7 +434,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-SemBdCondIta.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-SemBdCondIta.woff2") format("woff2");
   font-weight: 600;
   font-style: italic;
   font-display: swap;
@@ -431,7 +442,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-BoldCondensed.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-BoldCondensed.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -439,7 +450,7 @@
 
 @font-face {
   font-family: "Suisse Intl Condensed";
-  src: url("/fonts/SuisseIntl-BoldCondIta.otf") format("opentype");
+  src: url("/fonts/SuisseIntl-BoldCondIta.woff2") format("woff2");
   font-weight: 700;
   font-style: italic;
   font-display: swap;
@@ -465,6 +476,15 @@
 
 @font-face {
   font-family: "Suisse Intl Mono";
+  src: url("/fonts/SuisseIntlMono-Regular-Latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Suisse Intl Mono";
   src: url("/fonts/SuisseIntlMono-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
@@ -475,7 +495,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-Light.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-Light.woff2") format("woff2");
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -483,7 +503,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-LightItalic.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-LightItalic.woff2") format("woff2");
   font-weight: 300;
   font-style: italic;
   font-display: swap;
@@ -491,7 +511,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-Regular.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -499,7 +519,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-Italic.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -507,7 +527,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-Medium.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-Medium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -515,7 +535,7 @@
 
 @font-face {
   font-family: "Suisse Neue";
-  src: url("/fonts/SuisseNeue-MediumItalic.otf") format("opentype");
+  src: url("/fonts/SuisseNeue-MediumItalic.woff2") format("woff2");
   font-weight: 500;
   font-style: italic;
   font-display: swap;
@@ -525,7 +545,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-Thin.otf") format("opentype");
+  src: url("/fonts/SuisseSign-Thin.woff2") format("woff2");
   font-weight: 100;
   font-style: normal;
   font-display: swap;
@@ -533,7 +553,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-ThinItalic.otf") format("opentype");
+  src: url("/fonts/SuisseSign-ThinItalic.woff2") format("woff2");
   font-weight: 100;
   font-style: italic;
   font-display: swap;
@@ -541,7 +561,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-Regular.otf") format("opentype");
+  src: url("/fonts/SuisseSign-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -549,7 +569,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-Italic.otf") format("opentype");
+  src: url("/fonts/SuisseSign-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -557,7 +577,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-SemiBold.otf") format("opentype");
+  src: url("/fonts/SuisseSign-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -565,7 +585,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-SemiBoldItalic.otf") format("opentype");
+  src: url("/fonts/SuisseSign-SemiBoldItalic.woff2") format("woff2");
   font-weight: 600;
   font-style: italic;
   font-display: swap;
@@ -573,7 +593,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-Bold.otf") format("opentype");
+  src: url("/fonts/SuisseSign-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -581,7 +601,7 @@
 
 @font-face {
   font-family: "Suisse Sign";
-  src: url("/fonts/SuisseSign-BoldItalic.otf") format("opentype");
+  src: url("/fonts/SuisseSign-BoldItalic.woff2") format("woff2");
   font-weight: 700;
   font-style: italic;
   font-display: swap;
