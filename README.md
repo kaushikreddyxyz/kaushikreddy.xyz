@@ -21,7 +21,7 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   labels fit on one line. Its `#` column counts matching pages. In tighter
   layouts, type `@` or `#`, or tap their shortcuts, for suggestions beneath
   the field. Phone results are grouped by
-  page. Both modes wait for query text before displaying results. Filter
+  page. With an empty query, Semantic lists eligible pages and Pattern waits for text. Filter
   completion skips sections and tags already applied. The search field
   underlines the active **Semantic** or **Pattern**
   mode. In Pattern mode, **Aa** toggles case sensitivity, underlined **ab**

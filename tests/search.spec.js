@@ -49,37 +49,16 @@ test('Pattern search paginates passages, groups by page, and restores sorting fr
   await expect(rows.first()).toContainText(blog.t);
 });
 
-test('Semantic waits for query text and stays blank if scores arrive after clearing', async ({ page }) => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  await page.route('**/api/rerank', async route => {
-    await gate;
-    const { docs } = route.request().postDataJSON();
-    await route.fulfill({ json: { scores: docs.map(() => 0.95) } });
-  });
+test('empty Semantic browses eligible pages and empty Pattern waits for text', async ({ page }) => {
+  await page.goto('/search/?mode=semantic');
   const rows = page.locator('#sp-results > li');
-  const input = page.locator('#sp-input');
-  await page.goto('/search/?mode=semantic&in=notes');
-  await expect(page.locator('#sp-facets [data-value="notes"]')).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('button', { name: 'Pattern', exact: true }).click();
   await expect(rows).toHaveCount(0);
   await expect(page.locator('#sp-results-bar')).toBeHidden();
-  await expect(page.locator('#sp-message')).toBeHidden();
-  const request = page.waitForRequest('**/api/rerank');
-  try {
-    await input.fill('beacon');
-    await request;
-    await expect(rows).toHaveCount(1);
-    await input.fill('   ');
-    await expect(rows).toHaveCount(0);
-    const response = page.waitForResponse('**/api/rerank');
-    release();
-    await response;
-    await expect(page.locator('#sp-count-value')).toBeEmpty();
-    await expect(page.locator('#sp-message')).toBeHidden();
-    await expect(rows).toHaveCount(0);
-  } finally {
-    release();
-  }
+  await page.goto('/search/?mode=semantic&in=notes');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(note.t);
 });
 
 test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {

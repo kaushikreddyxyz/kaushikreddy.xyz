@@ -81,9 +81,8 @@ export function initSearchPage() {
     if (url.href !== location.href) history.replaceState(null, '', url);
   };
   let pageResultsMessage: SearchMessage | null = null;
-  let hasSearchText = false;
   const paintPageMessage = () => {
-    setSearchMessage(spMessage, pageResultsMessage ?? (hasSearchText ? modelProgressMessage() : null));
+    setSearchMessage(spMessage, pageResultsMessage ?? modelProgressMessage());
   };
   const showResultsMessage = (message: SearchMessage | null) => {
     pageResultsMessage = message;
@@ -144,13 +143,11 @@ export function initSearchPage() {
   };
 
   const paint = () => {
-    const { typed, text, completingFilter } = filters.queryText();
-    hasSearchText = text.length > 0;
     if (!index) {
-      const message = indexMessage();
-      clearResults(hasSearchText || message.kind === 'error' ? message : null);
+      clearResults(indexMessage());
       return;
     }
+    const { typed, text, completingFilter } = filters.queryText();
     const { scopes, tags } = filterValues(pageChips);
     const grouped = usingGroupedView();
     const context = JSON.stringify([text, scopes, tags, searchMode, grouped, sortOrder?.key,
@@ -179,7 +176,7 @@ export function initSearchPage() {
       length: grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0),
     }));
     const shown = resultSlice(sorted, grouped ? 'page' : 'result', results.passageCount);
-    spResults.innerHTML = renderPageHits(shown, results.regexes, grouped, expandedExcerpts);
+    spResults.innerHTML = renderPageHits(shown, results.regexes, text, grouped, expandedExcerpts);
   };
 
   const filters = initPageFilters(root, spInput, pageChips, narrowSearch, paint);
