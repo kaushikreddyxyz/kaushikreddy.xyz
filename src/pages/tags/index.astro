@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { formatPageCount } from "../../lib/format";
 
 const collections = ["blog", "notes", "research"] as const;
 const all = (
@@ -8,27 +9,31 @@ const all = (
     collections.map(async (c) => await getCollection(c, ({ data }) => !data.draft))
   )
 ).flat();
-const counts = new Map<string, number>();
-all.forEach((post) =>
-  post.data.tags.forEach((t: string) => {
-    const k = t.toLowerCase();
-    counts.set(k, (counts.get(k) || 0) + 1);
-  })
+const pagesPerTag = new Map<string, number>();
+for (const post of all) {
+  for (const tag of new Set(post.data.tags.map((tag) => tag.toLowerCase()))) {
+    pagesPerTag.set(tag, (pagesPerTag.get(tag) ?? 0) + 1);
+  }
+}
+const tags = [...pagesPerTag].sort(([a, first], [b, second]) =>
+  second - first || a.localeCompare(b)
 );
-const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---
 
 <Base title="Tags — Kaushik Reddy" description="Everything, by topic.">
   <section class="blog-list">
     <h1>Tags</h1>
-    <div class="tag-cloud">
+    <ul class="tag-cloud">
       {
-        tags.map(([tag, n]) => (
-          <a class="tag-cloud-item" href={`/tags/${tag}/`}>
-            #{tag} <span>{n}</span>
-          </a>
+        tags.map(([tag, pages]) => (
+          <li>
+            <a class="tag-cloud-item" href={`/tags/${encodeURIComponent(tag)}/`}>
+              <span>#{tag}</span>
+              <span class="item-count"><span aria-hidden="true">{pages}</span><span class="visually-hidden">{formatPageCount(pages)}</span></span>
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 </Base>

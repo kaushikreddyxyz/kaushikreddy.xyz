@@ -1,4 +1,5 @@
 ---
+import SortControls from "../components/SortControls.astro";
 import Base from "../layouts/Base.astro";
 ---
 
@@ -12,25 +13,50 @@ import Base from "../layouts/Base.astro";
         id="sp-input"
         type="text"
         autocomplete="off"
+        autocapitalize="none"
+        enterkeyhint="search"
         spellcheck="false"
-        placeholder="Search — try #tag or @notes…"
+        placeholder="Search, or filter with @ or #"
         aria-label="Search"
       />
-      <span id="sp-modes"></span>
+      <div id="sp-modes"></div>
     </div>
-    <p class="sp-status">
-      <span id="sp-status"></span>
-      <span class="sp-controls">
-        <span class="sp-view" id="sp-view" hidden>
-          <button type="button" data-view="grouped" class="active">Grouped</button>
-          ·
-          <button type="button" data-view="flat">Flat</button>
-        </span>
-      </span>
-    </p>
+    <div class="sp-query-controls">
+      <div class="sp-filter-shortcuts" role="group" aria-label="Add a search filter">
+        <button type="button" class="kbar-mode" data-filter-prefix="@"
+          aria-label="Filter by section" aria-controls="sp-facets">@ Section</button>
+        <button type="button" class="kbar-mode" data-filter-prefix="#"
+          aria-label="Filter by tag" aria-controls="sp-facets"># Tag</button>
+      </div>
+    </div>
     <div class="sp-layout">
-      <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
-      <ul class="sp-results" id="sp-results"></ul>
+      <div class="sp-facets sp-rail-measure" aria-hidden="true" inert>
+        <div class="sp-facet">
+          <span class="sp-measure-labels"></span>
+          <span class="item-count sp-measure-count"><span>#</span><span data-largest-count></span></span>
+        </div>
+      </div>
+      <aside class="sp-facets" id="sp-facets" aria-label="Filters" hidden>
+        <div id="sp-facet-list"></div>
+      </aside>
+      <div class="sp-main">
+        <p class="search-message" id="sp-message" role="status" hidden></p>
+        <div class="sp-results-bar" id="sp-results-bar">
+          <span class="sp-status" id="sp-status" role="status">
+            <span id="sp-count-value"></span>
+            <span id="sp-count-measure" aria-hidden="true"></span>
+          </span>
+          <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
+            <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
+            <button type="button" data-view="flat" aria-pressed="false">Flat</button>
+          </span>
+          <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
+        </div>
+        <ul class="sp-results" id="sp-results"></ul>
+        <div class="sp-results-footer" id="sp-results-footer">
+          <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>
+        </div>
+      </div>
     </div>
   </section>
 </Base>

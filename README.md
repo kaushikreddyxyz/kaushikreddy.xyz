@@ -8,8 +8,29 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
 - Hover-expand long sidenotes (desktop) with mobile footnote fallback
-- Left sticky outline rail with active section highlighting and next-heading progress
+- Expandable article outline with reading progress along the divider beneath the article title. When a mobile article and its endnotes exceed two screens of reading space, the outline appears beneath the site header as you scroll past the first section heading.
+- Linked tag chips on articles open each tag’s page.
 - Figure utilities with captions, alignment, and easy size control
+- Search from the keyboard palette or the full search page. Type `@` for
+  sections or `#` for tags, then press Tab or Space to apply a highlighted
+  filter. In the palette, **Elsewhere** groups external `@` destinations.
+  Click one or press Enter to open it in a new tab. Tab completes it as a
+  chip so you can search destinations that support it. Type `/` to browse commands and
+  press Esc to return to search. Use **Full search** in the palette to keep your
+  query, filters, and matching options on the full page. Switch to **Pattern**
+  for literal, case-sensitive, whole-word, or regex matching. On the full
+  search page, sort by relevance, date, title, or length. Wider screens offer
+  Grouped and Flat views. Sections and tags appear in a sidebar when their
+  labels fit on one line. Its `#` column counts matching pages. In tighter
+  layouts, type `@` or `#`, or tap their shortcuts, for suggestions beneath
+  the field. Phone results are grouped by
+  page. With an empty query, Semantic lists eligible pages and Pattern waits for text. Filter
+  completion skips sections and tags already applied. The search field
+  underlines the active **Semantic** or **Pattern**
+  mode. In Pattern mode, **Aa** toggles case sensitivity, underlined **ab**
+  toggles whole-word matching, and `.*` toggles regex. Lists paginate at
+  100 rows. When the result count would crowd the toolbar, it appears below
+  the list, just before any page numbers.
 
 ## Run Locally
 
@@ -20,11 +41,38 @@ npm run dev
 
 Then open `http://localhost:4321/`.
 
+For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
+`PPFragment-GlareVariable.ttf` into `public/fonts/`. Add `?prose=airy` or
+`?prose=light` to compare body text at its natural proportions.
+
+Menu lists use straight dividers and a left accent on hover or focus. Palette
+rows and search filters use filled highlights. Blog, Notes, Research, and the
+post list for each tag can be sorted by date, title, or length. The tag index
+lists tags by page count.
+
 Build:
 
 ```bash
 npm run build
 ```
+
+## Working on search
+
+Ranking lives in `src/lib/search-ranking.ts`. The search engine loads the
+index and model, requests cloud scores, and publishes updates. The palette
+(`src/scripts/search.ts`) and the full search page (`src/scripts/search-page.ts`)
+subscribe independently. They share mode controls, filter completion, and
+result formatting. Change full-page grouping and result eligibility in
+`search-page-results.ts`, which supplies both the displayed rows and the
+entries counted by the sidebar.
+
+### Regression tests
+
+Install the test browsers once with `npx playwright install chromium webkit`,
+then run `npm run test:search`. The suite starts the dev server on loopback and
+uses a small fixture index and a controlled reranker response. To test a build
+already being served, set `SEARCH_TEST_URL` to its local origin. Set
+`PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed copy of Chrome.
 
 ## Deployment
 
@@ -73,9 +121,22 @@ Sentence with a note.[^my-note]
 [^my-note]: Footnote text.
 ```
 
-The desktop renderer maps these to margin sidenotes while preserving the canonical footnote section.
+On wide screens, hovering or focusing a reference or its margin note highlights
+the pair. Click the reference or the note number to copy its link. The note
+text is selectable. On narrow screens, references jump to endnotes. Click
+the numbered chip at the start of an endnote or click its text to return
+to the reference. Links inside the note open their own destinations.
+
+Each citation gets its own number, even if it uses the same Markdown footnote
+label again. Immediately consecutive citations of the same label use *Ibid.*
+for the later note. A repeat after another citation shows the full note again.
 
 ### Figures with Caption + Alignment + Dimensions
+
+Markdown images and HTML figures are rendered with native lazy loading and
+asynchronous decoding. Local public images also get dimensions at build time
+so the browser can reserve space while they load. For an image that should
+load immediately, use an `<img>` with `loading="eager"`.
 
 Use this block directly in Markdown:
 

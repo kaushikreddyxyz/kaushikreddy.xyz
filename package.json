@@ -8,6 +8,7 @@
     "build": "astro build && node scripts/build-search-index.mjs",
     "preview": "npm run build && wrangler dev",
     "check": "astro check",
+    "test:search": "playwright test",
     "predeploy": "node scripts/check-fonts.mjs",
     "deploy": "SITE=https://dev.kaushikreddy.xyz npm run build && wrangler deploy",
     "deploy:public": "wrangler deploy --config landing/wrangler.jsonc",
@@ -20,11 +21,14 @@
     "@fontsource-variable/geist-mono": "^5.2.7",
     "astro": "^5.2.0",
     "rehype-katex": "^7.0.1",
+    "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",
-    "remark-math": "^6.0.0"
+    "remark-math": "^6.0.0",
+    "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.6",
+    "@playwright/test": "1.62.1",
     "@types/node": "^22.13.4",
     "typescript": "^5.8.2",
     "wrangler": "^4.107.0"

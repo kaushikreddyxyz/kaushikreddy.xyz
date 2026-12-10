@@ -17,13 +17,17 @@ const d = home.data;
       <div class="home-bio">
         <Content />
       </div>
-      <div class="home-links">
-        <SocialIcons links={d.social} />
-        <nav class="home-nav" aria-label="Site sections">
-          <a href="/now">Now</a>
-          <a href="https://forms.gle/k9dc6qC48kgQvR9y7" data-palette="/feedback">Feedback</a>
-        </nav>
-      </div>
+      <nav class="home-quick-links" aria-label="Quick links">
+        <p>Here are some quick links:</p>
+        <ul>
+          <li>Book a time on my <a href="/calendar" data-palette="/calendar">/calendar</a></li>
+          <li>Send me anonymous <a href="/feedback" data-palette="/feedback">/feedback</a></li>
+          <li>See what I'm doing <a href="/now" data-palette="/now">/now</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="home-links">
+      <SocialIcons links={d.social} />
     </div>
   </section>
 </Base>

@@ -1,4 +1,6 @@
 ---
+import type { MarkdownHeading } from "astro";
+import OutlineList from "../components/OutlineList.astro";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
 import { formatDate, formatDuration, readingMinutes } from "../lib/format";
@@ -16,7 +18,7 @@ interface Props {
   tags?: string[];
   alsoOn?: AlsoOn[];
   wordCount?: number;
-  sidebarCompression?: "auto" | number;
+  headings: MarkdownHeading[];
   backHref?: string;
   backLabel?: string;
 }
@@ -29,17 +31,18 @@ const {
   tags = [],
   alsoOn = [],
   wordCount = 0,
-  sidebarCompression = "auto",
+  headings,
   backHref = "/blog",
   backLabel = "Blog",
 } = Astro.props;
+const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
 const minutes = readingMinutes(wordCount);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
   lesswrong: "LessWrong",
   substack: "Substack",
   pdf: "PDF",
-  scholar: "Scholar",
+  scholar: "Google Scholar",
   arxiv: "arXiv",
   x: "X",
   github: "GitHub",
@@ -50,9 +53,10 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
 <Base title={`${title} — Kaushik Reddy`} description={description}>
   <article class="post">
     <header class="post-header">
-      <a class="back" href={backHref}>&larr; {backLabel}</a>
       <h1>{title}</h1>
       <div class="post-meta">
+        <a class="post-collection" href={backHref} aria-label={`Browse ${backLabel}`}><span>{backLabel}</span></a>
+        <span class="meta-dot" aria-hidden="true">·</span>
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
         {wordCount > 0 && (
           <>
@@ -70,17 +74,33 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       </div>
       {uniqueTags.length > 0 && (
         <div class="tags">
-          {uniqueTags.map((t) => <span>{t}</span>)}
+          {uniqueTags.map((tag) => (
+            <a class="filter-chip ruled-highlight" href={`/tags/${encodeURIComponent(tag)}/`}>
+              <span>#{tag}</span>
+            </a>
+          ))}
         </div>
       )}
     </header>
-    <div class="post-content" data-sidebar-compression={String(sidebarCompression)}>
+    {outline.length > 0 && (
+      <nav class="article-outline" aria-label="Article outline">
+        <details>
+          <summary>
+            <span>{title}</span>
+            <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
+          </summary>
+          <div class="outline-scroll"><OutlineList headings={outline} /></div>
+        </details>
+        <progress hidden aria-label="Article reading progress" value="0" max="100"></progress>
+      </nav>
+    )}
+    <div class="post-content" data-word-count={wordCount || undefined}>
       <slot />
     </div>
     {alsoLinks.length > 0 && (
-      <footer class="post-alsoon">
-        <span class="post-alsoon-label">Also on</span>
-        <SocialIcons links={alsoLinks} size={17} />
+      <footer class="post-crossposts">
+        <span>Crossposted</span>
+        <SocialIcons links={alsoLinks} size={18} crosspost />
       </footer>
     )}
   </article>
@@ -102,17 +122,18 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
     }
   });
 
+  document.querySelectorAll('.post-content table').forEach((table) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'table-scroll';
+    table.before(wrapper);
+    wrapper.append(table);
+  });
+
   const vhThreshold = window.innerHeight * 0.75;
   document.querySelectorAll('.post-content .katex-display > .katex').forEach((katex) => {
     if (katex.scrollHeight > vhThreshold) {
       katex.classList.add('tall-math');
     }
-  });
-
-  // Content images load lazily and decode off the main thread.
-  document.querySelectorAll('.post-content img').forEach((img) => {
-    img.setAttribute('loading', 'lazy');
-    img.setAttribute('decoding', 'async');
   });
 
   initTooltips();

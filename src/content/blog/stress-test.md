@@ -21,6 +21,8 @@ $\mu_n=\frac{\mu_0/\sigma_0^2 + n\bar{x}/\sigma^2}{1/\sigma_0^2 + n/\sigma^2}$ s
 
 Inline code references like `jax.grad(loss_fn)` or `torch.compile(model)` should stay compact.[^code-note]
 
+#### Gaussian posterior
+
 ```python
 from dataclasses import dataclass
 
@@ -40,6 +42,10 @@ def posterior(mu0: float, sigma0: float, xbar: float, sigma: float, n: int) -> G
 
 print(posterior(0.0, 1.0, 0.18, 0.55, 60))
 ```
+
+##### How sample size changes the weight of the prior in the posterior mean
+
+If the sample mean stays at 0.18, increasing the sample from one observation to 60 pulls the posterior mean closer to 0.18. Each observation adds precision while the prior’s precision stays fixed.
 
 ## Display Math
 

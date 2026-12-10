@@ -1,0 +1,133 @@
+import { smartResults } from '../lib/search-engine';
+import {
+  buildGrepRegex, excerptsOf, filteredEntries, patternHits, patternText, termRegexes, terms,
+  type Entry, type Result,
+} from '../lib/search-matching';
+import { grepOpts, searchMode } from './search-controls';
+import {
+  esc, formatMatchCount, INVALID_REGEX, markMatches, matchIndicator, noResults,
+  resultMeta, resultShares, resultTitle, semanticMessage, type SearchMessage,
+} from './search-presentation';
+
+type PatternHit = ReturnType<typeof patternHits>[number];
+type PageHit = Result | PatternHit;
+
+interface PageResults {
+  rows: PageHit[];
+  passageCount: number;
+  facetEntries: Entry[];
+  message: SearchMessage | null;
+  regexes: RegExp[];
+}
+
+interface PageQuery {
+  text: string;
+  scopes: string[];
+  tags: string[];
+  completingFilter: boolean;
+  grouped: boolean;
+}
+
+function emptyPageResults(message: SearchMessage | null, facetEntries: Entry[] = []): PageResults {
+  return { rows: [], passageCount: 0, facetEntries, message, regexes: [] };
+}
+
+function groupPatternHits(hits: PatternHit[]): PatternHit[] {
+  const pages = new Map<string, PatternHit>();
+  for (const hit of hits) {
+    const url = hit.entry.u.split('#')[0];
+    const page = pages.get(url);
+    if (page) page.count += hit.count;
+    else pages.set(url, { ...hit });
+  }
+  return [...pages.values()].sort((a, b) => b.count - a.count);
+}
+
+function bestPassages(hits: Result[]): Result[] {
+  const pages = new Map<string, Result>();
+  for (const hit of hits) {
+    const url = hit.entry.u.split('#')[0];
+    // Results arrive in relevance order.
+    if (!pages.has(url)) pages.set(url, hit);
+  }
+  return [...pages.values()];
+}
+
+// The list and its counts consume the same accepted matches. When browsing with
+// no query the sidebar instead describes every page eligible under the chips.
+export function searchPageResults(entries: Entry[], query: PageQuery): PageResults {
+  const { text, scopes, tags, completingFilter, grouped } = query;
+  if (searchMode === 'grep') {
+    const pool = filteredEntries(entries, scopes, tags);
+    if (!text) return emptyPageResults(null, pool);
+    const regex = buildGrepRegex(text, grepOpts);
+    if (!regex) return emptyPageResults(INVALID_REGEX);
+    const hits = patternHits(pool, regex);
+    return {
+      rows: grouped ? groupPatternHits(hits) : hits,
+      passageCount: hits.length,
+      facetEntries: hits.map(({ entry }) => entry),
+      message: hits.length || completingFilter ? null : noResults(text),
+      regexes: [regex],
+    };
+  }
+
+  const hits = smartResults('page', text, scopes, tags, entries.length, searchMode)
+    .filter(({ conf }) => conf === null || conf > 0.01);
+  const message = semanticMessage(hits, text);
+  if (message?.kind === 'empty' || message?.kind === 'loading') {
+    return emptyPageResults(completingFilter && message.kind === 'empty' ? null : message);
+  }
+  return {
+    rows: grouped ? bestPassages(hits) : hits,
+    passageCount: hits.length,
+    facetEntries: text ? hits.map(({ entry }) => entry) : filteredEntries(entries, scopes, tags),
+    message: completingFilter && message?.kind === 'weak' ? null : message,
+    regexes: termRegexes(terms(text)),
+  };
+}
+
+const excerptHTML = (o: string, regexes: RegExp[], max: number) => {
+  const ex = excerptsOf(o, regexes, max);
+  if (!ex.length) return [`<span class="sp-line">${esc(o.slice(0, 160))}…</span>`];
+  return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`);
+};
+
+const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: string[], indicators: string, expanded: boolean, heading = entry.h) => {
+  const [preview, ...more] = snippets;
+  const excerptsId = `sp-excerpts-${rowIndex}`;
+  const moreLabel = `${more.length} more excerpt${more.length === 1 ? '' : 's'}`;
+  return `
+  <li class="sp-item">
+    <a class="sp-item-link" href="${esc(href)}">
+      <span class="sp-item-text">
+        <span class="kbar-title">${resultTitle(entry, heading)}</span>
+        ${preview}
+        ${more.length ? `<span class="sp-more-excerpts" id="${excerptsId}">${more.join('')}</span>` : ''}
+      </span>
+      ${resultMeta(entry, indicators)}
+    </a>
+    ${more.length ? `<button type="button" class="sp-excerpt-toggle sp-disclosure"
+      aria-expanded="${expanded}" aria-controls="${excerptsId}" data-more-label="${moreLabel}">${expanded ? 'Fewer excerpts' : moreLabel}</button>` : ''}
+  </li>`;
+};
+
+export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string, grouped: boolean, expanded: Set<string>): string {
+  // Shares are relative to the sorted, paginated set. Pattern results carry
+  // exact occurrence counts instead and never receive a relevance ring.
+  return resultShares(shown, hit => 'conf' in hit ? hit.conf : null, false)
+    .map(({ row: hit, pct }, rowIndex) => {
+      const entry = hit.entry;
+      const href = grouped && !text ? entry.u.split('#')[0] : entry.u;
+      let snippets: string[];
+      let indicators: string;
+      if ('count' in hit) {
+        snippets = excerptHTML(patternText(entry), regexes, 4);
+        indicators = `<span class="sp-count">${formatMatchCount(hit.count)}</span>`;
+      } else {
+        snippets = text ? excerptHTML(entry.o, regexes, 2) : [`<span class="sp-line">${esc(entry.s)}…</span>`];
+        indicators = matchIndicator(pct);
+      }
+      return resultRow(rowIndex, entry, href, snippets, indicators, expanded.has(href), grouped ? null : entry.h);
+    }).join('');
+}

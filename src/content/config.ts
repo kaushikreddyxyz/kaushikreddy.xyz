@@ -17,11 +17,6 @@ const writing = z.object({
       })
     )
     .default([]),
-  // Sidebar segment-compression threshold (doc px). Segments between
-  // headings shorter than ~this stop demanding proportional rail space.
-  // "auto" = per-post optimum, 0 = strictly proportional, larger = more
-  // compression of tight heading pairs.
-  sidebarCompression: z.union([z.literal("auto"), z.number().min(0)]).default("auto"),
 });
 
 const blog = defineCollection({ type: "content", schema: writing });

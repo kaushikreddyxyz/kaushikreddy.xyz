@@ -1,5 +1,4 @@
-// Site-standard copy feedback: a small "Copied" pill, bottom-right.
-// Every button-click copy across the site goes through this.
+// Site-wide feedback for copy actions and palette commands.
 
 let el: HTMLDivElement | null = null;
 let timer: ReturnType<typeof setTimeout>;

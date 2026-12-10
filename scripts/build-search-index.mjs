@@ -24,6 +24,7 @@ const strip = (html) =>
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<annotation[\s\S]*?<\/annotation>/gi, " ")
+    .replace(/<a\b[^>]*\sdata-footnote-backref(?=[\s=>])[^>]*>[\s\S]*?<\/a>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
@@ -67,7 +68,15 @@ function chunks(region) {
   }
   parts.push({ anchor: prev?.anchor ?? null, heading: prev?.heading ?? null, body: region.slice(last) });
   return parts
-    .map((p) => ({ ...p, text: strip(p.body).slice(0, MAX_CHUNK) }))
+    .map((p) => {
+      const text = strip(p.body);
+      return {
+        ...p,
+        text: text.slice(0, MAX_CHUNK),
+        continuation: text.slice(MAX_CHUNK),
+        words: text.match(/\S+/g)?.length ?? 0,
+      };
+    })
     .filter((p) => p.text.length > 40 || p.heading);
 }
 
@@ -92,14 +101,17 @@ for await (const file of htmlFiles(DIST)) {
     / — Kaushik Reddy$/,
     ""
   );
-  const tagsMatch = html.match(/<div class="tags">([\s\S]*?)<\/div>/);
-  const tags = tagsMatch
-    ? [...tagsMatch[1].matchAll(/<span>([\s\S]*?)<\/span>/g)].map((m) => strip(m[1]).toLowerCase())
-    : [];
+  const tagBlock = html.match(/<div class="tags">([\s\S]*?)<\/div>/)?.[1] ?? "";
+  const tagLinks = [...tagBlock.matchAll(/href="\/tags\/([^"]+)\/"/g)];
+  const tags = tagLinks.length
+    ? tagLinks.map(([, slug]) => decodeURIComponent(strip(slug)))
+    : [...tagBlock.matchAll(/<span>([\s\S]*?)<\/span>/g)].map(([, label]) => strip(label).toLowerCase());
   const dateMatch = html.match(/<time datetime="([^"]+)"/);
   const date = dateMatch ? dateMatch[1].slice(0, 10) : null;
   const region = contentRegion(html);
   if (!region) continue;
+  const wordCount = html.match(/<div class="post-content"[^>]*\bdata-word-count="(\d+)"/);
+  const length = wordCount ? Number(wordCount[1]) : strip(region).match(/\S+/g)?.length ?? 0;
   for (const c of chunks(region)) {
     // Title and heading are repeated to weight them in the mean-pooled
     // embedding — cheap and measurably improves section-level retrieval.
@@ -117,8 +129,11 @@ for await (const file of htmlFiles(DIST)) {
       // original-case text: grep-style excerpts render from this; the
       // lowercase search copy and short snippet are derived client-side.
       o: c.text,
+      ...(c.continuation ? { p: c.continuation } : {}),
       g: tags,
       d: date,
+      w: length,
+      l: c.words,
       v: Buffer.from(q.buffer).toString("base64"),
     });
   }

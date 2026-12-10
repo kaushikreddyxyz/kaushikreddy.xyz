@@ -4,6 +4,7 @@ dist
 .DS_Store
 public/fonts/
 public/search/index.json
+test-results/
 
 # wrangler files
 .wrangler

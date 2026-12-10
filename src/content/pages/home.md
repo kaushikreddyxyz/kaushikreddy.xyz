@@ -1,8 +1,8 @@
 ---
 title: "Kaushik Reddy"
-description: "AI safety researcher working on mechanistic interpretability."
+description: "Research Intern at Redwood Research working on technical AI safety."
 name: "Kaushik Reddy"
-portrait: "/portrait.svg"
+portrait: "/portrait.webp"
 social:
   - label: Cal
     url: "https://cal.com/kaushikreddyxyz"
@@ -21,12 +21,8 @@ social:
 
 ---
 
-I'm a researcher working on **AI safety** and **mechanistic
-interpretability** — trying to understand how neural networks represent and
-process information internally, so we can build AI systems that are
-transparent and trustworthy.
+I'm a Research Intern at Redwood Research, where I work on technical AI safety to reduce the risk of catastrophically bad outcomes from superintelligent AI. Previously, I was a MATS 11.0 Scholar and a W26 fellow at LASR Labs researching mechanistic interpretability. Before that, I studied at Boston University, where I helped found [AISA](https://buaisa.org).
 
-The best ways to reach me are email — kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span> — or X.
+I'm originally from suburban Massachusetts, which is among the best places to grow up. Since then, I've lived in Boston and London, and now I'm in the Bay Area.
 
-
-Use this link to give me anonymous <a href="https://forms.gle/k9dc6qC48kgQvR9y7" data-palette="/feedback">/feedback</a>.
+I’ve been lucky to know many people who have generously shared their time and guidance with me. If I can help you with something, please reach out via email: kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span>

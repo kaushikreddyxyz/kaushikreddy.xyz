@@ -1,3 +1,21 @@
+/* ── PP Fragment ── prose and subheadings ── */
+
+@font-face {
+  font-family: "PP Fragment Sans";
+  src: url("/fonts/PPFragment-SansVariable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PP Fragment Glare";
+  src: url("/fonts/PPFragment-GlareVariable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── Suisse Intl Mono ── code ── */
 
 @font-face {
@@ -184,9 +202,7 @@
   font-display: swap;
 }
 
-/* The Bold cut stays registered ONLY so the font lab can A/B it; the
-   site's own CSS caps every heading/strong at Medium (500) via --hw, so
-   Bold never renders in the shipped design. */
+/* Register the Bold cut for weight previews in the font lab. */
 @font-face {
   font-family: "Suisse Works";
   src: url("/fonts/SuisseWorks-Bold.otf") format("opentype");

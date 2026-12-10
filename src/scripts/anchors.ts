@@ -19,7 +19,7 @@ export function copySectionLink(hash: string): void {
 function initAnchors(): void {
   document
     .querySelectorAll<HTMLElement>(
-      '.post-content h2[id], .post-content h3[id], .post-content h4[id]'
+      '.post-content :is(h2,h3,h4,h5,h6)[id]'
     )
     .forEach((h) => {
       h.classList.add('anchorable');

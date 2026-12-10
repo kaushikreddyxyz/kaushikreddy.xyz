@@ -1,11 +1,11 @@
 ---
-// Inline SVG icon row — no external requests, currentColor throughout.
-// Used for the home social row and the "also on" row below posts.
+// The same local icons are used for profile links and article crossposts.
 interface Props {
   links: { label: string; url: string }[];
   size?: number;
+  crosspost?: boolean;
 }
-const { links, size = 19 } = Astro.props;
+const { links, size = 19, crosspost = false } = Astro.props;
 
 const paths: Record<string, string> = {
   github:
@@ -25,7 +25,13 @@ const textMarks: Record<string, string> = {
   arxiv: "χ",
 };
 
-// Official favicons (greyed via CSS, real colors on hover).
+const colors: Record<string, string> = {
+  arxiv: "#b31b1b",
+  pdf: "#ba3032",
+  substack: "#ff6719",
+};
+
+// These assets carry their own brand colors.
 const brandIcons: Record<string, string> = {
   cal: "/icons/cal.svg",
   googlescholar: "/icons/scholar.svg",
@@ -40,14 +46,16 @@ const brandIcons: Record<string, string> = {
   {
     links.map((l) => {
       const key = l.label.toLowerCase().replace(/\s/g, "");
+      const ink = colors[key] || "currentColor";
+      const svgClass = colors[key] ? "brand-icon" : undefined;
       return (
         <a
           class="icon-link"
           href={l.url}
           target="_blank"
-          rel="noopener"
+          rel={crosspost ? "noopener" : "me noopener"}
           aria-label={l.label}
-          data-tooltip={l.label}
+          data-tooltip={crosspost ? undefined : l.label}
         >
           {brandIcons[key] ? (
             <img
@@ -59,7 +67,7 @@ const brandIcons: Record<string, string> = {
               loading="lazy"
             />
           ) : textMarks[key] ? (
-            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+            <svg class={svgClass} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <text
                 x="12"
                 y="17.6"
@@ -68,14 +76,14 @@ const brandIcons: Record<string, string> = {
                 font-size={key === "lesswrong" ? "15" : "19"}
                 font-weight="700"
                 letter-spacing="-0.8"
-                fill="currentColor"
+                fill={ink}
               >
                 {textMarks[key]}
               </text>
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-              <path d={paths[key] || ""} fill="currentColor" />
+            <svg class={svgClass} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+              <path d={paths[key] || ""} fill={ink} />
             </svg>
           )}
         </a>

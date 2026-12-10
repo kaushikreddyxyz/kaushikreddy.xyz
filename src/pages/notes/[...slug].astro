@@ -10,7 +10,7 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 ---
 
 <Post
@@ -21,7 +21,7 @@ const { Content } = await render(post);
   tags={post.data.tags}
   alsoOn={post.data.alsoOn}
   wordCount={countWords(post.body || "")}
-  sidebarCompression={post.data.sidebarCompression}
+  headings={headings}
   backHref="/notes"
   backLabel="Notes"
 >

@@ -1,9 +1,13 @@
 import { defineConfig } from "astro/config";
 import rehypeKatex from "rehype-katex";
+import rehypeRaw from "rehype-raw";
+import rehypeContentImages from "./scripts/rehype-content-images.mjs";
+import rehypeFootnotes from "./scripts/rehype-footnotes.mjs";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import cloudflare from "@astrojs/cloudflare";
+import { CAL_URL, FEEDBACK_FORM_URL } from "./src/lib/site-actions.mjs";
 
 // Bare email addresses stay plain text: GFM's autolink-literal would wrap
 // every literal address in a mailto link, but the site's convention is a
@@ -43,6 +47,10 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
+  redirects: {
+    "/calendar": { status: 302, destination: CAL_URL },
+    "/feedback": { status: 302, destination: FEEDBACK_FORM_URL },
+  },
   // Speculative loading: prefetch same-site links on hover/focus (desktop)
   // and on touchstart (mobile) for near-instant navigations.
   prefetch: {
@@ -53,7 +61,8 @@ export default defineConfig({
   markdown: {
     smartypants: true,
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
-    rehypePlugins: [rehypeKatex],
+    // Parse authored HTML figures too, so their images get the same defaults as Markdown images.
+    rehypePlugins: [rehypeKatex, rehypeRaw, rehypeContentImages, rehypeFootnotes],
     syntaxHighlight: "shiki",
     shikiConfig: {
       themes: {

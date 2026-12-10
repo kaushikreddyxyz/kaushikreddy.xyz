@@ -1,0 +1,266 @@
+import { expect, test } from '@playwright/test';
+
+// 100 headings on one page and one more on a newer page exercise the
+// pagination boundary independently of edits to the site's real posts.
+const blog = {
+  t: 'Atlas', o: 'Finding a needle in a haystack.', g: ['math'],
+  d: '2024-01-01', w: 600, l: 6, v: 'AA==',
+};
+const note = {
+  t: 'Field notes', u: '/notes/field/', h: null, o: 'Needle and beacon.',
+  g: ['tools', 'tooling'], d: '2025-05-04', w: 3, l: 3, v: 'AA==',
+};
+const entries = [
+  ...Array.from({ length: 100 }, (_, i) => ({
+    ...blog, h: 'Part ' + i, u: '/blog/atlas/#part-' + i,
+  })),
+  note,
+];
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/search/index.json', (route) =>
+    route.fulfill({ json: { dims: 1, entries } }));
+});
+
+test('Pattern search paginates passages, groups by page, and restores sorting from the URL', async ({ page }) => {
+  await page.goto('/search/?mode=pattern&q=needle&page=2');
+  const rows = page.locator('#sp-results > li');
+  const count = page.locator('#sp-count-value');
+  await expect(count).toHaveText('101 / 101 results');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(note.t);
+  await page.getByRole('button', { name: 'First result page' }).click();
+  await expect(rows).toHaveCount(100);
+  await expect(count).toHaveText('1–100 / 101 results');
+
+  await page.getByRole('button', { name: 'Grouped', exact: true }).click();
+  await expect(count).toHaveText('2 pages', { useInnerText: true });
+  await expect(rows.first()).toContainText('100 matches');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  await expect(rows.first()).toContainText(note.t);
+  await expect(page).toHaveURL(/[?&]sort=newest(?:&|$)/);
+  await page.reload();
+  await expect(count).toHaveText('2 pages', { useInnerText: true });
+  await expect(rows.first()).toContainText(note.t);
+
+  await page.getByRole('button', { name: 'Match case' }).click();
+  await expect(count).toHaveText('1 page', { useInnerText: true });
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(blog.t);
+});
+
+test('empty Semantic browses eligible pages and empty Pattern waits for text', async ({ page }) => {
+  await page.goto('/search/?mode=semantic');
+  const rows = page.locator('#sp-results > li');
+  await expect(rows).toHaveCount(2);
+  await page.getByRole('button', { name: 'Pattern', exact: true }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('#sp-results-bar')).toBeHidden();
+  await page.goto('/search/?mode=semantic&in=notes');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(note.t);
+});
+
+test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {
+  let releaseScores;
+  const gate = new Promise((resolve) => { releaseScores = resolve; });
+  await page.route('**/api/rerank', async (route) => {
+    await gate;
+    const { docs } = route.request().postDataJSON();
+    await route.fulfill({ json: { scores: docs.map(() => 0.01) } });
+  });
+
+  await page.goto('/search/?mode=semantic&q=beacon');
+  try {
+    await expect(page.locator('#sp-results > li')).toHaveCount(1);
+    await expect(page.locator('#sp-facets [data-value="tools"]')).toContainText('1 page');
+  } finally {
+    releaseScores();
+  }
+  await expect(page.locator('#sp-message')).toHaveText('No results.');
+  await expect(page.locator('#sp-results > li')).toHaveCount(0);
+  await expect(page.locator('#sp-facets')).toBeHidden();
+  await expect(page.locator('#sp-results-bar')).toBeHidden();
+});
+
+test('semantic grouping links to the best passage and flat results keep their relevance order', async ({ page }) => {
+  await page.route('**/search/index.json', (route) => route.fulfill({
+    json: { dims: 1, entries: [entries[0], entries[1], note] },
+  }));
+  await page.route('**/api/rerank', (route) => {
+    const { docs } = route.request().postDataJSON();
+    const scores = docs.map(doc => doc.startsWith(note.t) ? 0.81 : doc.includes('Part 1') ? 0.49 : 0.04);
+    return route.fulfill({ json: { scores } });
+  });
+
+  await page.goto('/search/?mode=semantic&q=needle');
+  const links = page.locator('#sp-results .sp-item-link');
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAttribute('href', note.u);
+  await expect(links.nth(1)).toHaveAttribute('href', entries[1].u);
+  await expect(page.locator('#sp-results .kbar-conf')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Flat', exact: true }).click();
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(0)).toHaveAttribute('href', note.u);
+  await expect(links.nth(1)).toHaveAttribute('href', entries[1].u);
+  await expect(links.nth(2)).toHaveAttribute('href', entries[0].u);
+});
+
+test('Tab takes the hovered palette filter and Full search carries it to the page', async ({ page }) => {
+  await page.goto('/search/?mode=pattern');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  const query = palette.getByRole('combobox');
+  await query.fill('@n');
+  await palette.getByRole('option').filter({ hasText: '@now' }).hover();
+  await query.press('Tab');
+  await expect(palette.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+  await query.fill('needle');
+  await palette.getByRole('button', { name: 'Whole words' }).click();
+  await palette.getByRole('link', { name: 'Full search' }).click();
+  await expect(page).toHaveURL(/[?&]in=now(?:&|$)/);
+  await expect(page.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+  await expect(page.locator('#sp-input')).toHaveValue('needle');
+  await expect(page.getByRole('button', { name: 'Whole words' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test.describe('phone layout', () => {
+  test.use({ viewport: { width: 390, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('typing a filter, tapping a suggestion, and inserting a soft-keyboard space apply chips', async ({ page }) => {
+    await page.goto('/search/?mode=pattern&q=needle&view=flat&page=2');
+    const input = page.locator('#sp-input');
+    const count = page.locator('#sp-count-value');
+    await expect(count).toHaveText('2 pages', { useInnerText: true });
+    await expect(page.getByRole('button', { name: 'Flat', exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Filter by section' }).tap();
+    await expect(input).toHaveValue('needle @');
+    await page.keyboard.insertText('not');
+    await page.keyboard.insertText(' ');
+    await expect(page.getByRole('button', { name: 'Remove @notes' })).toBeVisible();
+    await expect(count).toHaveText('1 page', { useInnerText: true });
+
+    await page.getByRole('button', { name: 'Filter by tag' }).tap();
+    await page.getByRole('option').filter({ hasText: '#tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Remove #tools' })).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'Filter suggestions' })).toBeHidden();
+    await expect(page.locator('#sp-results > li')).toContainText(note.t);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(page.getByRole('button', { name: 'Flat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sp-facets [data-value="tools"]')).toBeVisible();
+  });
+});
+
+test('page completion skips applied sections and tags on desktop and phone', async ({ page }) => {
+  await page.goto('/search/?mode=pattern&q=needle&in=notes&tags=tooling');
+  const field = page.locator('#sp-input');
+  await field.fill('needle @n');
+  await expect(field).toHaveAttribute('aria-activedescendant', 'sp-facet-scope-now');
+  await expect(page.locator('#sp-facet-scope-notes')).toHaveAttribute('aria-pressed', 'true');
+  await field.press('Tab');
+  await expect(page.getByRole('button', { name: 'Remove @notes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+
+  // The desktop list still supports deliberately toggling a filter off.
+  await page.locator('#sp-facet-scope-notes').click();
+  await expect(page.getByRole('button', { name: 'Remove @notes' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 812 });
+  await field.fill('needle #tool');
+  const options = page.getByRole('listbox', { name: 'Filter suggestions' }).getByRole('option');
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText('#tools');
+  await field.press('Tab');
+  await expect(page.getByRole('button', { name: 'Remove #tools' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove #tooling' })).toBeVisible();
+  await field.fill('needle #tool');
+  await expect(page.getByRole('listbox', { name: 'Filter suggestions' })).toBeHidden();
+});
+
+test('palette completion offers the remaining filter for a repeated prefix', async ({ page }) => {
+  await page.goto('/search/?mode=pattern');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  for (const [prefix, selected, remaining] of [
+    ['@n', '@notes', '@now'],
+    ['#tool', '#tooling', '#tools'],
+  ]) {
+    await field.fill(selected);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(selected);
+    await field.press('Tab');
+    await field.fill(prefix);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(remaining);
+    await field.press('Tab');
+    await expect(palette.getByRole('button', { name: 'Remove ' + selected })).toBeVisible();
+    await expect(palette.getByRole('button', { name: 'Remove ' + remaining })).toBeVisible();
+  }
+});
+
+test('homepage quick links prefill a command and wait for confirmation', async ({ page }) => {
+  await page.goto('/');
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  for (const command of ['/calendar', '/feedback', '/now']) {
+    await page.locator(`.home a[data-palette="${command}"]`).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(command);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(command);
+    await expect(page).toHaveURL(new URL('/', page.url()).href);
+    if (command === '/now') {
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/now\/?$/);
+    } else {
+      await field.press('Escape');
+      await expect(field).toHaveValue('');
+      await field.press('Escape');
+      await expect(palette).toBeHidden();
+    }
+  }
+});
+
+test('Elsewhere marks external suggestions and opens a profile directly from @', async ({ page, context }) => {
+  await context.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  await palette.getByRole('combobox').fill('@');
+  const elsewhere = palette.getByText('Elsewhere', { exact: true });
+  await expect(elsewhere).toBeVisible();
+  const external = palette.locator('.kbar-label:text-is("Elsewhere") ~ [role=option]');
+  await expect(external.filter({ hasText: '@gh' })).toHaveCount(1);
+  await expect(palette.getByRole('option').filter({ hasText: '@cal' })).toHaveCount(0);
+  await expect(external.locator('.kbar-ext svg')).toHaveCount(await external.count());
+  await expect(palette.getByRole('option').filter({ hasText: '@blog' }).locator('.kbar-ext')).toHaveCount(0);
+
+  const [profile] = await Promise.all([
+    context.waitForEvent('page'),
+    palette.getByRole('option').filter({ hasText: '@gh' }).locator('.kbar-ext svg').click(),
+  ]);
+  await expect(profile).toHaveURL('https://github.com/kaushikreddyxyz');
+  expect(await profile.evaluate(() => window.opener === null)).toBe(true);
+  await expect(palette).toBeHidden();
+});
+
+test('a partial Elsewhere prefix opens with Enter and still completes with Tab', async ({ page, context }) => {
+  await context.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Search', exact: true });
+  await trigger.click();
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  await field.fill('two words @g');
+  await expect(palette.getByText('Elsewhere', { exact: true })).toBeVisible();
+  await expect(palette.getByText('Sections', { exact: true })).toHaveCount(0);
+  const [github] = await Promise.all([context.waitForEvent('page'), field.press('Enter')]);
+  await expect(github).toHaveURL('https://github.com/search?q=user%3Akaushikreddyxyz%20two%20words');
+  await github.close();
+  await trigger.click();
+  await field.fill('@g');
+  await field.press('Tab');
+  await expect(palette.getByRole('button', { name: 'Remove @gh' })).toBeVisible();
+  await expect(palette.getByText('Elsewhere', { exact: true })).toBeVisible();
+  await expect(palette.getByRole('option').filter({ hasText: 'Open my GitHub' })).toBeVisible();
+});
