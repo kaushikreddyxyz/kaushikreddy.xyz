@@ -1,8 +1,8 @@
 // Shared formatting — imported by Astro templates
 // (build time) and client scripts, so every surface agrees.
 
-export function formatItemCount(count: number): string {
-  return `${count} ${count === 1 ? 'item' : 'items'}`;
+export function formatPageCount(count: number): string {
+  return `${count} ${count === 1 ? 'page' : 'pages'}`;
 }
 
 export function formatDate(d: Date): string {

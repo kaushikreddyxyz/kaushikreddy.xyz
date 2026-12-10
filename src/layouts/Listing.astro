@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import PostListItem from "../components/PostListItem.astro";
+import SortControls from "../components/SortControls.astro";
 import Base from "./Base.astro";
 
 interface Props {
@@ -16,9 +17,15 @@ const posts = (await getCollection(collection, ({ data }) => !data.draft)).sort(
 ---
 
 <Base title={`${title} — Kaushik Reddy`} description={description}>
-  <section class="blog-list">
+  <section class="blog-list" data-sortable-menu>
     <h1>{title}</h1>
-    {posts.length === 0 && <p>Nothing here yet.</p>}
-    {posts.map((post) => <PostListItem collection={collection} post={post} />)}
+    {posts.length === 0 ? <p>Nothing here yet.</p> : (
+      <>
+        <SortControls defaultOrder="newest" />
+        <div data-sort-list>
+          {posts.map((post) => <PostListItem collection={collection} post={post} />)}
+        </div>
+      </>
+    )}
   </section>
 </Base>

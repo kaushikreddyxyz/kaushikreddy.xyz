@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { formatDate } from "../lib/format";
+import { countWords, formatDate } from "../lib/format";
 
 type Collection = "blog" | "notes" | "research";
 
@@ -15,7 +15,12 @@ const slug = post.id.replace(/\.mdx?$/, "");
 const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
 ---
 
-<article class="blog-entry">
+<article
+  class="blog-entry"
+  data-sort-title={title}
+  data-sort-date={pubDate.toISOString()}
+  data-sort-length={countWords(post.body ?? "")}
+>
   <a class="blog-entry-link" href={`/${collection}/${slug}/`} aria-labelledby={titleId}>
     <header>
       <h2 id={titleId}>{title}</h2>

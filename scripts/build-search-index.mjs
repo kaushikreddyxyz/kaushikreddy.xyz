@@ -67,7 +67,15 @@ function chunks(region) {
   }
   parts.push({ anchor: prev?.anchor ?? null, heading: prev?.heading ?? null, body: region.slice(last) });
   return parts
-    .map((p) => ({ ...p, text: strip(p.body).slice(0, MAX_CHUNK) }))
+    .map((p) => {
+      const text = strip(p.body);
+      return {
+        ...p,
+        text: text.slice(0, MAX_CHUNK),
+        continuation: text.slice(MAX_CHUNK),
+        words: text.match(/\S+/g)?.length ?? 0,
+      };
+    })
     .filter((p) => p.text.length > 40 || p.heading);
 }
 
@@ -100,6 +108,8 @@ for await (const file of htmlFiles(DIST)) {
   const date = dateMatch ? dateMatch[1].slice(0, 10) : null;
   const region = contentRegion(html);
   if (!region) continue;
+  const wordCount = html.match(/<div class="post-content"[^>]*\bdata-word-count="(\d+)"/);
+  const length = wordCount ? Number(wordCount[1]) : strip(region).match(/\S+/g)?.length ?? 0;
   for (const c of chunks(region)) {
     // Title and heading are repeated to weight them in the mean-pooled
     // embedding — cheap and measurably improves section-level retrieval.
@@ -117,8 +127,11 @@ for await (const file of htmlFiles(DIST)) {
       // original-case text: grep-style excerpts render from this; the
       // lowercase search copy and short snippet are derived client-side.
       o: c.text,
+      ...(c.continuation ? { p: c.continuation } : {}),
       g: tags,
       d: date,
+      w: length,
+      l: c.words,
       v: Buffer.from(q.buffer).toString("base64"),
     });
   }

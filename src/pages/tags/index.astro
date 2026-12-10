@@ -1,7 +1,8 @@
 ---
 import { getCollection } from "astro:content";
+import SortControls from "../../components/SortControls.astro";
 import Base from "../../layouts/Base.astro";
-import { formatItemCount } from "../../lib/format";
+import { countWords, formatPageCount } from "../../lib/format";
 
 const collections = ["blog", "notes", "research"] as const;
 const all = (
@@ -9,26 +10,34 @@ const all = (
     collections.map(async (c) => await getCollection(c, ({ data }) => !data.draft))
   )
 ).flat();
-const counts = new Map<string, number>();
+const tagDetails = new Map<string, { pages: number; newest: string; words: number }>();
 for (const post of all) {
+  const date = post.data.pubDate.toISOString();
+  const words = countWords(post.body ?? "");
   for (const tag of new Set(post.data.tags.map((tag) => tag.toLowerCase()))) {
-    counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    const details = tagDetails.get(tag) ?? { pages: 0, newest: date, words: 0 };
+    details.pages++;
+    details.words += words;
+    if (date > details.newest) details.newest = date;
+    tagDetails.set(tag, details);
   }
 }
-const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const tags = [...tagDetails.entries()].sort(([a, first], [b, second]) =>
+  second.pages - first.pages || a.localeCompare(b)
+);
 ---
 
 <Base title="Tags — Kaushik Reddy" description="Everything, by topic.">
-  <section class="blog-list">
+  <section class="blog-list" data-sortable-menu>
     <h1>Tags</h1>
-    <p class="tag-count-heading">Items per tag</p>
-    <ul class="tag-cloud">
+    {tags.length > 0 && <SortControls resetLabel="Default" />}
+    <ul class="tag-cloud" data-sort-list>
       {
-        tags.map(([tag, n]) => (
-          <li>
+        tags.map(([tag, { pages, newest, words }]) => (
+          <li data-sort-title={tag} data-sort-date={newest} data-sort-length={words}>
             <a class="tag-cloud-item" href={`/tags/${encodeURIComponent(tag)}/`}>
               <span>#{tag}</span>
-              <span class="item-count"><span aria-hidden="true">{n}</span><span class="visually-hidden">{formatItemCount(n)}</span></span>
+              <span class="item-count"><span aria-hidden="true">{pages}</span><span class="visually-hidden">{formatPageCount(pages)}</span></span>
             </a>
           </li>
         ))

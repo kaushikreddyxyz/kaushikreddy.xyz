@@ -18,11 +18,12 @@
 // that stratifies the search — otherwise @/# text is treated as plain
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
-import { formatItemCount } from '../lib/format';
+import { formatPageCount } from '../lib/format';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
 import { isLocalPreview } from './local-preview';
+import { ARROW_UP as K_UP, ARROW_DOWN as K_DOWN, findSortOrder, sortRows, wireSortControls } from './sort-controls';
 import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
 
 interface Entry {
@@ -30,8 +31,11 @@ interface Entry {
   h: string | null;
   u: string;
   o: string; // original-case chunk text (excerpts render from this)
+  p?: string; // continuation beyond the semantic index's text limit
   g?: string[];
   d?: string | null;
+  w?: number; // word count of the full page
+  l?: number; // word count of the passage before indexing truncates its text
   v: string;
   vec?: Int8Array;
   x: string; // derived: lowercase search text
@@ -90,10 +94,6 @@ const I_EXTERNAL =
   '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M15 9.5V12.5C15 13.879 13.879 15 12.5 15H3.5C2.121 15 1 13.879 1 12.5V3.5C1 2.121 2.121 1 3.5 1H6.5C6.776 1 7 1.224 7 1.5C7 1.776 6.776 2 6.5 2H3.5C2.673 2 2 2.673 2 3.5V12.5C2 13.327 2.673 14 3.5 14H12.5C13.327 14 14 13.327 14 12.5V9.5C14 9.224 14.224 9 14.5 9C14.776 9 15 9.224 15 9.5ZM14.5 1H9.5C9.224 1 9 1.224 9 1.5C9 1.776 9.224 2 9.5 2H13.293L9.147 6.146C8.952 6.341 8.952 6.658 9.147 6.853C9.245 6.951 9.373 6.999 9.501 6.999C9.629 6.999 9.757 6.95 9.855 6.853L14.001 2.707V6.5C14.001 6.776 14.225 7 14.501 7C14.777 7 15.001 6.776 15.001 6.5V1.5C15.001 1.224 14.777 1 14.501 1H14.5Z"/></svg>';
 const K_RETURN =
   '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>';
-const K_UP =
-  '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
-const K_DOWN =
-  '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
 const K_TAB =
   '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12H3"/><path d="m11 18 6-6-6-6"/><path d="M21 5v14"/></svg>';
 
@@ -108,10 +108,10 @@ function modeBarHTML(): string {
       <button type="button" data-mode="smart" class="kbar-mode">Semantic</button>
       <button type="button" data-mode="grep" class="kbar-mode">Pattern</button>
     </span>
-    <span class="kbar-options" role="group" aria-label="Match by" hidden>
-      <span class="kbar-match-label" aria-hidden="true">Match by</span>
+    <span class="kbar-options" role="group" aria-label="Match" hidden>
+      <span class="kbar-match-label" aria-hidden="true">Match</span>
       <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case">Case</button>
-      <button type="button" data-gopt="word" class="kbar-mode">Whole Words</button>
+      <button type="button" data-gopt="word" class="kbar-mode">Whole words</button>
       <button type="button" data-gopt="regex" class="kbar-mode">Regex</button>
     </span>
   </div>`;
@@ -193,19 +193,35 @@ function findMatches(o: string, regexes: RegExp[]): { i: number; len: number }[]
   return hits.sort((a, b) => a.i - b.i);
 }
 
-function patternHits(entries: Entry[], pattern: RegExp, limit: number) {
+function patternText(entry: Entry): string {
+  return entry.o + (entry.p ?? '');
+}
+
+function patternHits(entries: Entry[], pattern: RegExp) {
   return entries.map((entry) => {
-    const matches = entry.o.matchAll(pattern);
+    const matches = patternText(entry).matchAll(pattern);
     let count = 0;
     while (!matches.next().done) count++;
     return { entry, count };
   }).filter((hit) => hit.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit);
+    .sort((a, b) => b.count - a.count);
 }
 
 function formatMatchCount(count: number): string {
   return `${count} ${count === 1 ? 'match' : 'matches'}`;
+}
+
+function resultTitle(entry: Entry, heading = entry.h): string {
+  return esc(entry.t) + (heading ? `<span class="kbar-crumb"> › ${esc(heading)}</span>` : '');
+}
+
+function resultMeta(entry: Entry, indicators: string): string {
+  const date = entry.d ? esc(entry.d) : '';
+  if (!date && !indicators) return '';
+  return `<span class="search-result-meta">
+    ${date ? `<time class="search-result-date" datetime="${date}">${date}</time>` : ''}
+    ${indicators ? `<span class="search-result-indicators">${indicators}</span>` : ''}
+  </span>`;
 }
 
 function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
@@ -660,15 +676,15 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
   if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
   if (pool.length === 0) return [];
+  const seen = new Set<string>();
+  const isFirstAnchor = (entry: Entry) => {
+    if (seen.has(entry.u)) return false;
+    seen.add(entry.u);
+    return true;
+  };
   if (!text) {
-    const seen = new Set<string>();
     return pool
-      .filter((e) => {
-        const key = e.u;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
+      .filter(isFirstAnchor)
       .slice(0, limit)
       .map((e) => ({ entry: e, score: 1, conf: null }));
   }
@@ -714,12 +730,9 @@ function runSearch(text: string, scopes: string[], tags: string[], limit = 5): R
   }
 
   ranked.sort(compareResults);
-  const seen = new Set<string>();
   const out: Result[] = [];
   for (const r of ranked) {
-    const key = r.entry.u;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (!isFirstAnchor(r.entry)) continue;
     out.push(r);
     if (out.length === limit) break;
   }
@@ -776,7 +789,7 @@ function copyBibtex(): void {
   year = {${year}},
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
-  void copyText(bib, 'BibTeX', 'accent');
+  void copyText(bib, 'BibTeX');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -855,7 +868,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/email',
     d: 'Copy my email address',
-    make: () => ({ kind: 'run', run: () => copyText(CONTACT_EMAIL, 'email', 'accent') }),
+    make: () => ({ kind: 'run', run: () => copyText(CONTACT_EMAIL, 'email') }),
   },
   {
     c: '/latest',
@@ -895,12 +908,12 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/mcp',
     d: 'Copy the URL for the MCP endpoint',
-    make: () => ({ kind: 'run', run: () => copyText(MCP_URL, 'MCP endpoint', 'accent') }),
+    make: () => ({ kind: 'run', run: () => copyText(MCP_URL, 'MCP endpoint') }),
   },
   {
     c: '/url',
     d: 'Copy URL for this page',
-    make: () => ({ kind: 'run', run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link', 'accent') }),
+    make: () => ({ kind: 'run', run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link') }),
   },
   {
     c: '/md',
@@ -933,7 +946,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/sudo',
     d: 'Request elevated privileges',
-    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.', 'accent') }),
+    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.') }),
   },
 ];
 
@@ -967,6 +980,7 @@ let previousOverflow = '';
 // An unfinished search comes back selected. Command input is tracked separately.
 let lastQuery = '';
 let paletteChangedMode = false;
+const compactSearchUI = matchMedia('(max-width: 640px), (pointer: coarse)');
 
 function setPaletteView(view: 'search' | 'commands'): void {
   if (palette.dataset.view === view) return;
@@ -1013,19 +1027,29 @@ function matchIndicator(pct: number | null): string {
   </span>`;
 }
 
-// Only scored matches contribute to shares. Omit the ≤1% noise floor,
-// then redistribute shares across the scored matches that are visible.
-function resultShares<T>(rows: T[], confidenceOf: (row: T) => number | null): { row: T; pct: number | null }[] {
+// The palette drops low shares. Full results keep every eligible row and
+// calculate shares across the current page.
+function resultShares<T>(
+  rows: T[],
+  confidenceOf: (row: T) => number | null,
+  dropLowShares = true
+): { row: T; pct: number | null }[] {
   const confidence = rows.map(confidenceOf);
   const scored = confidence.filter((conf) => conf !== null);
   const sharesBeforePruning = shares(scored);
-  const kept = shares(scored.filter((_, index) => sharesBeforePruning[index] > 1));
+  const kept = dropLowShares
+    ? shares(scored.filter((_, index) => sharesBeforePruning[index] > 1))
+    : sharesBeforePruning;
   const visible: { row: T; pct: number | null }[] = [];
   let scoreIndex = 0;
   let shareIndex = 0;
   rows.forEach((row, index) => {
-    if (confidence[index] === null) visible.push({ row, pct: null });
-    else if (sharesBeforePruning[scoreIndex++] > 1) visible.push({ row, pct: kept[shareIndex++] });
+    if (confidence[index] === null) {
+      visible.push({ row, pct: null });
+      return;
+    }
+    const share = sharesBeforePruning[scoreIndex++];
+    if (!dropLowShares || share > 1) visible.push({ row, pct: kept[shareIndex++] || null });
   });
   return visible;
 }
@@ -1053,8 +1077,8 @@ function chipLabel(c: Chip): string {
   return c.kind === 'tag' ? `#${c.value}` : `@${c.value}`;
 }
 
-function itemCountHTML(count: number): string {
-  return `<span class="item-count"><span aria-hidden="true">${count}</span><span class="visually-hidden">${formatItemCount(count)}</span></span>`;
+function pageCountHTML(count: number): string {
+  return `<span class="item-count"><span aria-hidden="true">${count}</span><span class="visually-hidden">${formatPageCount(count)}</span></span>`;
 }
 
 function chipHTML(chip: Chip, index: number): string {
@@ -1076,11 +1100,15 @@ function buildUI(): void {
       <div class="kbar-progress"><span></span></div>
       <div class="kbar-inputrow">
         <span class="kbar-chiprow"></span>
-        <input class="kbar-input" type="text" autocomplete="off" spellcheck="false"
+        <input class="kbar-input" type="text" autocomplete="off" autocapitalize="none"
+               enterkeyhint="search" spellcheck="false"
                placeholder="Search, or type @, #, or /" aria-label="Search"
                role="combobox" aria-autocomplete="list" aria-expanded="false"
                aria-controls="kbar-results" />
       </div>
+      <button type="button" class="kbar-close" aria-label="Close search">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
       ${modeBarHTML()}
       <div class="kbar-commandbar" hidden>Commands</div>
       <p class="search-message" role="status" hidden></p>
@@ -1108,7 +1136,8 @@ function buildUI(): void {
   progressEl = overlay.querySelector('.kbar-progress')!;
   chipsEl = overlay.querySelector('.kbar-chiprow')!;
 
-  overlay.addEventListener('mousedown', (e) => {
+  overlay.querySelector('.kbar-close')!.addEventListener('click', closePalette);
+  overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closePalette();
   });
   wireModeBar(modeBar, () => {
@@ -1299,14 +1328,14 @@ function noResults(text: string): SearchMessage {
 function semanticMessage(results: Result[], text: string): SearchMessage | null {
   if (!results.length) {
     if (text && searchMode === 'smart' && modelState === 'loading')
-      return { kind: 'loading', text: 'Looking for matches…' };
+      return { kind: 'loading', text: 'Looking for results…' };
     return noResults(text);
   }
   const confidence = results[0].conf;
   if (confidence === null) return null;
   if (confidence < 0.22) return noResults(text);
   return confidence < 0.35
-    ? { kind: 'weak', text: 'Showing possible matches.' }
+    ? { kind: 'weak', text: 'Showing possibly related results.' }
     : null;
 }
 
@@ -1341,15 +1370,12 @@ function rowHTML(
   i: number,
   title: string,
   snippet: string,
-  right: string,
-  crumb = '',
-  icon = ''
+  right: string
 ): string {
   return `
     <li class="kbar-item" role="option" id="kbar-opt-${i}">
-      ${icon ? `<span class="kbar-ico">${icon}</span>` : ''}
       <div class="kbar-main">
-        <span class="kbar-title">${title}${crumb}</span>
+        <span class="kbar-title">${title}</span>
         <span class="kbar-snippet">${snippet}</span>
       </div>
       ${right}
@@ -1419,20 +1445,20 @@ function render(): void {
   fullSearchLink.href = seeAllUrl(completingFilter ? text : raw, scopes, tags);
 
   // completion suggestions for a filter being typed
-  const showItemCounts = indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external');
-  if (showItemCounts) {
+  const showPageCounts = indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external');
+  if (showPageCounts) {
     const label = pending?.startsWith('#') ? 'Tags' : 'Sections';
-    html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span><span>Items</span></li>`);
+    html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span><span>Pages</span></li>`);
   }
   suggestions.forEach(({ chip, description }, i) => {
     let indicator = '';
     if (chip.kind === 'external') {
-      if (showItemCounts && suggestions[i - 1]?.chip.kind !== 'external') {
+      if (showPageCounts && suggestions[i - 1]?.chip.kind !== 'external') {
         html.push('<li class="kbar-label" aria-hidden="true">Elsewhere</li>');
       }
     } else if (indexFacets) {
       const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
-      indicator = itemCountHTML(facets.get(chip.value)?.size ?? 0);
+      indicator = pageCountHTML(facets.get(chip.value)?.size ?? 0);
     }
     rows.push({ kind: 'commit', chip });
     html.push(
@@ -1498,18 +1524,17 @@ function render(): void {
         let pool = index.entries;
         if (scopes.length) pool = pool.filter((e) => scopes.includes(sectionOf(e)));
         if (tags.length) pool = pool.filter((e) => tags.every((t) => (e.g || []).includes(t)));
-        const hits = patternHits(pool, re, 5);
+        const hits = patternHits(pool, re).slice(0, 5);
         if (hits.length === 0 && !completingFilter) message = noResults(text);
         hits.forEach((h) => {
           rows.push({ kind: 'nav', u: h.entry.u });
-          const ex = excerptsOf(h.entry.o, [re], 1);
+          const ex = excerptsOf(patternText(h.entry), [re], 1);
           html.push(
             rowHTML(
               rows.length - 1,
-              esc(h.entry.t),
+              resultTitle(h.entry),
               ex.length ? markMatches(ex[0], [re]) : esc(h.entry.s),
-              `<span class="kbar-kind">${formatMatchCount(h.count)}</span>`,
-              h.entry.h ? `<span class="kbar-crumb"> › ${esc(h.entry.h)}</span>` : ''
+              resultMeta(h.entry, `<span class="kbar-kind">${formatMatchCount(h.count)}</span>`)
             )
           );
         });
@@ -1560,10 +1585,9 @@ function render(): void {
         html.push(
           rowHTML(
             rows.length - 1,
-            esc(r.entry.t),
+            resultTitle(r.entry),
             markMatches(r.entry.s, regexes),
-            matchIndicator(pct),
-            r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
+            resultMeta(r.entry, matchIndicator(pct))
           )
         );
       });
@@ -1619,6 +1643,14 @@ try {
 
 // ── open/close & shortcuts ──
 
+function updatePaletteViewport(): void {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const compact = compactSearchUI.matches;
+  palette.style.setProperty('--kbar-viewport-top', compact ? `${viewport.offsetTop}px` : '');
+  palette.style.setProperty('--kbar-viewport-height', compact ? `${viewport.height}px` : '');
+}
+
 function openPalette(): void {
   if (open) return;
   buildUI();
@@ -1627,11 +1659,14 @@ function openPalette(): void {
   open = true;
   overlay!.classList.add('open');
   document.body.style.overflow = 'hidden';
+  updatePaletteViewport();
+  window.visualViewport?.addEventListener('resize', updatePaletteViewport);
+  window.visualViewport?.addEventListener('scroll', updatePaletteViewport);
   // Restore the last search and its filters after closing the palette.
   input.value = lastQuery;
   renderChips();
   render();
-  input.focus();
+  input.focus({ preventScroll: true });
   if (input.value) input.select();
   if (!index) loadIndex().then(() => { if (open) render(); });
 }
@@ -1642,9 +1677,13 @@ function closePalette(): void {
   open = false;
   overlay.classList.remove('open');
   document.body.style.overflow = previousOverflow;
+  window.visualViewport?.removeEventListener('resize', updatePaletteViewport);
+  window.visualViewport?.removeEventListener('scroll', updatePaletteViewport);
+  palette.style.removeProperty('--kbar-viewport-top');
+  palette.style.removeProperty('--kbar-viewport-height');
   input.setAttribute('aria-expanded', 'false');
   input.removeAttribute('aria-activedescendant');
-  if (restoreFocus && previousFocus?.isConnected) previousFocus.focus();
+  if (restoreFocus && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   previousFocus = null;
   if (paletteChangedMode) pageRepaint?.();
   paletteChangedMode = false;
@@ -1702,6 +1741,14 @@ document.querySelectorAll<HTMLButtonElement>('.nav-search').forEach((button) => 
 
 // ── full results page (/search) ──
 
+const RESULTS_PER_PAGE = 100;
+
+function resultPageNumbers(current: number, total: number): number[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const start = Math.max(2, Math.min(current - 1, total - 4));
+  return [1, start, start + 1, start + 2, start + 3, total];
+}
+
 function initSearchPage(): void {
   const root = document.getElementById('search-page');
   if (!root) return;
@@ -1709,11 +1756,18 @@ function initSearchPage(): void {
   const spStatus = document.getElementById('sp-status')!;
   const spMessage = document.getElementById('sp-message')!;
   const spResults = document.getElementById('sp-results')!;
+  const spResultsBar = document.getElementById('sp-results-bar')!;
+  const spPagination = document.getElementById('sp-pagination')!;
   const spChips = document.getElementById('sp-chips')!;
   const spView = document.getElementById('sp-view')!;
+  const viewButtons = [...spView.querySelectorAll<HTMLButtonElement>('[data-view]')];
+  const sortControls = root.querySelector<HTMLElement>('[data-sort-controls]')!;
   const spFacets = document.getElementById('sp-facets')!;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
+  const requestedPage = Number(params.get('page'));
+  let resultPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  let resultContext: string | null = null;
   let pageChips: Chip[] = [
     ...(params.get('in') || '').split(',').filter(Boolean).map(
       (s): Chip => ({ kind: 'scope', value: s })
@@ -1722,7 +1776,7 @@ function initSearchPage(): void {
       (t): Chip => ({ kind: 'tag', value: t })
     ),
   ];
-  let grouped = true;
+  const groupedByMode: Record<SearchMode, boolean> = { smart: true, grep: false };
   const urlMode = params.get('mode');
   if (urlMode === 'pattern' || urlMode === 'grep' || urlMode === 'standard') {
     for (const option of Object.keys(grepOpts) as (keyof typeof grepOpts)[]) {
@@ -1732,7 +1786,24 @@ function initSearchPage(): void {
   } else if (urlMode === 'smart' || urlMode === 'keyword' || urlMode === 'semantic' || urlMode === 'vector') {
     setMode('smart');
   }
+  const requestedView = params.get('view');
+  if (requestedView === 'grouped' || requestedView === 'flat') {
+    groupedByMode[searchMode] = requestedView === 'grouped';
+  }
   spInput.value = params.get('q') || '';
+  let sortOrder = findSortOrder(params.get('sort'));
+  const sortResults = <T>(rows: T[], entryOf: (row: T) => Entry): T[] => {
+    const grouped = groupedByMode[searchMode];
+    return sortRows(rows, sortOrder, (row) => {
+      const entry = entryOf(row);
+      return {
+        title: entry.t,
+        heading: grouped ? null : entry.h,
+        date: entry.d,
+        length: grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0),
+      };
+    });
+  };
 
   const tokenAtCaret = () => {
     const caret = spInput.selectionStart;
@@ -1784,12 +1855,16 @@ function initSearchPage(): void {
   const syncUrl = (text: string) => {
     const url = new URL(location.href);
     const p = url.searchParams;
-    for (const key of ['q', 'in', 'tags']) p.delete(key);
+    for (const key of ['q', 'in', 'tags', 'sort', 'view', 'page']) p.delete(key);
     if (text.trim()) p.set('q', text);
     const sc = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
     if (tg.length) p.set('tags', tg.join(','));
+    if (sortOrder) p.set('sort', sortOrder.key);
+    const grouped = groupedByMode[searchMode];
+    if (grouped !== (searchMode === 'smart')) p.set('view', grouped ? 'grouped' : 'flat');
+    if (resultPage > 1) p.set('page', String(resultPage));
     writeSearchMode(p);
     if (url.href !== location.href) history.replaceState(null, '', url);
   };
@@ -1820,7 +1895,7 @@ function initSearchPage(): void {
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : itemCountHTML(count)}</button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : pageCountHTML(count)}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
@@ -1832,7 +1907,7 @@ function initSearchPage(): void {
       .join('');
     const heading = (label: string, facets: Map<string, Set<string>>) =>
       `<p class="count-heading"><span>${label}</span>${[...facets.values()].some((pages) => pages.size)
-        ? '<span aria-hidden="true">Items</span>' : ''}</p>`;
+        ? '<span aria-hidden="true">Pages</span>' : ''}</p>`;
     spFacets.innerHTML =
       (secRows ? heading('Section', docsBySection) + secRows : '') +
       (tagRows ? heading('Tags', docsByTag) + tagRows : '');
@@ -1863,6 +1938,17 @@ function initSearchPage(): void {
     return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`).join('');
   };
 
+  const resultRow = (entry: Entry, href: string, snippet: string, indicators: string, heading = entry.h) => `
+    <li class="sp-item">
+      <a class="sp-item-link" href="${esc(href)}">
+        <span class="sp-item-text">
+          <span class="kbar-title">${resultTitle(entry, heading)}</span>
+          ${snippet}
+        </span>
+        ${resultMeta(entry, indicators)}
+      </a>
+    </li>`;
+
   let pageResultsMessage: SearchMessage | null = null;
   const paintPageMessage = () => {
     setSearchMessage(spMessage, pageResultsMessage ?? modelProgressMessage());
@@ -1875,7 +1961,39 @@ function initSearchPage(): void {
     showResultsMessage(message);
     spStatus.textContent = '';
     spResults.innerHTML = '';
-    spView.hidden = true;
+    spPagination.hidden = true;
+  };
+
+  let paginationHTML = '';
+  const paintPagination = (total: number) => {
+    spPagination.hidden = total <= 1;
+    if (spPagination.hidden) return;
+    const numbers = resultPageNumbers(resultPage, total);
+    const html = numbers.map((page, i) => {
+      const gap = i > 0 && page - numbers[i - 1] > 1 ? '<span aria-hidden="true">…</span>' : '';
+      const label = page === 1 ? 'First result page' : page === total ? 'Last result page' : `Result page ${page}`;
+      return `${gap}<button type="button" class="kbar-mode" data-page="${page}" aria-label="${label}"${page === resultPage ? ' aria-current="page"' : ''}>${page}</button>`;
+    }).join('');
+    if (html !== paginationHTML) {
+      spPagination.innerHTML = html;
+      paginationHTML = html;
+    }
+  };
+
+  const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
+    const total = rows.length;
+    const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
+    if (resultPage > pageCount) {
+      resultPage = pageCount;
+      syncUrl(spInput.value);
+    }
+    const start = (resultPage - 1) * RESULTS_PER_PAGE;
+    const end = Math.min(total, start + RESULTS_PER_PAGE);
+    const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
+    const count = pageCount > 1 ? `${range} / ${total}` : String(total);
+    spStatus.textContent = `${count} ${unit}${total === 1 ? '' : 's'}`;
+    paintPagination(pageCount);
+    return rows.slice(start, end);
   };
 
   const paint = () => {
@@ -1893,11 +2011,18 @@ function initSearchPage(): void {
       : typed.trim();
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
+    const grouped = groupedByMode[searchMode];
+    const context = JSON.stringify([text, scopes, tags, searchMode, grouped, sortOrder?.key,
+      searchMode === 'grep' ? grepOpts : null]);
+    if (resultContext !== null && resultContext !== context) resultPage = 1;
+    resultContext = context;
+    for (const button of viewButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.view === (grouped ? 'grouped' : 'flat')));
+    }
     syncUrl(typed);
 
     // ── grep mode: literal/regex matching over the original text ──
     if (searchMode === 'grep') {
-      spView.hidden = true;
       if (!text) {
         clearResults(null);
         paintFacets(filteredPool().map((entry) => ({ entry })));
@@ -1909,41 +2034,45 @@ function initSearchPage(): void {
         paintFacets([]);
         return;
       }
-      const hits = patternHits(filteredPool(), re, 100);
+      const hits = patternHits(filteredPool(), re);
       paintFacets(hits);
       if (hits.length === 0) {
         clearResults(completingFilter ? null : noResults(text));
         return;
       }
       showResultsMessage(null);
-      const total = hits.reduce((a, h) => a + h.count, 0);
-      spStatus.textContent = `${formatMatchCount(total)} in ${hits.length} section${
-        hits.length === 1 ? '' : 's'
-      }`;
-      spResults.innerHTML = hits
+      let rows = hits;
+      if (grouped) {
+        const pages = new Map<string, { entry: Entry; count: number }>();
+        for (const { entry, count } of hits) {
+          const url = entry.u.split('#')[0];
+          const page = pages.get(url);
+          // Hits are ranked by count, so the first passage is the best excerpt.
+          if (page) page.count += count;
+          else pages.set(url, { entry, count });
+        }
+        rows = [...pages.values()].sort((a, b) => b.count - a.count);
+      }
+      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result');
+      spResults.innerHTML = shown
         .map(
-          (h) => `
-          <li class="sp-item sp-grep">
-            <a href="${esc(h.entry.u)}">
-              <span class="kbar-title">${esc(h.entry.t)}${
-                h.entry.h ? `<span class="kbar-crumb"> › ${esc(h.entry.h)}</span>` : ''
-              }</span>
-              ${excerptHTML(h.entry.o, [re], 4)}
-            </a>
-            <span class="sp-count">${formatMatchCount(h.count)}</span>
-          </li>`
+          ({ entry, count }) => resultRow(
+            entry,
+            entry.u,
+            excerptHTML(patternText(entry), [re], 4),
+            `<span class="sp-count">${formatMatchCount(count)}</span>`,
+            grouped ? null : entry.h
+          )
         )
         .join('');
       return;
     }
 
     // ── smart / keyword modes ──
-    const limit = !text && grouped ? index.entries.length : 50;
-    const results = smartResults('page', text, scopes, tags, limit)
+    const results = smartResults('page', text, scopes, tags, index.entries.length)
       .filter((r) => r.conf === null || r.conf > 0.01);
     const qTerms = terms(text);
     const regexes = termRegexes(qTerms);
-    spView.hidden = results.length === 0;
     paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
     const message = semanticMessage(results, text);
     if (message?.kind === 'empty' || message?.kind === 'loading') {
@@ -1952,57 +2081,45 @@ function initSearchPage(): void {
     }
     showResultsMessage(completingFilter && message?.kind === 'weak' ? null : message);
 
-    const itemHTML = (r: Result, pct: number | null) => `
-      <li class="sp-item">
-        <a href="${esc(r.entry.u)}">
-          <span class="kbar-title">${esc(r.entry.t)}${
-            r.entry.h ? `<span class="kbar-crumb"> › ${esc(r.entry.h)}</span>` : ''
-          }</span>
-          ${text ? excerptHTML(r.entry.o, regexes, 2) : `<span class="sp-line">${esc(r.entry.s)}…</span>`}
-        </a>
-        ${matchIndicator(pct)}
-      </li>`;
+    const snippet = (entry: Entry) =>
+      text ? excerptHTML(entry.o, regexes, 2) : `<span class="sp-line">${esc(entry.s)}…</span>`;
 
     if (!grouped) {
-      const shown = resultShares(results, (r) => r.conf);
-      spStatus.textContent = `${shown.length} result${shown.length === 1 ? '' : 's'}`;
-      spResults.innerHTML = shown.map(({ row, pct }) => itemHTML(row, pct)).join('');
+      const shown = resultSlice(sortResults(results, ({ entry }) => entry), 'result');
+      spResults.innerHTML = resultShares(shown, ({ conf }) => conf, false).map(({ row: { entry }, pct }) =>
+        resultRow(entry, entry.u, snippet(entry), matchIndicator(pct))
+      ).join('');
       return;
     }
-    const groups = new Map<string, { best: Result; n: number }>();
+    const groups = new Map<string, Result>();
     results.forEach((r) => {
       const doc = r.entry.u.split('#')[0];
-      const g = groups.get(doc);
-      if (g) g.n++;
-      else groups.set(doc, { best: r, n: 1 });
+      if (!groups.has(doc)) groups.set(doc, r);
     });
     // The first matching section is already the best-ranked one for its article.
-    const shown = resultShares([...groups], ([, group]) => group.best.conf);
-    const matches = shown.reduce((a, { row: [, g] }) => a + g.n, 0);
-    const label = text ? 'article' : 'page';
-    spStatus.textContent =
-      `${shown.length} ${label}${shown.length === 1 ? '' : 's'}` +
-      (text && matches > shown.length ? ` · ${matches} matches` : '');
-    spResults.innerHTML = shown
+    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page');
+    spResults.innerHTML = resultShares(shown, ([, result]) => result.conf, false)
       .map(
-        ({ row: [doc, g], pct }) => `
-        <li class="sp-item">
-          <a href="${esc(text ? g.best.entry.u : doc)}">
-            <span class="kbar-title">${esc(g.best.entry.t)}</span>
-            ${
-              text
-                ? excerptHTML(g.best.entry.o, regexes, 2)
-                : `<span class="sp-line">${esc(g.best.entry.s)}…</span>`
-            }
-          </a>
-          ${g.n > 1 && text ? `<span class="sp-count">${formatMatchCount(g.n)}</span>` : ''}
-          ${matchIndicator(pct)}
-        </li>`
+        ({ row: [doc, { entry }], pct }) => resultRow(
+          entry,
+          text ? entry.u : doc,
+          snippet(entry),
+          matchIndicator(pct),
+          null
+        )
       )
       .join('');
   };
 
   let debounce: ReturnType<typeof setTimeout>;
+  spPagination.addEventListener('click', (e) => {
+    const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-page]');
+    if (!button || button.getAttribute('aria-current') === 'page') return;
+    resultPage = Number(button.dataset.page);
+    paint();
+    spResults.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
+    spResultsBar.scrollIntoView({ block: 'start' });
+  });
   spChips.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('[data-chip]') as HTMLElement | null;
     if (btn) {
@@ -2031,14 +2148,14 @@ function initSearchPage(): void {
     paintChips();
     paint();
   });
-  spView.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest('[data-view]') as HTMLElement | null;
-    if (!btn) return;
-    grouped = btn.dataset.view === 'grouped';
-    spView.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b === btn);
-      b.setAttribute('aria-pressed', String(b === btn));
+  for (const button of viewButtons) {
+    button.addEventListener('click', () => {
+      groupedByMode[searchMode] = button.dataset.view === 'grouped';
+      paint();
     });
+  }
+  wireSortControls(sortControls, sortOrder, (order) => {
+    sortOrder = order;
     paint();
   });
   spModes.innerHTML = modeBarHTML();
@@ -2121,7 +2238,7 @@ function initSearchPage(): void {
   pageMessageRepaint = paintPageMessage;
   paint();
   void loadIndex().then(paint);
-  spInput.focus();
+  if (!compactSearchUI.matches) spInput.focus({ preventScroll: true });
 }
 initSearchPage();
 

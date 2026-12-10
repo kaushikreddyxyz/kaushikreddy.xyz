@@ -1,0 +1,21 @@
+---
+interface Props {
+  defaultOrder?: "newest";
+  resetLabel?: "Default" | "Relevance";
+}
+
+const { defaultOrder, resetLabel } = Astro.props;
+---
+
+<span class="sort-controls" data-sort-controls data-sort-default={defaultOrder} role="group" aria-label="Sort by">
+  {resetLabel && <button type="button" class="kbar-mode" data-sort-reset aria-pressed="true">{resetLabel}</button>}
+  <button type="button" class="kbar-mode" value="date" aria-pressed={defaultOrder === "newest"}>Date <span class="sort-arrow" aria-hidden="true"></span></button>
+  <button type="button" class="kbar-mode" value="title" aria-pressed="false">Title <span class="sort-arrow" aria-hidden="true"></span></button>
+  <button type="button" class="kbar-mode" value="length" aria-pressed="false">Length <span class="sort-arrow" aria-hidden="true"></span></button>
+  <span class="visually-hidden" data-sort-status role="status"></span>
+</span>
+
+<script>
+  import { initSortableMenus } from "../scripts/sort-controls";
+  initSortableMenus();
+</script>

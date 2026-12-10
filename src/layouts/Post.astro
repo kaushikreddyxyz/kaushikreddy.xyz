@@ -74,7 +74,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
         </div>
       )}
     </header>
-    <div class="post-content" data-sidebar-compression={String(sidebarCompression)}>
+    <div class="post-content" data-word-count={wordCount || undefined} data-sidebar-compression={String(sidebarCompression)}>
       <slot />
     </div>
     {alsoLinks.length > 0 && (
@@ -100,6 +100,13 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
     if (text.split('\n').length >= 30) {
       pre.classList.add('long-code');
     }
+  });
+
+  document.querySelectorAll('.post-content table').forEach((table) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'table-scroll';
+    table.before(wrapper);
+    wrapper.append(table);
   });
 
   const vhThreshold = window.innerHeight * 0.75;

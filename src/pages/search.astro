@@ -1,4 +1,5 @@
 ---
+import SortControls from "../components/SortControls.astro";
 import Base from "../layouts/Base.astro";
 ---
 
@@ -12,6 +13,8 @@ import Base from "../layouts/Base.astro";
         id="sp-input"
         type="text"
         autocomplete="off"
+        autocapitalize="none"
+        enterkeyhint="search"
         spellcheck="false"
         placeholder="Search, or filter with @ or #"
         aria-label="Search"
@@ -19,19 +22,21 @@ import Base from "../layouts/Base.astro";
     </div>
     <div id="sp-modes"></div>
     <p class="search-message" id="sp-message" role="status" hidden></p>
-    <p class="sp-status">
-      <span id="sp-status" role="status"></span>
-      <span class="sp-controls">
-        <span class="sp-view" id="sp-view" hidden>
-          <button type="button" data-view="grouped" class="active" aria-pressed="true">Grouped</button>
-          <button type="button" data-view="flat" aria-pressed="false">Flat</button>
-        </span>
-      </span>
-    </p>
     <div class="sp-layout">
       <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
       <div class="sp-main">
+        <div class="sp-results-bar" id="sp-results-bar">
+          <span class="sp-results-summary">
+            <span class="sp-status" id="sp-status" role="status"></span>
+            <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
+              <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
+              <button type="button" data-view="flat" aria-pressed="false">Flat</button>
+            </span>
+          </span>
+          <SortControls resetLabel="Relevance" />
+        </div>
         <ul class="sp-results" id="sp-results"></ul>
+        <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>
       </div>
     </div>
   </section>

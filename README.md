@@ -15,7 +15,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   filter. In the palette, type `/` to browse commands and
   press Esc to return to search. Use **Full search** in the palette to keep your
   query, filters, and matching options on the full page. Switch to **Pattern**
-  for literal, case-sensitive, whole-word, or regex matching.
+  for literal, case-sensitive, whole-word, or regex matching. On the full
+  search page, choose Grouped or Flat and sort by relevance, date, title, or
+  length. Result lists paginate at 100 rows.
 
 ## Run Locally
 
@@ -31,7 +33,8 @@ For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
 `?prose=light` to compare body text at its natural proportions.
 
 Menu lists use straight dividers and a left accent on hover or focus. Palette
-rows and search filters use filled highlights.
+rows and search filters use filled highlights. Blog, Notes, Research, and tag
+menus can be sorted by date, title, or length.
 
 Build:
 
