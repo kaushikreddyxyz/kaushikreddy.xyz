@@ -123,8 +123,13 @@ Sentence with a note.[^my-note]
 
 On wide screens, hovering or focusing a reference or its margin note highlights
 the pair. Click the reference or the note number to copy its link. The note
-text is selectable. On narrow screens, references jump to endnotes. Each
-numbered chip at the end of a note returns to the corresponding occurrence.
+text is selectable. On narrow screens, references jump to endnotes. Click
+the numbered chip at the start of an endnote or click its text to return
+to the reference. Links inside the note open their own destinations.
+
+Each citation gets its own number, even if it uses the same Markdown footnote
+label again. Immediately consecutive citations of the same label use *Ibid.*
+for the later note. A repeat after another citation shows the full note again.
 
 ### Figures with Caption + Alignment + Dimensions
 

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('hover and focus pair each margin note with its own reference', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/blog/stress-test/');
-  const repeated = page.locator('a[data-footnote-ref][href="#user-content-fn-reused"]');
+  const repeated = page.locator('a[data-footnote-ref][id^="user-content-fnref-reused"]');
   const marker = repeated.nth(1);
   await expect(marker).toHaveAttribute('aria-details', /.+/);
   const note = page.locator('#' + await marker.getAttribute('aria-details'));
@@ -39,7 +39,25 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(note).not.toHaveAttribute('data-note-active', '');
 });
 
-test('phone footnotes retain native marker and backlink navigation', async ({ page }) => {
+test.describe('with JavaScript disabled', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the leading numbered chip returns to the marker with the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 812 });
+    await page.goto('/blog/localizing-factual-recall/');
+    const marker = page.locator('a[data-footnote-ref]').first();
+    const target = await marker.getAttribute('href');
+    const back = '#' + await marker.getAttribute('id');
+    await marker.click();
+    await expect(page).toHaveURL(url => url.hash === target);
+    const chip = page.locator(target + ' > a:first-child[data-footnote-backref]');
+    await expect(chip).toHaveText(await marker.innerText());
+    await chip.press('Enter');
+    await expect(page).toHaveURL(url => url.hash === back);
+  });
+});
+
+test('clicking an endnote returns to its marker and double-clicking selects text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 812 });
   await page.goto('/blog/localizing-factual-recall/');
   const marker = page.locator('a[data-footnote-ref]').first();
@@ -48,10 +66,17 @@ test('phone footnotes retain native marker and backlink navigation', async ({ pa
   await expect(page.locator('.sidenote').first()).toBeHidden();
   await marker.click();
   await expect(page).toHaveURL(url => url.hash === target);
-  const link = page.locator(target).locator('a[data-footnote-backref]').first();
-  await expect(link).toHaveText(await marker.innerText());
-  await link.click();
+  const word = page.locator(target).getByText('Circuits', { exact: true });
+  await page.clock.install();
+  await word.dblclick();
+  await page.clock.fastForward(1000);
+  await expect(page).toHaveURL(url => url.hash === target);
+  expect(await page.evaluate(() => window.getSelection().toString().trim())).toBe('Circuits');
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.locator(target + ' .footnote-body').click();
+  await page.clock.fastForward(1000);
   await expect(page).toHaveURL(url => url.hash === back);
+  await expect(marker).toBeFocused();
 });
 
 test('the marker and sidenote number copy the reference link while the body stays selectable', async ({ page }) => {
@@ -75,16 +100,31 @@ test('the marker and sidenote number copy the reference link while the body stay
   expect(await page.evaluate(() => window.copiedNoteLinks)).toEqual([url, url]);
 });
 
-test('reused footnotes have a numbered backlink for each occurrence', async ({ page }) => {
+test('each citation has its own number and returns to its own occurrence', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 812 });
   await page.goto('/blog/stress-test/');
-  const note = page.locator('#user-content-fn-reused');
-  const marker = page.locator('a[data-footnote-ref][href="#user-content-fn-reused"]').nth(1);
-  const number = await marker.innerText();
-  const markerId = await marker.getAttribute('id');
-  const links = note.locator('a[data-footnote-backref]');
-  await expect(links.first()).toHaveText(number);
-  await expect(links.nth(1)).toHaveText(number + '.2');
-  await links.nth(1).click();
-  await expect(page).toHaveURL(url => url.hash === '#' + markerId);
+  const markers = page.locator('sup > a[data-footnote-ref]');
+  const numbers = await markers.allTextContents();
+  expect(numbers).toEqual(numbers.map((_, i) => String(i + 1)));
+  await expect(page.locator('[data-footnotes] > ol > li')).toHaveCount(numbers.length);
+  const occurrences = page.locator('a[data-footnote-ref][id^="user-content-fnref-reused"]');
+  const ids = await occurrences.evaluateAll(links => links.map(link => link.hash));
+  expect(new Set(ids).size).toBe(ids.length);
+  const firstBody = await page.locator(ids[0] + ' .footnote-body').innerText();
+  await expect(page.locator(ids[1] + ' .footnote-body')).toHaveText('Ibid.');
+  await expect(page.locator(ids[2] + ' .footnote-body')).toHaveText(firstBody);
+  const chip = page.locator(ids[1] + ' > a[data-footnote-backref]');
+  await expect(chip).toHaveText(await occurrences.nth(1).innerText());
+  await chip.click();
+  await expect(page).toHaveURL(url => url.hash === '#user-content-fnref-reused-2');
+});
+
+test('embedded links in endnotes keep their own destination', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 812 });
+  await page.route('https://example.com/**', route => route.fulfill({ body: 'Linked page' }));
+  await page.goto('/blog/stress-test/#user-content-fn-dense-link');
+  const link = page.locator('#user-content-fn-dense-link .footnote-body a').first();
+  const href = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL(href);
 });

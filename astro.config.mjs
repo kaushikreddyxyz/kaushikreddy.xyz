@@ -3,6 +3,7 @@ import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import rehypeContentImages from "./scripts/rehype-content-images.mjs";
 import rehypeOutlineStart from "./scripts/rehype-outline-start.mjs";
+import rehypeFootnotes from "./scripts/rehype-footnotes.mjs";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -60,14 +61,9 @@ export default defineConfig({
 
   markdown: {
     smartypants: true,
-    remarkRehype: {
-      footnoteBackContent(index, occurrence) {
-        return occurrence === 1 ? String(index + 1) : `${index + 1}.${occurrence}`;
-      },
-    },
     remarkPlugins: [remarkGfm, remarkMath, remarkEmDash, remarkPlainEmails],
     // Parse authored HTML figures too, so their images get the same defaults as Markdown images.
-    rehypePlugins: [rehypeKatex, rehypeRaw, rehypeContentImages, rehypeOutlineStart],
+    rehypePlugins: [rehypeKatex, rehypeRaw, rehypeContentImages, rehypeFootnotes, rehypeOutlineStart],
     syntaxHighlight: "shiki",
     shikiConfig: {
       themes: {

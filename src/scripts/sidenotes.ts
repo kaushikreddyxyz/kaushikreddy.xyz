@@ -1,5 +1,34 @@
 import { copySectionLink } from './anchors';
 
+function enableEndnoteReturns(section: HTMLElement): void {
+  let pending = 0;
+  let pointerType = '';
+  const cancel = () => window.clearTimeout(pending);
+  document.addEventListener('pointerdown', event => {
+    cancel();
+    pointerType = event.pointerType;
+  }, true);
+  document.addEventListener('keydown', cancel, true);
+  section.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.detail > 1 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (!(target instanceof Element) ||
+        target.closest('a, button, input, select, textarea, label, summary, audio, video, [contenteditable], [role="button"], [role="link"]')) return;
+
+    const row = target.closest('.footnote-body')?.parentElement ?? target;
+    const link = row.querySelector<HTMLAnchorElement>(':scope > a[data-footnote-backref]');
+    if (!link || !window.getSelection()?.isCollapsed) return;
+    const follow = () => {
+      if (window.getSelection()?.isCollapsed) link.click();
+    };
+    // Leave time for a second mouse click to select a word. Taps and the
+    // numbered anchor itself return immediately.
+    if (pointerType === 'touch') follow();
+    else pending = window.setTimeout(follow, 450);
+  });
+}
+
 function linkHighlight(ref: HTMLAnchorElement, note: HTMLElement): void {
   let hovered = false;
   const mark = (active: boolean) => {
@@ -28,10 +57,13 @@ function initSidenotes(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
 
-  const footnotesSection = content.querySelector(
+  const footnotesSection = content.querySelector<HTMLElement>(
     'section[data-footnotes], section.footnotes'
   );
   if (!footnotesSection) return;
+  enableEndnoteReturns(footnotesSection);
+  // A citation inside another endnote must remain a visible return target.
+  if (footnotesSection.querySelector('a[data-footnote-ref]')) return;
 
   const refs = Array.from(
     content.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]')
@@ -49,10 +81,9 @@ function initSidenotes(): void {
     const footnote = document.getElementById(href.slice(1));
     if (!footnote) return;
 
-    const clone = footnote.cloneNode(true) as HTMLElement;
-    clone
-      .querySelectorAll('a[data-footnote-backref]')
-      .forEach((el) => el.remove());
+    const body = footnote.querySelector(':scope > .footnote-body');
+    if (!body) return;
+    const clone = body.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 
     const aside = document.createElement('aside');
