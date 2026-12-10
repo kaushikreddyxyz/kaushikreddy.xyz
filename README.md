@@ -30,8 +30,8 @@ For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
 `PPFragment-GlareVariable.ttf` into `public/fonts/`. Add `?prose=airy` or
 `?prose=light` to compare body text at its natural proportions.
 
-Open any page with `?highlight=bar` to try bar-only menu highlights. The
-variant follows navigation in that tab. Use `?highlight=fill` to switch back.
+Menu lists use straight dividers and a left accent on hover or focus. Palette
+rows and search filters use filled highlights.
 
 Build:
 

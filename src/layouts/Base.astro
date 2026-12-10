@@ -24,19 +24,10 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script is:inline>
-      const previewParams = new URLSearchParams(location.search);
-      const prosePreview = previewParams.get("prose");
+      const prosePreview = new URLSearchParams(location.search).get("prose");
       if (prosePreview === "light" || prosePreview === "airy") {
         document.documentElement.dataset.prosePreview = prosePreview;
       }
-      const highlight = previewParams.get("highlight");
-      let barOnly = highlight === "bar";
-      try {
-        if (highlight === "bar") sessionStorage.setItem("menu-highlight", "bar");
-        else if (highlight === "fill") sessionStorage.removeItem("menu-highlight");
-        else barOnly = sessionStorage.getItem("menu-highlight") === "bar";
-      } catch {}
-      if (barOnly) document.documentElement.dataset.menuHighlight = "bar";
     </script>
     <meta name="description" content={description} />
     <link

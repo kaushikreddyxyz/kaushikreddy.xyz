@@ -10,6 +10,7 @@
   --border: #e7e7e7;
   --code-bg: #eef4f1;
   --highlight-strength: 16%;
+  --highlight-rule-width: 3px;
   --ruled-highlight: color-mix(in srgb, var(--accent) var(--highlight-strength), var(--bg));
   --sans: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
   --font: var(--sans);
@@ -27,10 +28,6 @@
   --radius-small: 0.4rem;
   --radius-medium: 0.7rem;
   --radius-large: 1.15rem;
-}
-
-:root[data-menu-highlight="bar"] {
-  --menu-highlight: transparent;
 }
 
 /* ── Reset ── */
@@ -1618,16 +1615,6 @@ a:hover {
 .kbar-more {
   font-size: 0.85rem;
   color: var(--accent);
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  margin-top: 0.3rem;
-  padding-top: 0.55rem;
-}
-
-.kbar-more + .kbar-more {
-  border-top: none;
-  margin-top: 0;
-  padding-top: 0.45rem;
 }
 
 .kbar-more-arrow {
@@ -1776,9 +1763,6 @@ a:hover {
 }
 
 .kbar-goto {
-  border-top: none;
-  margin-top: 0;
-  padding-top: 0.55rem;
   font-weight: 500;
 }
 
@@ -1836,15 +1820,26 @@ a:hover {
 .sp-item,
 .blog-entry-link,
 .tag-cloud-item {
-  border-inline-start: 3px solid transparent;
+  border-inline-start: var(--highlight-rule-width) solid transparent;
 }
 
-/* One ruled highlight for blockquotes, chips, and highlighted rows. */
-.ruled-highlight,
-.post-content blockquote {
-  --menu-highlight: var(--ruled-highlight);
+/* Divided rows use the bar alone. The divider runs across the reserved bar space. */
+:is(.sp-item, .blog-entry-link, .tag-cloud-item) {
+  --selection-fill: transparent;
+  position: relative;
 }
 
+:is(.sp-item, .blog-entry-link, .tag-cloud-item)::after {
+  content: "";
+  position: absolute;
+  inset-inline: calc(-1 * var(--highlight-rule-width)) 0;
+  inset-block-end: 0;
+  block-size: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+/* Undivided rows and ruled content use a fill with the bar. */
 .ruled-highlight,
 .post-content blockquote,
 .kbar-item.active,
@@ -1852,9 +1847,9 @@ a:hover {
 .sp-item:is(:hover, :focus-within),
 .blog-entry-link:is(:hover, :focus-visible),
 .tag-cloud-item:is(:hover, :focus-visible) {
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: var(--highlight-rule-width) solid var(--accent);
   border-radius: 0;
-  background: var(--menu-highlight, var(--ruled-highlight));
+  background-color: var(--selection-fill, var(--ruled-highlight));
 }
 
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible) {
@@ -2006,7 +2001,6 @@ a:hover {
   align-items: baseline;
   gap: 1rem;
   padding: 0.7rem 0.55rem;
-  border-bottom: 1px solid var(--border);
 }
 
 .sp-item a {
