@@ -1,5 +1,31 @@
 import { expect, test } from '@playwright/test';
 
+test('a long H5 opens its full outline path and wraps within its highlight', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  const slug = 'how-sample-size-changes-the-weight-of-the-prior-in-the-posterior-mean';
+  await page.goto('/blog/stress-test/#' + slug);
+  const nav = page.getByRole('navigation', { name: 'On this page' });
+  await nav.locator('summary').click();
+  const active = nav.locator('[aria-current="location"]');
+  await expect(active).toHaveAttribute('href', '#' + slug);
+  await expect(nav.getByRole('button', { expanded: true })).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  const box = await active.evaluate(link => {
+    const row = link.closest('.outline-row').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(link);
+    const text = range.getBoundingClientRect();
+    return {
+      lines: range.getClientRects().length,
+      fits: text.left >= row.left && text.right <= row.right,
+      centerOffset: (text.top + text.bottom - row.top - row.bottom) / 2,
+    };
+  });
+  expect(box.lines).toBeGreaterThan(1);
+  expect(box.fits).toBe(true);
+  expect(Math.abs(box.centerOffset)).toBeLessThan(2);
+});
+
 test('a deep link opens its branch and a reader can explore another branch', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/blog/localizing-factual-recall/#the-key-value-interpretation');

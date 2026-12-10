@@ -43,6 +43,10 @@ def posterior(mu0: float, sigma0: float, xbar: float, sigma: float, n: int) -> G
 print(posterior(0.0, 1.0, 0.18, 0.55, 60))
 ```
 
+##### How sample size changes the weight of the prior in the posterior mean
+
+If the sample mean stays at 0.18, increasing the sample from one observation to 60 pulls the posterior mean closer to 0.18. Each observation adds precision while the prior’s precision stays fixed.
+
 ## Display Math
 
 Display equations should center cleanly and not interfere with the sidenote rail:

@@ -648,17 +648,13 @@ a:hover {
   color: var(--prose);
 }
 
-.post-content h2,
-.post-content h3,
-.post-content h4 {
+.post-content :is(h2, h3, h4, h5, h6) {
   margin-bottom: 0.7rem;
   letter-spacing: 0;
   line-height: 1.25;
   color: var(--text);
-}
-
-.post-content :is(h2, h3, h4, h5, h6) {
   font-weight: var(--subheading-weight, 400);
+  overflow-wrap: anywhere;
 }
 
 /* Size carries the hierarchy. */
@@ -675,6 +671,16 @@ a:hover {
 .post-content h4 {
   font-size: 1.18rem;
   margin-top: 2rem;
+}
+
+.post-content h5 {
+  font-size: 1.1rem;
+  margin-top: 1.7rem;
+}
+
+.post-content h6 {
+  font-size: 1rem;
+  margin-top: 1.5rem;
 }
 
 .post-content p {
@@ -1229,10 +1235,11 @@ a:hover {
 
 .outline-row {
   display: flex;
-  align-items: flex-start;
   border-inline-start: var(--highlight-rule-width) solid transparent;
 }
 .outline-row a {
+  display: grid;
+  align-content: center;
   flex: 1;
   min-width: 0;
   padding: 0.35rem 0.5rem;
@@ -3116,7 +3123,6 @@ a:hover {
     font-size: 1.7rem;
   }
 
-  .post-content :is(h2, h3, h4),
   .blog-entry h2 {
     overflow-wrap: anywhere;
   }
