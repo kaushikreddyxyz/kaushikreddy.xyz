@@ -16,7 +16,7 @@ const FACES: Face[] = [
   { name: 'Sentient', stack: '"Sentient", Georgia, serif', kind: 'serif' },
   { name: 'Erode', stack: '"Erode", Georgia, serif', kind: 'serif' },
   { name: 'Suisse Intl', stack: '"Suisse Intl", -apple-system, system-ui, sans-serif', kind: 'sans' },
-  { name: 'PP Fragment Sans', stack: '"PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif', kind: 'sans' },
+  { name: 'PP Fragment Sans', stack: '"PP Fragment Sans", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'General Sans', stack: '"General Sans", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'Switzer', stack: '"Switzer", -apple-system, system-ui, sans-serif', kind: 'sans' },
   { name: 'Satoshi', stack: '"Satoshi", -apple-system, system-ui, sans-serif', kind: 'sans' },

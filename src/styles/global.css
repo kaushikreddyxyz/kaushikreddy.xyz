@@ -12,7 +12,7 @@
   --highlight-strength: 16%;
   --highlight-rule-width: 3px;
   --ruled-highlight: color-mix(in srgb, var(--accent) var(--highlight-strength), var(--bg));
-  --sans: "PP Fragment Sans", "Suisse Intl", -apple-system, system-ui, sans-serif;
+  --sans: "PP Fragment Sans", -apple-system, system-ui, sans-serif;
   --font: var(--sans);
   --prose-font: var(--sans);
   --text-stretch: 1.07;
