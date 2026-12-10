@@ -1807,7 +1807,7 @@ a:hover {
 .sp-facets p {
   font-size: 0.76rem;
   color: var(--muted);
-  margin: 1.1rem 0 0.35rem;
+  margin: 1.55rem 0 0.35rem;
   padding-inline-end: 0.4rem;
 }
 
@@ -1989,7 +1989,7 @@ a:hover {
   }
   .sp-facets p {
     width: 100%;
-    margin: 0.5rem 0 0.1rem;
+    margin: 0.85rem 0 0.1rem;
   }
   .sp-facet {
     width: auto;

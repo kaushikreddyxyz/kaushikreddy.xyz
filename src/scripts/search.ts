@@ -1246,7 +1246,7 @@ function paintActive(scroll = false): void {
 }
 
 interface SearchMessage {
-  kind: 'empty' | 'weak' | 'error' | 'loading' | 'notice';
+  kind: 'empty' | 'weak' | 'error' | 'loading';
   text: string;
 }
 
@@ -1888,10 +1888,7 @@ function initSearchPage(): void {
     if (searchMode === 'grep') {
       spView.hidden = true;
       if (!text) {
-        clearResults(completingFilter ? null : {
-          kind: 'notice',
-          text: 'Enter a word, phrase, or pattern to search.',
-        });
+        clearResults(null);
         paintFacets(filteredPool().map((entry) => ({ entry })));
         return;
       }
