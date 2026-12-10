@@ -8,7 +8,7 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
 - Hover-expand long sidenotes (desktop) with mobile footnote fallback
-- Expandable article outline that follows the current heading in the left margin. On smaller screens, open **On this page** to jump to a section.
+- Expandable article outline with reading progress along the divider beneath the article title. On smaller screens, tap the title to jump to a section.
 - Linked tag chips on articles open each tag’s page.
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for

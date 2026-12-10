@@ -1,10 +1,38 @@
 import { expect, test } from '@playwright/test';
 
+test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/blog/localizing-factual-recall/');
+  const nav = page.getByRole('navigation', { name: 'Article outline' });
+  const summary = nav.locator('summary');
+  const progress = nav.getByRole('progressbar', { name: 'Article reading progress' });
+  await expect(summary).toHaveText(await page.locator('.post-header h1').innerText());
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveJSProperty('value', 0);
+
+  const heading = page.locator('#rank-one-model-editing');
+  await heading.evaluate(el => el.scrollIntoView());
+  const value = () => progress.evaluate(el => el.value);
+  await expect.poll(value).toBeGreaterThan(0);
+  expect(await value()).toBeLessThan(100);
+  const headerBox = await summary.boundingBox();
+  const lineBox = await progress.boundingBox();
+  expect(Math.abs(headerBox.y + headerBox.height - lineBox.y - lineBox.height)).toBeLessThan(1);
+  expect((await heading.boundingBox()).y).toBeGreaterThan(headerBox.y + headerBox.height);
+  await summary.click();
+  await expect(nav.locator('details')).toHaveAttribute('open', '');
+  await expect(progress).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(progress).toHaveJSProperty('value', 100);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(progress).toHaveJSProperty('value', 0);
+});
+
 test('a long H5 opens its full outline path and wraps within its highlight', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   const slug = 'how-sample-size-changes-the-weight-of-the-prior-in-the-posterior-mean';
   await page.goto('/blog/stress-test/#' + slug);
-  const nav = page.getByRole('navigation', { name: 'On this page' });
+  const nav = page.getByRole('navigation', { name: 'Article outline' });
   await nav.locator('summary').click();
   const active = nav.locator('[aria-current="location"]');
   await expect(active).toHaveAttribute('href', '#' + slug);
@@ -29,7 +57,7 @@ test('a long H5 opens its full outline path and wraps within its highlight', asy
 test('a deep link opens its branch and a reader can explore another branch', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/blog/localizing-factual-recall/#the-key-value-interpretation');
-  const outline = page.getByRole('navigation', { name: 'On this page' });
+  const outline = page.getByRole('navigation', { name: 'Article outline' });
   const current = outline.locator('[aria-current="location"]');
   await expect(current).toHaveText('The key-value interpretation');
   const questions = outline.getByRole('button', { name: 'Subsections of Open Questions' });
@@ -48,7 +76,7 @@ test('a deep link opens its branch and a reader can explore another branch', asy
 test('the phone outline opens at the current heading on the stress-test page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 812 });
   await page.goto('/blog/stress-test/#odd-sizes');
-  const nav = page.getByRole('navigation', { name: 'On this page' });
+  const nav = page.getByRole('navigation', { name: 'Article outline' });
   const current = nav.locator('[aria-current="location"]');
   const headings = await page.locator('.post-content :is(h2,h3,h4,h5,h6)[id]').evaluateAll(nodes =>
     nodes.filter(node => !node.closest('[data-footnotes], .sidenote')).map(node => node.id)

@@ -2,6 +2,10 @@
 // stay the source of truth for direct links, history and keyboard navigation.
 function initOutline(nav: HTMLElement): void {
   const panel = nav.querySelector('details')!;
+  const summary = panel.querySelector('summary')!;
+  const progress = nav.querySelector('progress')!;
+  const article = nav.closest('article')!;
+  const content = article.querySelector<HTMLElement>('.post-content')!;
   const scrollArea = nav.querySelector<HTMLElement>('.outline-scroll')!;
   const links = [...nav.querySelectorAll<HTMLAnchorElement>('.outline-row a')];
   const sections = links.flatMap(link => {
@@ -60,7 +64,15 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function updateFromScroll(): void {
-    const threshold = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop) + 2;
+    const readingTop = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop);
+    const body = content.getBoundingClientRect();
+    // Start at the first line and finish when the last line enters the viewport.
+    const travel = body.height - (window.innerHeight - readingTop);
+    const fraction = travel > 0 ? (readingTop - body.top) / travel : Number(body.bottom <= window.innerHeight);
+    progress.value = 100 * Math.max(0, Math.min(1, fraction));
+    progress.hidden = false;
+
+    const threshold = readingTop + 2;
     let start = 0, end = sections.length;
     while (start < end) {
       const mid = Math.floor((start + end) / 2);
@@ -86,9 +98,14 @@ function initOutline(nav: HTMLElement): void {
     else scheduleUpdate();
   }
 
+  function measureHeader(): void {
+    article.style.setProperty('--outline-header-height', `${summary.getBoundingClientRect().height}px`);
+    scheduleUpdate();
+  }
+
   function setLayout(): void {
     panel.open = wide.matches;
-    scheduleUpdate();
+    measureHeader();
   }
   setLayout();
   followHash();
@@ -97,7 +114,8 @@ function initOutline(nav: HTMLElement): void {
   window.addEventListener('hashchange', followHash);
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', scheduleUpdate);
-  new ResizeObserver(scheduleUpdate).observe(nav.closest('article')!);
+  new ResizeObserver(measureHeader).observe(summary);
+  new ResizeObserver(scheduleUpdate).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 
   nav.addEventListener('click', event => {
@@ -109,7 +127,7 @@ function initOutline(nav: HTMLElement): void {
   nav.addEventListener('keydown', event => {
     if (event.key === 'Escape' && panel.open) {
       panel.open = false;
-      panel.querySelector('summary')!.focus({ preventScroll: true });
+      summary.focus({ preventScroll: true });
     }
   });
   document.addEventListener('pointerdown', event => {

@@ -83,11 +83,15 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       )}
     </header>
     {outline.length > 0 && (
-      <nav class="article-outline" aria-label="On this page">
+      <nav class="article-outline" aria-label="Article outline">
         <details>
-          <summary>On this page <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg></summary>
+          <summary>
+            <span>{title}</span>
+            <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
+          </summary>
           <div class="outline-scroll"><OutlineList headings={outline} /></div>
         </details>
+        <progress hidden aria-label="Article reading progress" value="0" max="100"></progress>
       </nav>
     )}
     <div class="post-content" data-word-count={wordCount || undefined}>

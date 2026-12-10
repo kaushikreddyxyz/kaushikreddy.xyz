@@ -1203,21 +1203,39 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   min-height: 40px;
-  padding-inline: 0.6rem;
+  padding: 0.35rem 0.6rem;
   border-block: 1px solid var(--border);
   cursor: pointer;
   list-style: none;
 }
 
 .article-outline summary::-webkit-details-marker { display: none; }
-.article-outline summary svg { rotate: 90deg; }
+.article-outline summary span { overflow-wrap: anywhere; }
+.article-outline summary svg { flex: none; rotate: 90deg; }
 .article-outline details[open] > summary svg { rotate: -90deg; }
+
+.article-outline progress {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(var(--outline-header-height) - 2px);
+  width: 100%;
+  height: 2px;
+  appearance: none;
+  pointer-events: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.article-outline progress::-webkit-progress-bar { background: transparent; }
+.article-outline progress::-webkit-progress-value { background: var(--accent); }
+.article-outline progress::-moz-progress-bar { background: var(--accent); }
 
 .outline-scroll {
   position: absolute;
   inset-inline: 0;
-  max-height: 50dvh;
+  max-height: min(50dvh, calc(100dvh - var(--chrome-h) - var(--outline-header-height, 40px)));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1292,14 +1310,14 @@ a:hover {
   }
   .outline-scroll {
     position: static;
-    max-height: calc(100dvh - var(--chrome-h) - 5rem);
+    max-height: calc(100dvh - var(--chrome-h) - var(--outline-header-height, 2.1rem) - 3rem);
     border-block-end: 0;
   }
 }
 
 @media (max-width: 65.999rem) {
   .post:has(> .article-outline) .post-content [id] {
-    scroll-margin-top: calc(var(--chrome-h) + 50px);
+    scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
 }
