@@ -69,7 +69,7 @@ textarea {
 :where(
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
-  .site-footer p, .footer-links > a, .home-nav > a,
+  .site-footer p, .footer-links > a,
   .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .back, .post-meta, .tags > span,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .sidebar-title, .sidebar-label, .post-alsoon-label,
@@ -377,29 +377,21 @@ a:hover {
   color: var(--muted);
 }
 
-.home-nav {
-  display: flex;
-  gap: 1.5rem;
-  font-size: 0.95rem;
+.home-bio h2 {
+  margin: 1.6rem 0 0.4rem;
+  font-size: 1.25rem;
+  font-weight: 400;
 }
 
-.home-nav a {
-  color: var(--accent);
-  text-decoration: none;
+.home-bio ul {
+  margin: 0;
+  padding-inline-start: 1.25em;
 }
 
 .nav-icon {
   display: inline-block;
   vertical-align: -0.12em;
   flex: none;
-}
-
-.home-nav .nav-icon {
-  opacity: 0.55;
-}
-
-.home-nav a:hover .nav-icon {
-  opacity: 1;
 }
 
 /* ── Standalone pages (now, …) ── */
@@ -669,7 +661,7 @@ a:hover {
 
 /* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
 :root:not([data-prose-preview]) :is(
-  .home-bio > p,
+  .home-bio > :is(p, ul),
   .blog-entry-link > p,
   .post-content > :where(p, ul, ol, dl),
   .post-content > blockquote > p,
@@ -3106,12 +3098,6 @@ a:hover {
     min-block-size: 40px;
   }
 
-  .home-nav a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    min-block-size: 36px;
-  }
 
   .post-header h1 {
     font-size: clamp(2.15rem, 8.5vw, 2.7rem);
