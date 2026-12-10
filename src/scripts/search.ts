@@ -549,7 +549,7 @@ function render(): void {
 
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
-      const shown = matchMessage?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf);
+      const shown = matchMessage?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf, true, (r) => r.relevanceWeight);
       shown.forEach(({ row: r, pct }) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(

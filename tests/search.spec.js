@@ -23,6 +23,7 @@ const entries = [
 test.beforeEach(async ({ page }) => {
   await page.route('**/search/index.json', (route) =>
     route.fulfill({ json: { dims: 1, entries } }));
+  await page.context().route('**/search/{vocab.json,m2v.bin}', route => route.fulfill({ status: 404 }));
 });
 
 test('articles load the search index when the palette opens', async ({ page }) => {
@@ -157,6 +158,40 @@ test('semantic grouping links to the best passage and flat results keep their re
   await expect(links.nth(0)).toHaveAttribute('href', note.u);
   await expect(links.nth(1)).toHaveAttribute('href', entries[1].u);
   await expect(links.nth(2)).toHaveAttribute('href', entries[0].u);
+});
+
+test('the embedding shortlist is reranked and the local tail keeps its order', async ({ page }) => {
+  const candidates = Array.from({ length: 34 }, (_, i) => ({
+    ...note, t: 'Passage ' + i, u: '/notes/passage-' + i + '/',
+    o: i === 33 ? 'A beacon.' : 'A related passage.',
+    v: Buffer.from([127 - i * 2, 0]).toString('base64'),
+  }));
+  await page.route('**/search/index.json', route => route.fulfill({
+    json: { dims: 2, calib: { lo: 0, hi: 1 }, entries: candidates },
+  }));
+  await page.context().route('**/search/vocab.json', route => route.fulfill({
+    json: { meta: { rows: 2, dims: 2 }, vocab: { beacon: 1 }, unkId: 0 },
+  }));
+  const weights = Buffer.from([0, 0, 127, 0, 0, 0, 128, 63, 0, 0, 128, 63]);
+  await page.context().route('**/search/m2v.bin', route => route.fulfill({ body: weights }));
+  const batches = [];
+  await page.route('**/api/rerank', async route => {
+    const { docs } = route.request().postDataJSON();
+    batches.push(docs);
+    await route.fulfill({ json: { scores: docs.map((_, i) => 0.6 + i / 100) } });
+  });
+
+  await page.goto('/search/?mode=semantic&q=beacon&view=flat');
+  const links = page.locator('#sp-results .sp-item-link');
+  await expect(links).toHaveCount(34);
+  await expect(links.first()).toHaveAttribute('href', candidates[29].u);
+  await expect(links.nth(29)).toHaveAttribute('href', candidates[0].u);
+  expect((await links.evaluateAll(elements => elements.map(link => link.getAttribute('href')))).slice(30))
+    .toEqual(candidates.slice(30).map(hit => hit.u));
+  expect(batches.map(docs => docs.map(doc => doc.split('\n')[0])))
+    .toEqual([candidates.slice(0, 30).map(hit => hit.t)]);
+  const percentages = await page.locator('#sp-results .ring-num').allTextContents();
+  expect(percentages.reduce((sum, value) => sum + Number.parseInt(value, 10), 0)).toBe(100);
 });
 
 test('Tab takes the hovered palette filter and Full search carries it to the page', async ({ page }) => {

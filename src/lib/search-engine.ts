@@ -1,18 +1,13 @@
-// Ranking is an upgrade-in-place ladder, best-effort at every rung:
-//   1. lexical — BM25-with-IDF (light stemming, phrase/title boosts)
-//      renders instantly the moment the small index arrives;
-//   2. cloud — /api/rerank (a bge-reranker-base cross-encoder on
-//      Workers AI) rescores the lexical top candidates ~200ms later and
-//      reorders the list in place;
-//   3. local — when the cloud stage is unavailable or lexical retrieval
-//      returns no candidates, the ~7.7MB int8 Model2Vec model gives us
-//      on-device semantic retrieval.
+// Show keyword matches while the browser worker retrieves by embeddings.
+// Workers AI reranks the first 30 candidates. The remainder stays in local order.
 
-import { collectFacetPages, terms, type SearchMode, type Result } from './search-matching';
-import { compareResults, hasOnlyRepeatedLetterRuns, SearchRanker, type SearchIndex, type Model } from './search-ranking';
+import { collectFacetPages, type SearchMode, type Result } from './search-matching';
+import { compareResults, SearchRanker, type SearchIndex } from './search-ranking';
+
+import type { ModelReply, ModelRequest } from './search-model.worker';
 
 type SearchSurface = 'palette' | 'page';
-type SearchUpdate = { kind: 'model' } | { kind: 'rerank'; surface: SearchSurface };
+type SearchUpdate = { kind: 'model' } | { kind: 'retrieval' | 'rerank'; surface: SearchSurface };
 const listeners = new Set<(event: SearchUpdate) => void>();
 
 export function onSearchUpdate(listener: (event: SearchUpdate) => void): () => void {
@@ -58,19 +53,21 @@ export function loadIndex(): Promise<void> {
 }
 
 let modelWorker: Worker | undefined;
+let nextQuery = 0;
+const retrieval: Partial<Record<SearchSurface, { key: string; id: number; hits?: Result[] }>> = {};
+
+function modelFailed(): void {
+  modelWorker?.terminate();
+  modelWorker = undefined;
+  modelState = 'failed';
+  notify({ kind: 'model' });
+}
 
 function getModelWorker(): Worker | undefined {
   if (modelWorker) return modelWorker;
   try {
     modelWorker = new Worker(new URL('./search-model.worker.ts', import.meta.url), { type: 'module' });
-    modelWorker.onerror = () => {
-      modelWorker?.terminate();
-      modelWorker = undefined;
-      if (modelState === 'loading') {
-        modelState = 'failed';
-        notify({ kind: 'model' });
-      }
-    };
+    modelWorker.onerror = modelFailed;
     return modelWorker;
   } catch {
     return undefined;
@@ -82,22 +79,29 @@ export function warmSearchModel(): void {
 }
 
 function loadModel(): void {
-  if (modelState !== 'idle') return;
+  if (modelState !== 'idle' || !index) return;
   const worker = getModelWorker();
   if (!worker) {
     modelState = 'failed';
     return;
   }
   modelState = 'loading';
-  worker.onmessage = ({ data }: MessageEvent<{ model: Model | null }>) => {
-    worker.terminate();
-    modelWorker = undefined;
-    const { model } = data;
-    modelState = model ? 'ready' : 'failed';
-    if (model && index) ranker = new SearchRanker(index, model);
-    notify({ kind: 'model' });
+  const entries = index.entries;
+  worker.onmessage = ({ data }: MessageEvent<ModelReply>) => {
+    if (data.kind === 'failed') return modelFailed();
+    if (data.kind === 'ready') {
+      modelState = 'ready';
+      notify({ kind: 'model' });
+      return;
+    }
+    for (const surface of ['palette', 'page'] as const) {
+      const request = retrieval[surface];
+      if (request?.id !== data.id) continue;
+      request.hits = data.hits.map(({ position, score, conf }) => ({ entry: entries[position], score, conf }));
+      notify({ kind: 'retrieval', surface });
+    }
   };
-  worker.postMessage('load');
+  worker.postMessage({ kind: 'load', index } satisfies ModelRequest);
 }
 
 // ── cloud rerank (Workers AI cross-encoder) ──
@@ -172,37 +176,55 @@ function scheduleRerank(surface: SearchSurface, key: string, text: string, cands
   controller.signal.addEventListener('abort', () => clearTimeout(delay), { once: true });
 }
 
-// Entry point for palette + /search page: lexical results now, upgraded
-// in place by whichever better ranker is available — cached cloud scores,
-// or the local semantic blend once the fallback model is ready.
 export function smartResults(
   surface: SearchSurface, text: string, scopes: string[], tags: string[], limit: number, mode: SearchMode
 ): Result[] {
   if (!ranker) return [];
-  const cloudable =
-    mode === 'smart' && cloudState === 'ok' && modelState !== 'ready' && !!text;
-  if (!cloudable) return ranker.search(text, scopes, tags, limit, mode);
-  const cands = ranker.search(text, scopes, tags, Math.max(limit, RERANK_DEPTH), mode);
-  if (!cands.length) {
-    // The cross-encoder can only rerank candidates. Try local retrieval
-    // for meaningful queries with no keyword match, without sending an empty request.
-    if (!saveData && !hasOnlyRepeatedLetterRuns(terms(text)) && ranker.search('', scopes, tags, 1, mode).length) {
-      loadModel();
-    }
-    return [];
+  if (mode !== 'smart' || !text) {
+    rerankRequests[surface]?.controller.abort();
+    delete rerankRequests[surface];
+    delete retrieval[surface];
+    return ranker.search(text, scopes, tags, limit, mode);
   }
+
+  const depth = Math.max(limit, RERANK_DEPTH);
+  if (!saveData) loadModel();
+  const queryKey = rerankKey(text, scopes, tags);
+  let cands: Result[];
+  if (modelState === 'ready' && modelWorker) {
+    const key = JSON.stringify([queryKey, depth]);
+    if (retrieval[surface]?.key !== key) {
+      const id = ++nextQuery;
+      retrieval[surface] = { key, id };
+      rerankRequests[surface]?.controller.abort();
+      delete rerankRequests[surface];
+      modelWorker.postMessage({ kind: 'rank', id, text, scopes, tags, limit: depth } satisfies ModelRequest);
+    }
+    const hits = retrieval[surface]?.hits;
+    if (!hits) return ranker.search(text, scopes, tags, limit, mode);
+    cands = hits;
+  } else {
+    cands = ranker.search(text, scopes, tags, depth, mode);
+  }
+  // Wait for the embedding shortlist so a query only sends one batch.
+  if (!cands.length || modelState === 'loading' || cloudState === 'failed') return cands.slice(0, limit);
+
   const head = cands.slice(0, RERANK_DEPTH);
   const tail = cands.slice(RERANK_DEPTH);
-  const key = rerankKey(text, scopes, tags);
+  const key = JSON.stringify([queryKey, head.map(hit => hit.entry.u)]);
   const request = rerankRequests[surface];
   if (request?.key !== key) scheduleRerank(surface, key, text, head);
   const scores = request?.key === key ? request.scores : undefined;
-  if (!scores) return cands.slice(0, limit); // lexical order until scores land
+  if (!scores) return cands.slice(0, limit); // local order until scores land
   // Cross-encoder sigmoids run conservative (a clearly-relevant pair can
   // score ~0.5): sqrt stretches them toward the cosine-confidence scale
   // the weak-match thresholds were calibrated for, without changing the order.
   const ranked = head
     .map((r, i) => ({ ...r, conf: Math.sqrt(scores[i]) }))
     .sort(compareResults);
-  return [...ranked, ...tail].slice(0, limit);
+  const results = [...ranked, ...tail].slice(0, limit);
+  if (modelState !== 'ready') return results;
+  // Cosine confidence and cloud relevance use different scales.
+  // Rank weights let the presentation normalize both stages together.
+  return results.map((hit, i) => ({ ...hit, relevanceWeight: 1 / (i + 1) }));
 }

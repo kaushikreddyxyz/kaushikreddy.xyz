@@ -18,6 +18,7 @@ export interface Result {
   entry: Entry;
   score: number;
   conf: number | null; // calibrated absolute confidence, null if lexical-only
+  relevanceWeight?: number; // display-only weight after combining local and cloud rankings
 }
 
 export type SearchMode = 'smart' | 'grep';

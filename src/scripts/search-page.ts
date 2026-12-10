@@ -228,7 +228,7 @@ export function initSearchPage() {
   });
   for (const element of [spResultsBar, spView, spOrders, spStatus, countMeasure]) countObserver.observe(element);
   onSearchUpdate((event) => {
-    if (event.kind === 'rerank') {
+    if (event.kind !== 'model') {
       if (event.surface === 'page') paint();
     } else if (modelState === 'ready' || modelState === 'failed') {
       paint();

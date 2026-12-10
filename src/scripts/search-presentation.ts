@@ -64,10 +64,14 @@ export function matchIndicator(pct: number | null): string {
 export function resultShares<T>(
   rows: T[],
   confidenceOf: (row: T) => number | null,
-  dropLowShares = true
+  dropLowShares = true,
+  weightOf?: (row: T) => number | undefined
 ): { row: T; pct: number | null }[] {
   const confidence = rows.map(confidenceOf);
-  const scored = confidence.filter((conf) => conf !== null);
+  const scored = rows.flatMap((row, i) => {
+    const conf = confidence[i];
+    return conf === null ? [] : [weightOf?.(row) ?? Math.exp(conf / 0.18)];
+  });
   const sharesBeforePruning = shares(scored);
   const kept = dropLowShares
     ? shares(scored.filter((_, index) => sharesBeforePruning[index] > 1))
@@ -91,11 +95,9 @@ export function resultShares<T>(
 // similarities: sharp when there's a clear winner, near-uniform when all
 // results are equally (ir)relevant. Largest-remainder rounding keeps the
 // sum at 100.
-function shares(confs: number[]): number[] {
-  const T = 0.18;
-  const exps = confs.map((c) => Math.exp(c / T));
-  const sum = exps.reduce((a, b) => a + b, 0) || 1;
-  const raw = exps.map((e) => (e / sum) * 100);
+function shares(weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map((weight) => (weight / sum) * 100);
   const floors = raw.map(Math.floor);
   let left = 100 - floors.reduce((a, b) => a + b, 0);
   const order = raw

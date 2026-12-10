@@ -115,7 +115,8 @@ const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: strin
 export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string, grouped: boolean, expanded: Set<string>): string {
   // Shares are relative to the sorted, paginated set. Pattern results carry
   // exact occurrence counts instead and never receive a relevance ring.
-  return resultShares(shown, hit => 'conf' in hit ? hit.conf : null, false)
+  return resultShares(shown, hit => 'conf' in hit ? hit.conf : null, false,
+    hit => 'conf' in hit ? hit.relevanceWeight : undefined)
     .map(({ row: hit, pct }, rowIndex) => {
       const entry = hit.entry;
       const href = grouped && !text ? entry.u.split('#')[0] : entry.u;

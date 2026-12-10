@@ -66,8 +66,11 @@ result formatting. Change full-page grouping and result eligibility in
 `search-page-results.ts`, which supplies both the displayed rows and the
 entries counted by the sidebar.
 
-The fallback model is cached by a Web Worker after initial page load, or when
-the search palette opens if that happens first. Data Saver skips this download.
+The Web Worker caches the embedding model after initial page load, or when
+the search palette opens if that happens first. Semantic search shows keyword
+matches while the worker ranks passages. Cloudflare reranks the worker's first
+30 candidates, and the remaining passages keep their local order. Data Saver
+skips the model download and uses the keyword shortlist for cloud reranking.
 When replacing either model asset, update the cache version in
 `src/lib/search-model.worker.ts`.
 
