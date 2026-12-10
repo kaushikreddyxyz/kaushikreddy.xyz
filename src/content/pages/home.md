@@ -21,8 +21,8 @@ social:
 
 ---
 
-I'm a Research Intern at Redwood Research working on technical AI safety to reduce catastrophic risks from superintelligent AI. Previously, I was a MATS 11.0 Scholar and a W26 fellow at LASR Labs researching mechanistic interpretability.
+I'm a Research Intern at Redwood Research, where I work on technical AI safety to reduce the risk of catastrophically bad outcomes from superintelligent AI. Previously, I was a MATS 11.0 Scholar and a W26 fellow at LASR Labs researching mechanistic interpretability. Before that, I studied at Boston University, where I helped found [AISA](https://buaisa.org).
 
-I helped found [AISA](https://buaisa.org) at Boston University. I grew up in suburban Massachusetts, lived in Boston and London, and now live in the Bay Area.
+I'm originally from suburban Massachusetts, which I'd argue is one of the best places to grow up. Since then, I've lived in Boston and London, and now I'm in the Bay Area.
 
-People have been generous with their time and advice. If I can help, please reach out! Email is the best way — kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span>
+I've been lucky to know many people who were generous with their time and advice. If you think I could help you with something, please reach out! Email is the best way: kaushikreddyxyz@gmail.com<span data-copy="kaushikreddyxyz@gmail.com" data-copy-label="email"></span>
