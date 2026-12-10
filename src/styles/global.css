@@ -1219,9 +1219,10 @@ a:hover {
 .article-outline progress {
   position: absolute;
   inset-inline-start: 0;
+  /* Straddle the summary’s 1px bottom border by one pixel on each side. */
   top: calc(var(--outline-header-height) - 2px);
   width: 100%;
-  height: 2px;
+  height: 3px;
   appearance: none;
   pointer-events: none;
   border: 0;
