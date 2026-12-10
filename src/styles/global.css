@@ -1375,7 +1375,6 @@ a:hover {
 }
 
 .kbar-inputrow {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1647,7 +1646,6 @@ a:hover {
 }
 
 .sp-inputrow {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2110,6 +2108,10 @@ a:hover {
   gap: 0.1rem;
 }
 
+.kbar-mode-group {
+  gap: 0.65rem;
+}
+
 .kbar-options:not([hidden]) + .kbar-mode-group::before {
   content: "";
   block-size: 1.05rem;
@@ -2285,7 +2287,7 @@ a:hover {
   text-decoration-thickness: 1px;
 }
 
-.kbar-modes .kbar-mode {
+.kbar-options .kbar-mode {
   display: grid;
   place-items: center;
   min-inline-size: 28px;
@@ -2296,35 +2298,15 @@ a:hover {
   line-height: 1;
 }
 
-.kbar-control-face {
+.kbar-match-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
   min-inline-size: 26px;
   min-block-size: 26px;
   padding-inline: 0.3rem;
   white-space: nowrap;
-}
-
-.kbar-match-glyph {
   font-size: max(1rem, 14px);
-}
-
-.kbar-control-name {
-  display: none;
-}
-
-@container (min-width: 34rem) {
-  .kbar-match-glyph {
-    display: none;
-  }
-  .kbar-control-name {
-    display: inline;
-  }
-  .kbar-control-face {
-    padding-inline: 0.45rem;
-  }
 }
 
 .kbar-options [data-gopt="word"] .kbar-match-glyph {
@@ -2332,18 +2314,18 @@ a:hover {
   text-underline-offset: 0.14em;
 }
 
-.kbar-modes .kbar-mode:is(:hover, [aria-pressed="true"], :focus-visible) {
+.kbar-options .kbar-mode:is(:hover, [aria-pressed="true"], :focus-visible) {
   color: #000;
   text-decoration: none;
   outline: none;
 }
 
-.kbar-modes .kbar-mode[aria-pressed="true"] .kbar-control-face {
+.kbar-options .kbar-mode[aria-pressed="true"] .kbar-match-glyph {
   background: var(--ruled-highlight);
   box-shadow: inset 0 calc(-1 * var(--highlight-rule-width)) var(--accent);
 }
 
-.kbar-modes .kbar-mode:focus-visible .kbar-control-face {
+.kbar-options .kbar-mode:focus-visible .kbar-match-glyph {
   outline: 1px solid currentColor;
   outline-offset: 1px;
 }
@@ -2355,7 +2337,7 @@ a:hover {
 }
 
 @media (forced-colors: active) {
-  .kbar-modes .kbar-mode[aria-pressed="true"] .kbar-control-face {
+  .kbar-options .kbar-mode[aria-pressed="true"] .kbar-match-glyph {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
@@ -2686,10 +2668,6 @@ a:hover {
 }
 
 @media (max-width: 360px) {
-  .kbar-mode-group .kbar-control-face {
-    padding-inline: 0.2rem;
-  }
-
   /* The close button occupies the query line. Let the controls below use
      the full field width so they can stay together on the smallest phones. */
   .kbar[data-view="search"] .kbar-inputrow:has(.kbar-options:not([hidden])) {
