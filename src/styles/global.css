@@ -1184,6 +1184,7 @@ a:hover {
 }
 
 .article-outline summary {
+  font-size: 1.125em;
   font-weight: var(--subheading-weight, 400);
   display: flex;
   align-items: center;
