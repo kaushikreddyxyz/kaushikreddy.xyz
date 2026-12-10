@@ -46,7 +46,8 @@ const brandIcons: Record<string, string> = {
   {
     links.map((l) => {
       const key = l.label.toLowerCase().replace(/\s/g, "");
-      const ink = (crosspost && colors[key]) || "currentColor";
+      const ink = colors[key] || "currentColor";
+      const svgClass = colors[key] ? "brand-icon" : undefined;
       return (
         <a
           class="icon-link"
@@ -66,7 +67,7 @@ const brandIcons: Record<string, string> = {
               loading="lazy"
             />
           ) : textMarks[key] ? (
-            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+            <svg class={svgClass} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <text
                 x="12"
                 y="17.6"
@@ -81,7 +82,7 @@ const brandIcons: Record<string, string> = {
               </text>
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+            <svg class={svgClass} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <path d={paths[key] || ""} fill={ink} />
             </svg>
           )}

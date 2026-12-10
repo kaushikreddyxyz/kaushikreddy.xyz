@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('crosspost icons follow mobile footnotes and highlight without a tooltip', async ({ page }) => {
+test('crosspost icons follow mobile footnotes and reveal their colors without a tooltip', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/blog/localizing-factual-recall/');
   const notes = page.locator('.post-content [data-footnotes]');
@@ -10,10 +10,15 @@ test('crosspost icons follow mobile footnotes and highlight without a tooltip', 
   const footnotes = await notes.boundingBox();
   expect((await row.boundingBox()).y).toBeGreaterThanOrEqual(footnotes.y + footnotes.height);
 
-  const scholar = row.getByRole('link', { name: 'Google Scholar' });
-  await expect(scholar.locator('img')).toHaveCSS('filter', 'none');
-  await expect(scholar.locator('img')).toHaveCSS('opacity', '1');
-  await scholar.hover();
-  await expect(scholar).toHaveCSS('background-size', '100% 100%');
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  for (const name of ['Google Scholar', 'PDF']) {
+    const link = row.getByRole('link', { name });
+    const icon = link.locator('.brand-icon');
+    await expect(icon).toHaveCSS('filter', 'grayscale(1)');
+    await expect(icon).toHaveCSS('opacity', '0.55');
+    await link.hover();
+    await expect(icon).toHaveCSS('filter', 'none');
+    await expect(icon).toHaveCSS('opacity', '1');
+    await expect(link).toHaveCSS('background-image', 'none');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  }
 });

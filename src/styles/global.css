@@ -229,7 +229,6 @@ a:hover {
 
 /* Prose and footer links use a highlight that rises from the bottom. */
 .post-content a:not(:where(.article-outline a)),
-.post-crossposts a,
 .home-bio a,
 .home-quick-links a,
 .sidenote a,
@@ -244,7 +243,6 @@ a:hover {
 }
 
 .post-content a:not(:where(.article-outline a)):hover,
-.post-crossposts a:is(:hover, :focus-visible),
 .home-bio a:hover,
 .home-quick-links a:hover,
 .sidenote a:hover,
@@ -351,7 +349,7 @@ a:hover {
   transition: filter 130ms, opacity 130ms;
 }
 
-.icon-link:hover .brand-icon {
+.icon-link:is(:hover, :focus-visible) .brand-icon {
   filter: none;
   opacity: 1;
 }
@@ -367,7 +365,7 @@ a:hover {
   display: block;
 }
 
-.icon-link:hover {
+.icon-link:is(:hover, :focus-visible) {
   color: var(--text);
 }
 
@@ -2968,13 +2966,6 @@ a:hover {
   justify-content: center;
   min-inline-size: 2rem;
   min-block-size: 2rem;
-  color: var(--text);
-  transition: background-size 130ms ease-out;
-}
-
-.post-crossposts .brand-icon {
-  filter: none;
-  opacity: 1;
 }
 
 @media (max-width: 640px), (pointer: coarse) {
