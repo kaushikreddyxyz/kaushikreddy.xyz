@@ -1,6 +1,6 @@
 import { CHEVRON_RIGHT, I_EXTERNAL } from '../lib/icons';
 import { formatPageCount } from '../lib/format';
-import { indexLoadFailed, modelProgress, modelState } from '../lib/search-engine';
+import { indexLoadFailed, modelState } from '../lib/search-engine';
 import type { Entry, Result } from '../lib/search-matching';
 import { chipLabel, searchMode, type Chip } from './search-controls';
 
@@ -171,5 +171,5 @@ export function semanticMessage(results: Result[], text: string): SearchMessage 
 
 export function modelProgressMessage(): SearchMessage | null {
   if (searchMode !== 'smart' || modelState !== 'loading') return null;
-  return { kind: 'loading', text: `Improving results (${Math.round(modelProgress * 100)}%)` };
+  return { kind: 'loading', text: 'Improving results…' };
 }

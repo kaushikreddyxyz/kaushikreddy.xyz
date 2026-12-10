@@ -8,7 +8,6 @@
 //      returns no candidates, the ~7.7MB int8 Model2Vec model gives us
 //      on-device semantic retrieval.
 
-import { parseModelBin } from './m2v.js';
 import { collectFacetPages, terms, type SearchMode, type Result } from './search-matching';
 import { compareResults, hasOnlyRepeatedLetterRuns, SearchRanker, type SearchIndex, type Model } from './search-ranking';
 
@@ -27,7 +26,6 @@ function notify(event: SearchUpdate): void {
 
 export let index: SearchIndex | null = null;
 export let indexFacets: ReturnType<typeof collectFacetPages> | null = null;
-export let modelProgress = 0;
 export let modelState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let indexPromise: Promise<void> | null = null;
 export let indexLoadFailed = false;
@@ -59,41 +57,47 @@ export function loadIndex(): Promise<void> {
   return indexPromise;
 }
 
-async function loadModel(): Promise<void> {
-  if (modelState !== 'idle') return;
-  modelState = 'loading';
+let modelWorker: Worker | undefined;
+
+function getModelWorker(): Worker | undefined {
+  if (modelWorker) return modelWorker;
   try {
-    const meta = await (await fetch('/search/vocab.json')).json();
-    const res = await fetch('/search/m2v.bin');
-    const total = Number(res.headers.get('content-length')) || 8_000_000;
-    const reader = res.body!.getReader();
-    const parts: Uint8Array[] = [];
-    let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
-      got += value.length;
-      modelProgress = Math.min(1, got / total);
-      notify({ kind: 'model' });
-    }
-    const buf = new Uint8Array(got);
-    let off = 0;
-    for (const p of parts) {
-      buf.set(p, off);
-      off += p.length;
-    }
-    const model: Model = {
-      ...parseModelBin(buf.buffer, meta.meta),
-      vocab: meta.vocab,
-      unkId: meta.meta.unkId,
+    modelWorker = new Worker(new URL('./search-model.worker.ts', import.meta.url), { type: 'module' });
+    modelWorker.onerror = () => {
+      modelWorker?.terminate();
+      modelWorker = undefined;
+      if (modelState === 'loading') {
+        modelState = 'failed';
+        notify({ kind: 'model' });
+      }
     };
-    modelState = 'ready';
-    if (index) ranker = new SearchRanker(index, model);
+    return modelWorker;
   } catch {
-    modelState = 'failed';
+    return undefined;
   }
-  notify({ kind: 'model' });
+}
+
+export function warmSearchModel(): void {
+  if (!saveData && modelState === 'idle') getModelWorker()?.postMessage('warm');
+}
+
+function loadModel(): void {
+  if (modelState !== 'idle') return;
+  const worker = getModelWorker();
+  if (!worker) {
+    modelState = 'failed';
+    return;
+  }
+  modelState = 'loading';
+  worker.onmessage = ({ data }: MessageEvent<{ model: Model | null }>) => {
+    worker.terminate();
+    modelWorker = undefined;
+    const { model } = data;
+    modelState = model ? 'ready' : 'failed';
+    if (model && index) ranker = new SearchRanker(index, model);
+    notify({ kind: 'model' });
+  };
+  worker.postMessage('load');
 }
 
 // ── cloud rerank (Workers AI cross-encoder) ──
@@ -114,9 +118,7 @@ function rerankKey(text: string, scopes: string[], tags: string[]): string {
   return `${text}\u0000${scopes.join(',')}\u0000${tags.join(',')}`;
 }
 
-// Cloud is gone for this session: fall back to on-device ranking — the
-// one case that justifies the model download. Save-Data users stay
-// lexical-only rather than being handed a 7.7MB bill.
+// Use the cached model when cloud reranking fails. Save-Data users stay lexical-only.
 function cloudFailed(hard: boolean): void {
   if (cloudState === 'failed') return;
   if (!hard && ++cloudStrikes < 2) return;

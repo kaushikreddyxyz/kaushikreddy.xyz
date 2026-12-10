@@ -1501,7 +1501,11 @@ a:hover {
   bottom: 0;
   width: 0;
   background: var(--accent);
-  transition: width 200ms ease;
+}
+
+.kbar-progress.loading span {
+  width: 100%;
+  opacity: 0.45;
 }
 
 .search-message {

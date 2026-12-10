@@ -5,7 +5,7 @@
 // that stratifies the search — otherwise @/# text is treated as plain
 // text. Backspace at the start of the input removes the last chip.
 import {
-  index, indexFacets, loadIndex, modelProgress, modelState, onSearchUpdate, RERANK_DEPTH, smartResults,
+  index, indexFacets, loadIndex, modelState, onSearchUpdate, RERANK_DEPTH, smartResults, warmSearchModel,
 } from '../lib/search-engine';
 import {
   buildGrepRegex, excerptsOf, filteredEntries, patternHits, patternText, termRegexes, terms, type SearchMode,
@@ -320,6 +320,7 @@ function paintActive(scroll = false): void {
 function paintPaletteMessage(): void {
   setSearchMessage(paletteMessage, paletteResultsMessage ??
     (palette.dataset.view === 'search' ? modelProgressMessage() : null));
+  progressEl.classList.toggle('loading', searchMode === 'smart' && modelState === 'loading');
 }
 
 function onModelProgress(): void {
@@ -327,15 +328,7 @@ function onModelProgress(): void {
   if (!open || !overlay) return;
   const searching = palette.dataset.view === 'search';
   if (searching) paintPaletteMessage();
-  const bar = progressEl.querySelector('span') as HTMLSpanElement;
-  if (modelState === 'loading') {
-    progressEl.classList.add('determinate');
-    bar.style.width = `${Math.round(modelProgress * 100)}%`;
-  } else {
-    progressEl.classList.remove('determinate');
-    bar.style.width = '';
-    if (settled && searching && (input.value.trim() || chips.length)) render();
-  }
+  if (settled && searching && (input.value.trim() || chips.length)) render();
 }
 
 function rowHTML(
@@ -631,6 +624,7 @@ function updatePaletteViewport(): void {
 function openPalette(): void {
   if (open) return;
   buildUI();
+  warmSearchModel();
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   previousOverflow = document.body.style.overflow;
   open = true;
@@ -721,3 +715,7 @@ onSearchUpdate((event) => {
   if (event.kind === 'model') onModelProgress();
   else if (event.surface === 'palette' && open) render();
 });
+
+// Start speculative downloads after the critical page assets have loaded.
+if (document.readyState === 'complete') warmSearchModel();
+else window.addEventListener('load', warmSearchModel, { once: true });

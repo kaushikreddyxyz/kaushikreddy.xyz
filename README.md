@@ -66,6 +66,11 @@ result formatting. Change full-page grouping and result eligibility in
 `search-page-results.ts`, which supplies both the displayed rows and the
 entries counted by the sidebar.
 
+The fallback model is cached by a Web Worker after initial page load, or when
+the search palette opens if that happens first. Data Saver skips this download.
+When replacing either model asset, update the cache version in
+`src/lib/search-model.worker.ts`.
+
 ### Regression tests
 
 Install the test browsers once with `npx playwright install chromium webkit`,

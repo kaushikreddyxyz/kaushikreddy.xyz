@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { chromium, expect, test, webkit } from '@playwright/test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // 100 headings on one page and one more on a newer page exercise the
 // pagination boundary independently of edits to the site's real posts.
@@ -26,7 +29,7 @@ test('articles load the search index when the palette opens', async ({ page }) =
   const requests = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/search/')) requests.push(path);
+    if (path === '/search/index.json') requests.push(path);
   });
   await page.clock.install();
   await page.goto('/blog/localizing-factual-recall/');
@@ -36,6 +39,39 @@ test('articles load the search index when the palette opens', async ({ page }) =
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await index;
   expect(requests).toEqual(['/search/index.json']);
+});
+
+test('the search model is warmed once and reused across page loads', async ({ browserName, baseURL }, testInfo) => {
+  // Ephemeral WebKit contexts clear Cache Storage on navigation.
+  const profile = await mkdtemp(join(tmpdir(), 'search-model-test-'));
+  const browserType = browserName === 'webkit' ? webkit : chromium;
+  const context = await browserType.launchPersistentContext(profile, { baseURL, channel: testInfo.project.use.channel });
+  try {
+    const page = context.pages()[0];
+    const requests = [];
+    for (const filename of ['vocab.json', 'm2v.bin']) {
+      await context.route('**/search/' + filename, route => {
+        requests.push(filename);
+        return route.fulfill({ body: 'model fixture' });
+      });
+    }
+    await page.goto('/');
+    const modelCached = () => page.evaluate(async () => {
+      const cache = await caches.open('site-search-model-v1');
+      return !!(await cache.match('/search/vocab.json')) && !!(await cache.match('/search/m2v.bin'));
+    });
+    await expect.poll(modelCached).toBe(true);
+    expect(requests.sort()).toEqual(['m2v.bin', 'vocab.json']);
+    const worker = page.waitForEvent('worker');
+    await page.goto('/notes/');
+    const warmed = await worker;
+    await warmed.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)));
+    await expect.poll(modelCached).toBe(true);
+    expect(requests).toHaveLength(2);
+  } finally {
+    await context.close();
+    await rm(profile, { recursive: true, force: true });
+  }
 });
 
 test('Pattern search paginates passages, groups by page, and restores sorting from the URL', async ({ page }) => {
