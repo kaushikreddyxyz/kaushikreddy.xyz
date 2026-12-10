@@ -72,7 +72,7 @@ textarea {
   .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud,
   .sidebar-title, .sidebar-label, .post-alsoon-label,
   .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
-  .kbar-chip > span, .sp-facet > :is(span, em), .kbar-more,
+  .kbar-chip > span, .sp-facet > :is(span, em), .kbar-more > span,
   #sp-status, .sp-count, .sp-facets > p,
   .fontlab-head strong, .fontlab-group > p,
   .fontlab-group[data-role="ui"] .fontlab-sample, .toast
@@ -1419,12 +1419,7 @@ a:hover {
   align-items: center;
   gap: 0.65rem;
   padding: 0.48rem 0.6rem;
-  border-radius: var(--radius-medium);
   cursor: pointer;
-}
-
-.kbar-item.active {
-  background: var(--search-highlight);
 }
 
 .kbar-label {
@@ -1773,8 +1768,6 @@ a:hover {
   width: 100%;
   background: none;
   border: none;
-  border-inline-start: 3px solid transparent;
-  margin-block-end: 2px;
   padding: 0.25rem 0.4rem;
   font-family: var(--font);
   font-size: 0.82rem;
@@ -1783,21 +1776,30 @@ a:hover {
   text-align: left;
 }
 
-.sp-facet:hover {
-  color: var(--accent);
+.kbar-item,
+.sp-facet,
+.sp-item {
+  border-inline-start: 3px solid transparent;
 }
 
+/* The same highlight applies to notices, chips, and highlighted search rows. */
+.ruled-highlight,
 .post-content blockquote,
-.search-message,
-.kbar-chip,
-.sp-facet:is(.prefix-match, .active) {
+.kbar-item.active,
+.sp-facet:is(.prefix-match, .active, :hover, :focus-visible),
+.sp-item:is(:hover, :focus-within) {
   border-inline-start: 3px solid var(--accent);
   border-radius: 0;
   background: var(--ruled-highlight);
 }
 
-.sp-facet:is(.prefix-match, .active) {
+.sp-facet:is(.prefix-match, .active, :hover, :focus-visible) {
   color: var(--text);
+}
+
+.sp-facet.filter-cursor > span {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 .sp-facet.active {
@@ -1928,7 +1930,6 @@ a:hover {
     width: auto;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 0.9rem;
     margin-bottom: 1.2rem;
   }
   .sp-facets p {
@@ -1944,7 +1945,7 @@ a:hover {
   display: flex;
   align-items: baseline;
   gap: 1rem;
-  padding: 0.7rem 0;
+  padding: 0.7rem 0.55rem;
   border-bottom: 1px solid var(--border);
 }
 

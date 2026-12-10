@@ -448,6 +448,16 @@ function pendingToken(raw: string): string | null {
   return last.startsWith('@') || last.startsWith('#') ? last : null;
 }
 
+function isFilterCompletionKey(event: KeyboardEvent, field: HTMLInputElement, prefix: string | null): boolean {
+  if (!prefix || event.shiftKey) return false;
+  return event.key === 'Tab' || (
+    event.key === ' ' &&
+    prefix.length > 1 &&
+    field.selectionStart === field.value.length &&
+    field.selectionEnd === field.value.length
+  );
+}
+
 function filterSuggestions(pending: string): { chip: Chip; description: string }[] {
   const part = pending.slice(1).toLowerCase();
   if (pending.startsWith('@')) {
@@ -1008,7 +1018,7 @@ function chipLabel(c: Chip): string {
 function chipHTML(chip: Chip, index: number): string {
   const label = esc(chipLabel(chip));
   const arrow = chip.kind === 'external' ? ' <span aria-hidden="true">↗</span>' : '';
-  return `<span class="kbar-chip"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
+  return `<span class="kbar-chip ruled-highlight"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
 }
 
 function renderChips(): void {
@@ -1031,7 +1041,7 @@ function buildUI(): void {
       </div>
       ${modeBarHTML()}
       <div class="kbar-commandbar" hidden>Commands</div>
-      <p class="search-message" role="status" hidden></p>
+      <p class="search-message ruled-highlight" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-footer">
         <div class="kbar-hints">
@@ -1108,31 +1118,27 @@ function buildUI(): void {
     } else if (e.key === 'Enter' && selected) {
       e.preventDefault();
       activateRow(selected, e.metaKey || e.ctrlKey);
-    } else if (e.key === 'Tab' && !e.shiftKey) {
-      if (selected?.kind === 'commit') {
-        e.preventDefault();
-        activateRow(selected, false);
-      } else if (
-        selected?.kind === 'run' &&
-        selected.command &&
-        input.value.trim() !== selected.command
-      ) {
-        e.preventDefault();
-        input.value = selected.command;
-        render();
+    } else if (isFilterCompletionKey(e, input, pendingToken(input.value))) {
+      let row = selected?.kind === 'commit' ? selected : undefined;
+      if (!row && e.key === ' ') {
+        const exact = pendingToken(input.value)?.toLowerCase();
+        row = current.find((result): result is Extract<Row, { kind: 'commit' }> =>
+          result.kind === 'commit' && chipLabel(result.chip) === exact);
       }
-    } else if (
-      e.key === ' ' &&
-      !e.shiftKey &&
-      input.selectionStart === input.value.length &&
-      input.selectionEnd === input.value.length
-    ) {
-      const exact = pendingToken(input.value)?.toLowerCase();
-      const row = current.find((r) => r.kind === 'commit' && chipLabel(r.chip) === exact);
       if (row) {
         e.preventDefault();
         activateRow(row, false);
       }
+    } else if (
+      e.key === 'Tab' &&
+      !e.shiftKey &&
+      selected?.kind === 'run' &&
+      selected.command &&
+      input.value.trim() !== selected.command
+    ) {
+      e.preventDefault();
+      input.value = selected.command;
+      render();
     } else if (
       e.key === 'Backspace' &&
       input.selectionStart === 0 &&
@@ -1483,7 +1489,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
           html.push(
             `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
-               Go to ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
+               <span>Go to ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">→</span>
              </li>`
           );
         });
@@ -1491,7 +1497,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
           html.push(
             `<li class="kbar-item kbar-more kbar-goto" role="option" id="kbar-opt-${rows.length - 1}">
-               Go to everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
+               <span>Go to everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">→</span>
              </li>`
           );
         });
@@ -1518,7 +1524,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/${s === 'home' ? '' : s}` });
           html.push(
             `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-               Browse all of ${esc(s[0].toUpperCase() + s.slice(1))} <span class="kbar-more-arrow">→</span>
+               <span>Browse all of ${esc(s[0].toUpperCase() + s.slice(1))}</span> <span class="kbar-more-arrow">→</span>
              </li>`
           );
         });
@@ -1526,7 +1532,7 @@ function render(): void {
           rows.push({ kind: 'nav', u: `/tags/${encodeURIComponent(t)}/` });
           html.push(
             `<li class="kbar-item kbar-more" role="option" id="kbar-opt-${rows.length - 1}">
-               Browse everything tagged #${esc(t)} <span class="kbar-more-arrow">→</span>
+               <span>Browse everything tagged #${esc(t)}</span> <span class="kbar-more-arrow">→</span>
              </li>`
           );
         });
@@ -1694,6 +1700,28 @@ function initSearchPage(): void {
     .map(({ chip }) => chip)
     .filter(({ kind }) => kind !== 'external');
 
+  const facetButtons = () => [...spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet.prefix-match')];
+  const facetLabel = (button: HTMLButtonElement) => (button.dataset.kind === 'scope' ? '@' : '#') + button.dataset.value;
+  let facetCursor: string | undefined;
+  spInput.setAttribute('aria-controls', spFacets.id);
+
+  const markFacetCursor = (button?: HTMLButtonElement) => {
+    spFacets.querySelector('.filter-cursor')?.classList.remove('filter-cursor');
+    facetCursor = button ? facetLabel(button) : undefined;
+    if (button) {
+      button.classList.add('filter-cursor');
+      spInput.setAttribute('aria-activedescendant', button.id);
+    } else {
+      spInput.removeAttribute('aria-activedescendant');
+    }
+  };
+
+  const chosenFilter = (prefix: string) => {
+    const matches = matchingFilters(prefix);
+    const preferred = facetCursor ?? prefix.toLowerCase();
+    return matches.find((chip) => chipLabel(chip) === preferred) ?? matches[0];
+  };
+
   const removeToken = ({ start, end }: NonNullable<ReturnType<typeof tokenAtCaret>>) => {
     const before = spInput.value.slice(0, start);
     spInput.value = before + spInput.value.slice(end).trimStart();
@@ -1753,7 +1781,7 @@ function initSearchPage(): void {
       const selected = has(kind, value);
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
-        data-kind="${kind}" data-value="${esc(value)}">
+        id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
         <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : `<em>${count}</em>`}</button>`;
     };
     const secRows = [...docsBySection.entries()]
@@ -1766,6 +1794,10 @@ function initSearchPage(): void {
       .join('');
     spFacets.innerHTML =
       (secRows ? `<p>Section</p>${secRows}` : '') + (tagRows ? `<p>Tags</p>${tagRows}` : '');
+    const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
+    markFacetCursor(candidate
+      ? facetButtons().find((button) => facetLabel(button) === chipLabel(candidate))
+      : undefined);
     if (focused) {
       const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
         .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
@@ -1945,6 +1977,11 @@ function initSearchPage(): void {
       spInput.focus();
     }
   });
+  spFacets.addEventListener('pointermove', (e) => {
+    if (document.activeElement !== spInput) return;
+    const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.sp-facet.prefix-match');
+    if (button && facetLabel(button) !== facetCursor) markFacetCursor(button);
+  });
   spFacets.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest('.sp-facet') as HTMLElement | null;
     if (!btn) return;
@@ -1972,12 +2009,10 @@ function initSearchPage(): void {
   spModes.innerHTML = modeBarHTML();
   wireModeBar(spModes, paint);
 
-  const commitFilter = (exactOnly: boolean): boolean => {
+  const commitFilter = (): boolean => {
     const token = tokenAtCaret();
     if (!token) return false;
-    const matches = matchingFilters(token.prefix);
-    const exact = matches.find((chip) => chipLabel(chip) === token.prefix.toLowerCase());
-    const chip = exact ?? (!exactOnly && matches.length === 1 ? matches[0] : undefined);
+    const chip = chosenFilter(token.prefix);
     if (!chip) return false;
     if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
       pageChips.push(chip);
@@ -1990,28 +2025,49 @@ function initSearchPage(): void {
   };
 
   spInput.addEventListener('click', () => paintFacets());
+  spInput.addEventListener('focus', () => paintFacets());
+  spInput.addEventListener('blur', () => markFacetCursor());
   const schedulePageSearch = () => {
     paintFacets();
     clearTimeout(debounce);
     debounce = setTimeout(paint, 120);
   };
-  spInput.addEventListener('compositionend', schedulePageSearch);
-  spInput.addEventListener('input', (e) => {
-    if (!(e instanceof InputEvent && e.isComposing)) schedulePageSearch();
-  });
+  const onSearchInput = (e: Event) => {
+    if (e instanceof InputEvent && e.isComposing) return;
+    facetCursor = undefined;
+    schedulePageSearch();
+  };
+  spInput.addEventListener('compositionend', onSearchInput);
+  spInput.addEventListener('input', onSearchInput);
   spInput.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) schedulePageSearch();
   });
   spInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    const prefix = tokenAtCaret()?.prefix ?? null;
+    if (prefix && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const buttons = facetButtons();
+      const chip = chosenFilter(prefix);
+      if (buttons.length && chip) {
+        const i = buttons.findIndex((button) => facetLabel(button) === chipLabel(chip));
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        const next = buttons[i < 0
+          ? (step > 0 ? 0 : buttons.length - 1)
+          : (i + step + buttons.length) % buttons.length];
+        e.preventDefault();
+        markFacetCursor(next);
+        next.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+    }
     if (e.key === 'Enter') {
-      if (commitFilter(false)) e.preventDefault();
+      if (commitFilter()) e.preventDefault();
       else {
         clearTimeout(debounce);
         paint();
       }
-    } else if (searchMode === 'smart' && e.key === ' ' && !e.shiftKey) {
-      if (commitFilter(true)) e.preventDefault();
+    } else if (isFilterCompletionKey(e, spInput, prefix)) {
+      if (commitFilter()) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
       spInput.selectionStart === 0 &&
