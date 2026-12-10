@@ -74,63 +74,67 @@ function initSidenotes(): void {
 
   const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement }[] = [];
 
-  refs.forEach((ref) => {
-    const href = ref.getAttribute('href');
-    if (!href) return;
+  function buildSidenotes(content: HTMLElement): void {
+    const fragment = document.createDocumentFragment();
+    refs.forEach((ref) => {
+      const href = ref.getAttribute('href');
+      if (!href) return;
 
-    const footnote = document.getElementById(href.slice(1));
-    if (!footnote) return;
+      const footnote = document.getElementById(href.slice(1));
+      if (!footnote) return;
 
-    const body = footnote.querySelector(':scope > .footnote-body');
-    if (!body) return;
-    const clone = body.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      const body = footnote.querySelector(':scope > .footnote-body');
+      if (!body) return;
+      const clone = body.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 
-    const aside = document.createElement('aside');
-    aside.className = 'sidenote';
-    aside.setAttribute('role', 'note');
-    aside.innerHTML = clone.innerHTML;
+      const aside = document.createElement('aside');
+      aside.className = 'sidenote';
+      aside.setAttribute('role', 'note');
+      aside.append(...clone.childNodes);
 
-    // Prepend footnote number into first paragraph (or directly)
-    const num = ref.textContent || '';
-    const refAnchor = ref.id || ref.closest('sup')?.id || '';
-    const number = document.createElement(refAnchor ? 'a' : 'span');
-    number.className = 'sidenote-number';
-    number.textContent = `${num}.`;
+      // Prepend footnote number into first paragraph (or directly)
+      const num = ref.textContent || '';
+      const refAnchor = ref.id || ref.closest('sup')?.id || '';
+      const number = document.createElement(refAnchor ? 'a' : 'span');
+      number.className = 'sidenote-number';
+      number.textContent = `${num}.`;
 
-    const firstP = aside.querySelector('p');
-    if (firstP) {
-      firstP.prepend(number, ' ');
-    } else {
-      aside.prepend(number, ' ');
-    }
+      const firstP = aside.querySelector('p');
+      if (firstP) {
+        firstP.prepend(number, ' ');
+      } else {
+        aside.prepend(number, ' ');
+      }
 
-    // Clicking the sidenote's NUMBER — or its superscript marker in the
-    // text — copies a deep link to the reference point. The note's text
-    // itself stays inert so selecting/reading never triggers a copy.
-    if (refAnchor) {
-      aside.id = `sidenote-${refAnchor}`;
-      number.setAttribute('href', `#${refAnchor}`);
-      number.setAttribute('aria-label', `Copy link to footnote ${num}`);
-      number.setAttribute('title', 'Click to copy a link to this note');
-      number.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        copySectionLink(refAnchor);
-      });
-      ref.addEventListener('click', (e) => {
-        // Only when sidenotes are displayed; on narrow layouts the marker
-        // keeps its normal jump-to-footnote behavior.
-        if (!content.classList.contains('has-sidenotes')) return;
-        e.preventDefault();
-        copySectionLink(refAnchor);
-      });
-    }
+      // Clicking the sidenote's NUMBER — or its superscript marker in the
+      // text — copies a deep link to the reference point. The note's text
+      // itself stays inert so selecting/reading never triggers a copy.
+      if (refAnchor) {
+        aside.id = `sidenote-${refAnchor}`;
+        number.setAttribute('href', `#${refAnchor}`);
+        number.setAttribute('aria-label', `Copy link to footnote ${num}`);
+        number.setAttribute('title', 'Click to copy a link to this note');
+        number.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          copySectionLink(refAnchor);
+        });
+        ref.addEventListener('click', (e) => {
+          // Only when sidenotes are displayed; on narrow layouts the marker
+          // keeps its normal jump-to-footnote behavior.
+          if (!content.classList.contains('has-sidenotes')) return;
+          e.preventDefault();
+          copySectionLink(refAnchor);
+        });
+      }
 
-    linkHighlight(ref, aside);
-    content.appendChild(aside);
-    sidenotes.push({ ref, aside });
-  });
+      linkHighlight(ref, aside);
+      fragment.appendChild(aside);
+      sidenotes.push({ ref, aside });
+    });
+    content.appendChild(fragment);
+  }
 
   function layout(): void {
     const vw = window.innerWidth;
@@ -139,36 +143,33 @@ function initSidenotes(): void {
     // Need ~14rem (224px) for sidenote column + gap
     const isWide = rightSpace >= 224;
 
-    content!.classList.toggle('has-sidenotes', isWide);
-
-    for (const { ref, aside } of sidenotes) {
-      if (isWide && aside.id) {
-        ref.title = 'Click to copy a link to this note';
-        ref.setAttribute('aria-details', aside.id);
-      } else {
-        ref.removeAttribute('title');
-        ref.removeAttribute('aria-details');
+    if (isWide && !sidenotes.length) buildSidenotes(content!);
+    if (isWide !== content!.classList.contains('has-sidenotes')) {
+      content!.classList.toggle('has-sidenotes', isWide);
+      for (const { ref, aside } of sidenotes) {
+        if (isWide && aside.id) {
+          ref.title = 'Click to copy a link to this note';
+          ref.setAttribute('aria-details', aside.id);
+        } else {
+          ref.removeAttribute('title');
+          ref.removeAttribute('aria-details');
+        }
       }
     }
     if (!isWide) return;
 
-    const contentDocTop = contentRect.top + window.scrollY;
+    // Measure all citations and notes before writing positions so the browser
+    // can lay out the article once for the entire batch.
+    const contentTop = content!.getBoundingClientRect().top;
     let lastBottom = 0;
-
-    sidenotes.forEach(({ aside, ref }) => {
-      const sup = ref.closest('sup');
-      if (!sup) return;
-
-      const supDocTop = sup.getBoundingClientRect().top + window.scrollY;
-      let top = supDocTop - contentDocTop;
-
-      // Push down if overlapping previous sidenote
-      if (top < lastBottom + 12) {
-        top = lastBottom + 12;
-      }
-
-      aside.style.top = `${top}px`;
+    const positions = sidenotes.map(({ aside, ref }) => {
+      const marker = ref.closest('sup') ?? ref;
+      const top = Math.max(marker.getBoundingClientRect().top - contentTop, lastBottom + 12);
       lastBottom = top + aside.offsetHeight;
+      return top;
+    });
+    sidenotes.forEach(({ aside }, index) => {
+      aside.style.top = `${positions[index]}px`;
     });
   }
 

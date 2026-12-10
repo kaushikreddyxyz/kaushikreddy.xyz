@@ -721,18 +721,3 @@ onSearchUpdate((event) => {
   if (event.kind === 'model') onModelProgress();
   else if (event.surface === 'palette' && open) render();
 });
-
-// Warm-up is lazy for real: wait a minimum delay AFTER load, then wait
-// for browser idle (requestIdleCallback's timeout is a deadline, not a
-// delay — without the outer timer the fetch would start ~immediately).
-// Only the small index warms up — the 7.7MB model is never downloaded
-// preemptively anymore; it exists solely as the cloud-rerank fallback.
-const lazily = (fn: () => void, minDelay: number) =>
-  setTimeout(
-    () =>
-      'requestIdleCallback' in window
-        ? (window as any).requestIdleCallback(fn, { timeout: 4000 })
-        : fn(),
-    minDelay
-  );
-lazily(() => loadIndex(), 2000);

@@ -22,6 +22,22 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { dims: 1, entries } }));
 });
 
+test('articles load the search index when the palette opens', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/search/')) requests.push(path);
+  });
+  await page.clock.install();
+  await page.goto('/blog/localizing-factual-recall/');
+  await page.clock.runFor(6500);
+  expect(requests).toEqual([]);
+  const index = page.waitForResponse(response => response.url().endsWith('/search/index.json'));
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await index;
+  expect(requests).toEqual(['/search/index.json']);
+});
+
 test('Pattern search paginates passages, groups by page, and restores sorting from the URL', async ({ page }) => {
   await page.goto('/search/?mode=pattern&q=needle&page=2');
   const rows = page.locator('#sp-results > li');

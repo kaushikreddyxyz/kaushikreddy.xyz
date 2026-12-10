@@ -1312,14 +1312,10 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  /* Share the reading column so revealing the toolbar never moves the prose. */
-  .post:has(> .article-outline[data-ready]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+  /* Let the sticky toolbar overlay the prose without sizing it in a grid. */
+  .article-outline[data-ready] {
+    margin-block-end: calc(-1 * var(--outline-header-height, 40px));
   }
-  .article-outline[data-ready],
-  .article-outline[data-ready] + .post-content { grid-area: 2 / 1; }
-  .article-outline[data-ready] { align-self: start; }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
   .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
   .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]) {

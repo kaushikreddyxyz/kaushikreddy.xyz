@@ -130,12 +130,9 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   });
 
   const vhThreshold = window.innerHeight * 0.75;
-  document.querySelectorAll('.post-content .katex-display > .katex').forEach((katex) => {
-    if (katex.scrollHeight > vhThreshold) {
-      katex.classList.add('tall-math');
-    }
-  });
-
   initTooltips();
   initCopyButtons();
+  const tallMath = [...document.querySelectorAll('.post-content .katex-display > .katex')]
+    .filter(katex => katex.scrollHeight > vhThreshold);
+  tallMath.forEach(katex => katex.classList.add('tall-math'));
 </script>
