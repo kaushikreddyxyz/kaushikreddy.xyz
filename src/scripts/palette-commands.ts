@@ -130,6 +130,7 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
       name: '/feedback', description: 'Send me anonymous feedback (new tab)',
       run: () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
     },
+    { name: '/now', description: 'See what I’m doing now', run: () => location.assign('/now/') },
     { name: '/cite', description: 'Copy BibTeX for this page', run: copyBibtex },
     { name: '/email', description: 'Copy my email address', run: () => copyText(CONTACT_EMAIL, 'email') },
     { name: '/latest', description: 'Open the newest post', run: openLatestPost },

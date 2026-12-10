@@ -245,6 +245,7 @@ a:hover {
 /* Prose and footer links use a highlight that rises from the bottom. */
 .post-content a,
 .home-bio a,
+.home-quick-links a,
 .sidenote a,
 .home-agents a,
 .notfound-hint a,
@@ -258,6 +259,7 @@ a:hover {
 
 .post-content a:hover,
 .home-bio a:hover,
+.home-quick-links a:hover,
 .sidenote a:hover,
 .home-agents a:hover,
 .notfound-hint a:hover,
@@ -270,13 +272,13 @@ a:hover {
 
 .home {
   /* break out of the reading measure for the hero */
-  width: min(88vw, 60rem);
+  width: min(92vw, 66rem);
   margin-left: 50%;
   transform: translateX(-50%);
   flex: 1;
   display: grid;
   grid-template-columns: minmax(240px, 330px) 1fr;
-  gap: clamp(2rem, 5vw, 4.5rem);
+  gap: clamp(2rem, 4vw, 3.5rem);
   align-items: center;
   align-content: center;
   padding: 2rem 0 4rem;
@@ -303,7 +305,7 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.6rem;
-  margin-top: 1.8rem;
+  margin-top: 1rem;
 }
 
 @media (max-width: 860px) {
@@ -369,23 +371,10 @@ a:hover {
   margin: 0.9rem 0;
 }
 
-.home-bio strong {
-  font-weight: 500;
-}
-
-.home-bio em {
-  color: var(--muted);
-}
-
-.home-bio h2 {
-  margin: 1.6rem 0 0.4rem;
-  font-size: 1.25rem;
-  font-weight: 400;
-}
-
-.home-bio ul {
-  margin: 0;
-  padding-inline-start: 1.25em;
+.home-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
 }
 
 .nav-icon {
@@ -661,7 +650,7 @@ a:hover {
 
 /* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
 :root:not([data-prose-preview]) :is(
-  .home-bio > :is(p, ul),
+  .home-bio > p,
   .blog-entry-link > p,
   .post-content > :where(p, ul, ol, dl),
   .post-content > blockquote > p,

@@ -199,6 +199,28 @@ test('palette completion offers the remaining filter for a repeated prefix', asy
   }
 });
 
+test('homepage quick links prefill a command and wait for confirmation', async ({ page }) => {
+  await page.goto('/');
+  const palette = page.getByRole('dialog');
+  const field = palette.getByRole('combobox');
+  for (const command of ['/calendar', '/feedback', '/now']) {
+    await page.locator(`.home a[data-palette="${command}"]`).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(command);
+    await expect(palette.getByRole('option', { selected: true })).toContainText(command);
+    await expect(page).toHaveURL(new URL('/', page.url()).href);
+    if (command === '/now') {
+      await field.press('Enter');
+      await expect(page).toHaveURL(/\/now\/?$/);
+    } else {
+      await field.press('Escape');
+      await expect(field).toHaveValue('');
+      await field.press('Escape');
+      await expect(palette).toBeHidden();
+    }
+  }
+});
+
 test('Elsewhere marks external suggestions and opens the calendar directly from @', async ({ page, context }) => {
   await context.route('https://cal.com/**', route => route.fulfill({ body: 'Calendar' }));
   await page.goto('/');
