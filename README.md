@@ -17,10 +17,11 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
   search page, sort by relevance, date, title, or length. Wider screens offer
-  Grouped and Flat views alongside a section and tag index. On phones, results
-  are grouped by page. Type `@` or `#`, or tap the corresponding shortcut, to
-  get filter suggestions beneath the field. Pattern’s matching options sit
-  inside the field. Lists paginate at 100 rows.
+  Grouped and Flat views. Sections and tags appear in a sidebar when their
+  labels fit on one line. In tighter layouts, type `@` or `#`, or tap their
+  shortcuts, for suggestions beneath the field. Phone results are grouped by
+  page. Pattern uses **Aa** for case, underlined **ab** for whole words, and
+  `.*` for regex. Lists paginate at 100 rows.
 
 ## Run Locally
 

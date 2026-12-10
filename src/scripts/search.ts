@@ -110,9 +110,15 @@ function modeBarHTML(): string {
     </span>
     <span class="kbar-options" role="group" aria-label="Match" hidden>
       <span class="kbar-match-label" aria-hidden="true">Match</span>
-      <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case">Case</button>
-      <button type="button" data-gopt="word" class="kbar-mode">Whole words</button>
-      <button type="button" data-gopt="regex" class="kbar-mode">Regex</button>
+      <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case" title="Match case">
+        <span class="kbar-match-glyph" aria-hidden="true">Aa</span>
+      </button>
+      <button type="button" data-gopt="word" class="kbar-mode" aria-label="Whole words" title="Match whole words">
+        <span class="kbar-match-glyph" aria-hidden="true">ab</span>
+      </button>
+      <button type="button" data-gopt="regex" class="kbar-mode" aria-label="Regex" title="Use a regular expression">
+        <span class="kbar-match-glyph" aria-hidden="true">.*</span>
+      </button>
     </span>
   </div>`;
 }
@@ -1109,6 +1115,11 @@ function pageCountHTML(count: number): string {
   return `<span class="item-count"><span aria-hidden="true">${count}</span><span class="visually-hidden">${formatPageCount(count)}</span></span>`;
 }
 
+function pageUnitHTML(count: number): string {
+  const label = count === 1 ? 'page' : 'pages';
+  return `<span class="sp-page-unit">${label}</span><abbr class="sp-short-page-unit" title="${label}" aria-label="${label}">pg.</abbr>`;
+}
+
 function chipHTML(chip: Chip, index: number): string {
   const label = esc(chipLabel(chip));
   const arrow = chip.kind === 'external' ? ' <span aria-hidden="true">↗</span>' : '';
@@ -1790,6 +1801,11 @@ function initSearchPage(): void {
   const spFacets = document.getElementById('sp-facets')!;
   const facetList = document.getElementById('sp-facet-list')!;
   const narrowSearch = matchMedia('(max-width: 560px)');
+  const railMeasure = root.querySelector<HTMLElement>('.sp-rail-measure')!;
+  const measureRow = railMeasure.querySelector<HTMLElement>('.sp-facet')!;
+  const measureCount = measureRow.querySelector<HTMLElement>('.sp-measure-count')!;
+  let inlineFilters = narrowSearch.matches;
+  let shortPageLabel = false;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
   const requestedPage = Number(params.get('page'));
@@ -1857,11 +1873,11 @@ function initSearchPage(): void {
   const markFacetCursor = (button?: HTMLButtonElement) => {
     const previous = spFacets.querySelector('.filter-cursor');
     previous?.classList.remove('filter-cursor');
-    if (narrowSearch.matches) previous?.setAttribute('aria-selected', 'false');
+    if (inlineFilters) previous?.setAttribute('aria-selected', 'false');
     facetCursor = button ? facetLabel(button) : undefined;
     if (button) {
       button.classList.add('filter-cursor');
-      if (narrowSearch.matches) button.setAttribute('aria-selected', 'true');
+      if (inlineFilters) button.setAttribute('aria-selected', 'true');
       spInput.setAttribute('aria-activedescendant', button.id);
     } else {
       spInput.removeAttribute('aria-activedescendant');
@@ -1880,8 +1896,27 @@ function initSearchPage(): void {
     spInput.setSelectionRange(before.length, before.length);
   };
 
+  // Use the full roster so filtering to a shorter subset cannot make the rail jump.
+  const measureFilterLabels = () => {
+    const allLabels = new Set([
+      ...INTERNAL_SCOPES,
+      ...knownTags().map((tag) => '#' + tag),
+    ]);
+    const selected = new Set(pageChips.map((chip) => chip.kind === 'tag' ? '#' + chip.value : chip.value));
+    for (const label of selected) allLabels.add(label);
+    measureRow.querySelector('.sp-measure-labels')!.innerHTML = [...allLabels]
+      .map((label) => `<span${selected.has(label) ? ' class="active"' : ''}>${esc(label)}</span>`).join('');
+    let largest = 0;
+    if (indexFacets) {
+      for (const counts of [indexFacets.docsBySection, indexFacets.docsByTag]) {
+        for (const pages of counts.values()) largest = Math.max(largest, pages.size);
+      }
+    }
+    measureCount.querySelector('[data-largest-count]')!.textContent = String(largest);
+  };
   const paintChips = () => {
     spChips.innerHTML = pageChips.map(chipHTML).join('');
+    measureFilterLabels();
   };
 
   const syncUrl = (text: string) => {
@@ -1920,7 +1955,7 @@ function initSearchPage(): void {
     if (filterPrefix !== nextPrefix) dismissedPrefix = '';
     filterPrefix = nextPrefix;
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
-    if (narrowSearch.matches) {
+    if (inlineFilters) {
       const show = Boolean(candidate && filterPrefix !== dismissedPrefix);
       const suggestions = show ? matches : [];
       const key = JSON.stringify(suggestions);
@@ -1936,9 +1971,11 @@ function initSearchPage(): void {
       for (const button of facetButtons()) {
         const { kind, value } = button.dataset;
         const pages = (kind === 'scope' ? docsBySection : docsByTag).get(value!)?.size ?? 0;
-        const label = formatPageCount(pages);
-        const count = button.lastElementChild!;
-        if (count.textContent !== label) count.textContent = label;
+        const count = button.querySelector<HTMLElement>('.item-count')!;
+        if (count.dataset.pages !== String(pages)) {
+          count.dataset.pages = String(pages);
+          count.innerHTML = `${pages} ${pageUnitHTML(pages)}`;
+        }
       }
       spFacets.hidden = !show;
       spInput.setAttribute('aria-expanded', String(show));
@@ -1977,7 +2014,8 @@ function initSearchPage(): void {
         .join('');
       const heading = (label: string, kind: Chip['kind'], facets: Map<string, Set<string>>) =>
         `<p class="count-heading"><span>${label}</span>${[...facets].some(([value, pages]) => pages.size || has(kind, value))
-          ? '<span aria-hidden="true">Pages</span>' : ''}</p>`;
+          ? (shortPageLabel ? '<span aria-hidden="true" title="Pages">Pg.</span>' : '<span aria-hidden="true">Pages</span>')
+          : ''}</p>`;
       facetList.innerHTML =
         (secRows ? `<div class="sp-facet-group" data-facet-group="scope" role="group" aria-label="Sections">${heading('Section', 'scope', docsBySection)}${secRows}</div>` : '') +
         (tagRows ? `<div class="sp-facet-group" data-facet-group="tag" role="group" aria-label="Tags">${heading('Tags', 'tag', docsByTag)}${tagRows}</div>` : '');
@@ -2061,7 +2099,7 @@ function initSearchPage(): void {
     }
   };
 
-  const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
+  const resultSlice = <T>(rows: T[], unit: 'page' | 'result', flatTotal = rows.length): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
     if (resultPage > pageCount) {
@@ -2072,7 +2110,14 @@ function initSearchPage(): void {
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
     const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
-    spStatus.innerHTML = `${count} ${unit}${total === 1 ? '' : 's'}`;
+    // A final page of one has no range. The preceding page then sets the column width.
+    const widestEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
+    const widestStart = Math.floor((widestEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
+    spStatus.dataset.countMeasure = flatTotal > RESULTS_PER_PAGE
+      ? `${widestStart}–${widestEnd} / ${flatTotal} results` : `${flatTotal} results`;
+    const unitLabel = `${unit}${total === 1 ? '' : 's'}`;
+    const unitHTML = unit === 'page' ? pageUnitHTML(total) : unitLabel;
+    spStatus.innerHTML = `${count} ${unitHTML}`;
     paintPagination(pageCount);
     return rows.slice(start, end);
   };
@@ -2137,7 +2182,7 @@ function initSearchPage(): void {
         }
         rows = [...pages.values()].sort((a, b) => b.count - a.count);
       }
-      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result');
+      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result', hits.length);
       spResults.innerHTML = shown
         .map(
           ({ entry, count }, rowIndex) => resultRow(
@@ -2182,7 +2227,7 @@ function initSearchPage(): void {
       if (!groups.has(doc)) groups.set(doc, r);
     });
     // The first matching section is already the best-ranked one for its article.
-    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page');
+    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page', results.length);
     spResults.innerHTML = resultShares(shown, ([, result]) => result.conf, false)
       .map(
         ({ row: [doc, { entry }], pct }, rowIndex) => resultRow(
@@ -2225,14 +2270,14 @@ function initSearchPage(): void {
     }
   });
   root.addEventListener('mousedown', (event) => {
-    if (narrowSearch.matches && !spFacets.hidden && (event.target as HTMLElement).closest('a,button')) {
+    if (inlineFilters && !spFacets.hidden && (event.target as HTMLElement).closest('a,button')) {
       // Collapsing the inline list on mouse-down would move the click target.
       event.preventDefault();
     }
   });
   root.addEventListener('click', (event) => {
     const control = (event.target as HTMLElement).closest<HTMLElement>('a,button');
-    if (narrowSearch.matches && !spFacets.hidden && control && !control.matches('[role="option"],[data-filter-prefix]')) {
+    if (inlineFilters && !spFacets.hidden && control && !control.matches('[role="option"],[data-filter-prefix]')) {
       control.focus({ preventScroll: true });
     }
   });
@@ -2247,7 +2292,7 @@ function initSearchPage(): void {
     const kind = btn.dataset.kind as 'scope' | 'tag';
     const value = btn.dataset.value!;
     const token = tokenAtCaret();
-    if (narrowSearch.matches) {
+    if (inlineFilters) {
       commitFilter(token, { kind, value });
       return;
     }
@@ -2277,7 +2322,7 @@ function initSearchPage(): void {
   wireModeBar(root, paint);
 
   const commitFilter = (token = tokenAtCaret(), selected?: Chip): boolean => {
-    if (!token || (narrowSearch.matches && dismissedPrefix === token.prefix)) return false;
+    if (!token || (inlineFilters && dismissedPrefix === token.prefix)) return false;
     const chip = selected ?? chosenFilter(token.prefix);
     if (!chip) return false;
     if (!pageChips.some((c) => c.kind === chip.kind && c.value === chip.value)) {
@@ -2297,7 +2342,7 @@ function initSearchPage(): void {
   });
   spInput.addEventListener('blur', () => {
     markFacetCursor();
-    if (narrowSearch.matches) {
+    if (inlineFilters) {
       spFacets.hidden = true;
       spInput.setAttribute('aria-expanded', 'false');
     }
@@ -2333,14 +2378,14 @@ function initSearchPage(): void {
   spInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const prefix = tokenAtCaret()?.prefix ?? null;
-    if (narrowSearch.matches && prefix && e.key === 'Escape' && !spFacets.hidden) {
+    if (inlineFilters && prefix && e.key === 'Escape' && !spFacets.hidden) {
       e.preventDefault();
       dismissedPrefix = prefix;
       paintFacets();
       return;
     }
     if (prefix && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      if (narrowSearch.matches && spFacets.hidden) {
+      if (inlineFilters && spFacets.hidden) {
         dismissedPrefix = '';
         paintFacets();
       }
@@ -2379,20 +2424,35 @@ function initSearchPage(): void {
     }
   });
 
+  let layoutKey = '';
   const updateSearchLayout = () => {
+    const available = railMeasure.getBoundingClientRect().width;
+    const required = measureRow.getBoundingClientRect().width;
+    const fullCountWidth = measureCount.parentElement!.getBoundingClientRect().width;
+    const shortCountWidth = Math.ceil(measureCount.getBoundingClientRect().width);
+    const shortRequired = required - fullCountWidth + shortCountWidth;
+    inlineFilters = narrowSearch.matches || (required > available && shortRequired > available);
+    shortPageLabel = !inlineFilters && required > available;
+    if (shortPageLabel) root.style.setProperty('--sp-short-count-width', `${shortCountWidth}px`);
+    const key = `${narrowSearch.matches}/${inlineFilters}/${shortPageLabel}`;
+    if (key === layoutKey) return;
+    layoutKey = key;
+    root.toggleAttribute('data-filter-suggestions', inlineFilters);
+    root.toggleAttribute('data-short-page-label', shortPageLabel);
     dismissedPrefix = '';
-    spInput.placeholder = narrowSearch.matches ? 'Search' : widePlaceholder;
-    if (narrowSearch.matches) {
-      inputRow.append(matchOptions);
-      inputRow.after(spFacets);
+    spInput.placeholder = inlineFilters ? 'Search' : widePlaceholder;
+    const matchParent = narrowSearch.matches ? inputRow : modeBar;
+    if (matchOptions.parentElement !== matchParent) matchParent.append(matchOptions);
+    if (inlineFilters) {
+      if (inputRow.nextElementSibling !== spFacets) inputRow.after(spFacets);
       spFacets.setAttribute('role', 'listbox');
       spFacets.setAttribute('aria-label', 'Filter suggestions');
       spInput.setAttribute('role', 'combobox');
       spInput.setAttribute('aria-autocomplete', 'list');
       spInput.setAttribute('aria-expanded', 'false');
     } else {
-      modeBar.append(matchOptions);
-      root.querySelector('.sp-layout')!.prepend(spFacets);
+      const layout = root.querySelector('.sp-layout')!;
+      if (spFacets.parentElement !== layout) layout.prepend(spFacets);
       spFacets.removeAttribute('role');
       spFacets.setAttribute('aria-label', 'Filters');
       spInput.removeAttribute('role');
@@ -2401,12 +2461,19 @@ function initSearchPage(): void {
     }
     paint();
   };
+  const railObserver = new ResizeObserver(updateSearchLayout);
+  railObserver.observe(railMeasure);
+  railObserver.observe(measureRow);
+  railObserver.observe(measureCount);
   narrowSearch.addEventListener('change', updateSearchLayout);
   paintChips();
   pageRepaint = paint;
   pageMessageRepaint = paintPageMessage;
   updateSearchLayout();
-  void loadIndex().then(paint);
+  void loadIndex().then(() => {
+    measureFilterLabels();
+    paint();
+  });
   if (!compactSearchUI.matches) spInput.focus({ preventScroll: true });
 }
 initSearchPage();
