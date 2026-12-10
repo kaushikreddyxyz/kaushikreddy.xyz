@@ -19,7 +19,7 @@ import { createPaletteCommands } from './palette-commands';
 import {
   chipHTML, esc, formatMatchCount, indexMessage, INVALID_REGEX, markMatches, matchIndicator,
   modelProgressMessage, noResults, pageCountHeading, pageCountHTML, resultMeta, resultShares,
-  resultTitle, semanticMessage, setSearchMessage, type SearchMessage,
+  resultTitle, setSearchMessage, visibleSemanticResults, type SearchMessage,
 } from './search-presentation';
 import { ARROW_DOWN as K_DOWN, ARROW_RIGHT, ARROW_UP as K_UP, I_EXTERNAL, K_RETURN, K_TAB } from '../lib/icons';
 
@@ -511,16 +511,15 @@ function render(): void {
       }
     } else {
       const sections = new Set<string>();
-      const results = smartResults('palette', text, scopes, tags, RERANK_DEPTH, searchMode)
+      const ranked = smartResults('palette', text, scopes, tags, RERANK_DEPTH, searchMode)
         .filter(({ entry }) => {
           const section = `${entry.u.split('#')[0]}\u0000${entry.h ?? ''}`;
           if (sections.has(section)) return false;
           sections.add(section);
           return true;
-        })
-        .slice(0, 5);
+        });
       const regexes = termRegexes(terms(text));
-      const matchMessage = semanticMessage(results, text);
+      const { hits, message: matchMessage } = visibleSemanticResults(ranked, text);
       if (!completingFilter || (matchMessage?.kind !== 'empty' && matchMessage?.kind !== 'weak')) {
         message = matchMessage;
       }
@@ -549,7 +548,7 @@ function render(): void {
 
       // Drop noise: anything whose share of confidence is ≤1% isn't worth
       // a row; redistribute shares over what remains.
-      const shown = matchMessage?.kind === 'empty' ? [] : resultShares(results, (r) => r.conf, true, (r) => r.relevanceWeight);
+      const shown = resultShares(hits.slice(0, 5), (r) => r.conf, true, (r) => r.relevanceWeight);
       shown.forEach(({ row: r, pct }) => {
         rows.push({ kind: 'nav', u: r.entry.u });
         html.push(

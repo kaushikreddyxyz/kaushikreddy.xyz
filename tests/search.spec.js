@@ -120,7 +120,7 @@ test('a rejected semantic result also disappears from the sidebar counts', async
   await page.route('**/api/rerank', async (route) => {
     await gate;
     const { docs } = route.request().postDataJSON();
-    await route.fulfill({ json: { scores: docs.map(() => 0.01) } });
+    await route.fulfill({ json: { scores: docs.map(() => 0.001) } });
   });
 
   await page.goto('/search/?mode=semantic&q=beacon');
@@ -160,7 +160,7 @@ test('semantic grouping links to the best passage and flat results keep their re
   await expect(links.nth(2)).toHaveAttribute('href', entries[0].u);
 });
 
-test('the embedding shortlist is reranked and the local tail keeps its order', async ({ page }) => {
+test('semantic reranking includes keyword hits and keeps the local tail in order', async ({ page }) => {
   const candidates = Array.from({ length: 34 }, (_, i) => ({
     ...note, t: 'Passage ' + i, u: '/notes/passage-' + i + '/',
     o: i === 33 ? 'A beacon.' : 'A related passage.',
@@ -184,14 +184,46 @@ test('the embedding shortlist is reranked and the local tail keeps its order', a
   await page.goto('/search/?mode=semantic&q=beacon&view=flat');
   const links = page.locator('#sp-results .sp-item-link');
   await expect(links).toHaveCount(34);
-  await expect(links.first()).toHaveAttribute('href', candidates[29].u);
+  await expect(links.first()).toHaveAttribute('href', candidates[28].u);
   await expect(links.nth(29)).toHaveAttribute('href', candidates[0].u);
   expect((await links.evaluateAll(elements => elements.map(link => link.getAttribute('href')))).slice(30))
-    .toEqual(candidates.slice(30).map(hit => hit.u));
+    .toEqual(candidates.slice(29, 33).map(hit => hit.u));
   expect(batches.map(docs => docs.map(doc => doc.split('\n')[0])))
-    .toEqual([candidates.slice(0, 30).map(hit => hit.t)]);
+    .toEqual([[candidates[0], candidates[33], ...candidates.slice(1, 29)].map(hit => hit.t)]);
   const percentages = await page.locator('#sp-results .ring-num').allTextContents();
   expect(percentages.reduce((sum, value) => sum + Number.parseInt(value, 10), 0)).toBe(100);
+});
+
+test('Semantic resolves a title typo while Pattern stays literal', async ({ page }) => {
+  const formatting = { ...blog, t: 'Formatting & Layout Stress Test', u: '/blog/stress-test/#some-text' };
+  await page.route('**/search/index.json', route => route.fulfill({ json: { dims: 1, entries: [formatting, note] } }));
+  const batches = [];
+  await page.route('**/api/rerank', route => {
+    const { q, docs } = route.request().postDataJSON();
+    batches.push({ q, docs });
+    return route.fulfill({ json: { scores: docs.map(() => 0.0144) } });
+  });
+  await page.goto('/search/?mode=semantic&q=frmatting');
+  await expect(page.locator('#sp-results .sp-item-link')).toHaveAttribute('href', formatting.u);
+  await expect(page.locator('#sp-message')).toHaveText('No strong matches. Here are some possibly related results.');
+  expect(batches).toHaveLength(1);
+  expect(batches[0].q).toBe('formatting');
+  await expect(page.locator('#sp-results .kbar-conf')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pattern', exact: true }).click();
+  await expect(page.locator('#sp-results .sp-item-link')).toHaveCount(0);
+});
+
+test('Semantic includes matching text from late in a passage in the reranker excerpt', async ({ page }) => {
+  const long = { ...blog, u: '/blog/atlas/#code', o: 'Prologue '.repeat(178), p: ' Look for cosine_schedule here.' };
+  await page.route('**/search/index.json', route => route.fulfill({ json: { dims: 1, entries: [long, note] } }));
+  const sent = page.waitForRequest(request => request.url().endsWith('/api/rerank'));
+  await page.route('**/api/rerank', route => route.fulfill({ json: { scores: [0.81] } }));
+  await page.goto('/search/?mode=semantic&q=cosine_schedule');
+  const { docs } = (await sent).postDataJSON();
+  expect(docs).toHaveLength(1);
+  expect(docs[0]).toContain('Look for cosine_schedule here.');
+  expect(docs[0].length).toBeLessThanOrEqual(1600);
+  await expect(page.locator('#sp-results .sp-item-link')).toHaveAttribute('href', long.u);
 });
 
 test('Tab takes the hovered palette filter and Full search carries it to the page', async ({ page }) => {

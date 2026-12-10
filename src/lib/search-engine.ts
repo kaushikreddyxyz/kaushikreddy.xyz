@@ -1,8 +1,10 @@
 // Show keyword matches while the browser worker retrieves by embeddings.
 // Workers AI reranks the first 30 candidates. The remainder stays in local order.
 
-import { collectFacetPages, type SearchMode, type Result } from './search-matching';
+import { collectFacetPages, patternText, type SearchMode, type Result } from './search-matching';
 import { compareResults, SearchRanker, type SearchIndex } from './search-ranking';
+import { rerankPassage, rerankShortlist } from './search-candidates';
+import { SearchSpelling } from './search-spelling';
 
 import type { ModelReply, ModelRequest } from './search-model.worker';
 
@@ -26,6 +28,7 @@ let indexPromise: Promise<void> | null = null;
 export let indexLoadFailed = false;
 
 let ranker: SearchRanker | null = null;
+let spelling: SearchSpelling | null = null;
 
 export function loadIndex(): Promise<void> {
   if (!indexPromise) {
@@ -37,12 +40,13 @@ export function loadIndex(): Promise<void> {
       })
       .then((loaded: SearchIndex) => {
         loaded.entries.forEach((e) => {
-          e.x = `${e.t} ${e.h || ''} ${e.o}`.toLowerCase();
+          e.x = `${e.t} ${e.h || ''} ${patternText(e)}`.normalize('NFKC').toLowerCase();
           e.s = e.o.slice(0, 180);
         });
         indexFacets = collectFacetPages(loaded.entries);
         index = loaded;
         ranker = new SearchRanker(loaded);
+        spelling = new SearchSpelling(loaded.entries);
       })
       .catch(() => {
         indexLoadFailed = true;
@@ -54,7 +58,9 @@ export function loadIndex(): Promise<void> {
 
 let modelWorker: Worker | undefined;
 let nextQuery = 0;
-const retrieval: Partial<Record<SearchSurface, { key: string; id: number; hits?: Result[] }>> = {};
+const retrieval: Partial<Record<SearchSurface, {
+  key: string; id: number; result?: { query: string; hits: Result[] };
+}>> = {};
 
 function modelFailed(): void {
   modelWorker?.terminate();
@@ -97,7 +103,10 @@ function loadModel(): void {
     for (const surface of ['palette', 'page'] as const) {
       const request = retrieval[surface];
       if (request?.id !== data.id) continue;
-      request.hits = data.hits.map(({ position, score, conf }) => ({ entry: entries[position], score, conf }));
+      request.result = {
+        query: data.query,
+        hits: data.hits.map(({ position, score, conf }) => ({ entry: entries[position], score, conf, source: 'local' })),
+      };
       notify({ kind: 'retrieval', surface });
     }
   };
@@ -142,9 +151,7 @@ function scheduleRerank(surface: SearchSurface, key: string, text: string, cands
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         q: text,
-        docs: cands.map(
-          (r) => `${r.entry.t}${r.entry.h ? ' › ' + r.entry.h : ''}\n${r.entry.o.slice(0, 1500)}`
-        ),
+        docs: cands.map(({ entry }) => rerankPassage(entry, text)),
       }),
       signal: controller.signal,
     })
@@ -187,40 +194,54 @@ export function smartResults(
     return ranker.search(text, scopes, tags, limit, mode);
   }
 
+  let query = text.normalize('NFKC');
   const depth = Math.max(limit, RERANK_DEPTH);
   if (!saveData) loadModel();
-  const queryKey = rerankKey(text, scopes, tags);
+  const keywordPreview = () => {
+    const literal = ranker!.search(query, scopes, tags, depth, mode);
+    // The cold keyword preview has no model vocabulary to protect ordinary
+    // words outside the site. Correct a phrase only if it has no literal hits.
+    if (/\s/.test(query.trim()) && literal.length) return literal;
+    const corrected = spelling?.correct(query) ?? query;
+    if (corrected === query) return literal;
+    query = corrected;
+    return ranker!.search(query, scopes, tags, depth, mode);
+  };
   let cands: Result[];
   if (modelState === 'ready' && modelWorker) {
-    const key = JSON.stringify([queryKey, depth]);
+    const key = JSON.stringify([rerankKey(query, scopes, tags), depth]);
     if (retrieval[surface]?.key !== key) {
       const id = ++nextQuery;
       retrieval[surface] = { key, id };
       rerankRequests[surface]?.controller.abort();
       delete rerankRequests[surface];
-      modelWorker.postMessage({ kind: 'rank', id, text, scopes, tags, limit: depth } satisfies ModelRequest);
+      modelWorker.postMessage({ kind: 'rank', id, text: query, scopes, tags, limit: depth } satisfies ModelRequest);
     }
-    const hits = retrieval[surface]?.hits;
-    if (!hits) return ranker.search(text, scopes, tags, limit, mode);
-    cands = hits;
+    const result = retrieval[surface]?.result;
+    if (!result) return keywordPreview().slice(0, limit);
+    ({ query, hits: cands } = result);
   } else {
-    cands = ranker.search(text, scopes, tags, depth, mode);
+    cands = keywordPreview();
   }
   // Wait for the embedding shortlist so a query only sends one batch.
-  if (!cands.length || modelState === 'loading' || cloudState === 'failed') return cands.slice(0, limit);
+  if (modelState === 'loading' || cloudState === 'failed') return cands.slice(0, limit);
 
-  const head = cands.slice(0, RERANK_DEPTH);
-  const tail = cands.slice(RERANK_DEPTH);
-  const key = JSON.stringify([queryKey, head.map(hit => hit.entry.u)]);
+  const head = modelState === 'ready'
+    ? rerankShortlist(cands, ranker.search(query, scopes, tags, RERANK_DEPTH, mode), RERANK_DEPTH)
+    : cands.slice(0, RERANK_DEPTH);
+  if (!head.length) return [];
+  const submitted = new Set(head.map(hit => hit.entry.u));
+  const tail = cands.filter(hit => !submitted.has(hit.entry.u));
+  const key = JSON.stringify([rerankKey(query, scopes, tags), head.map(hit => hit.entry.u)]);
   const request = rerankRequests[surface];
-  if (request?.key !== key) scheduleRerank(surface, key, text, head);
+  if (request?.key !== key) scheduleRerank(surface, key, query, head);
   const scores = request?.key === key ? request.scores : undefined;
   if (!scores) return cands.slice(0, limit); // local order until scores land
   // Cross-encoder sigmoids run conservative (a clearly-relevant pair can
   // score ~0.5): sqrt stretches them toward the cosine-confidence scale
   // the weak-match thresholds were calibrated for, without changing the order.
   const ranked = head
-    .map((r, i) => ({ ...r, conf: Math.sqrt(scores[i]) }))
+    .map((r, i): Result => ({ ...r, conf: Math.sqrt(scores[i]), source: 'cloud' }))
     .sort(compareResults);
   const results = [...ranked, ...tail].slice(0, limit);
   if (modelState !== 'ready') return results;

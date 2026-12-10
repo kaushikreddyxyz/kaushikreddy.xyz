@@ -157,18 +157,34 @@ export function noResults(text: string): SearchMessage {
   };
 }
 
-export function semanticMessage(results: Result[], text: string): SearchMessage | null {
-  if (!results.length) {
+const STRONG_CONFIDENCE = 0.35;
+const MIN_CLOUD_CONFIDENCE = 0.10;
+const MIN_LOCAL_CONFIDENCE = 0.22;
+const MAX_RELATED_RESULTS = 3;
+
+export function visibleSemanticResults(
+  results: Result[], text: string,
+): { hits: Result[]; message: SearchMessage | null } {
+  const first = results[0];
+  if (!first) {
     if (text && searchMode === 'smart' && modelState === 'loading')
-      return { kind: 'loading', text: 'Looking for results…' };
-    return noResults(text);
+      return { hits: [], message: { kind: 'loading', text: 'Looking for results…' } };
+    return { hits: [], message: noResults(text) };
   }
-  const confidence = results[0].conf;
-  if (confidence === null) return null;
-  if (confidence < 0.22) return noResults(text);
-  return confidence < 0.35
-    ? { kind: 'weak', text: 'Showing possibly related results.' }
-    : null;
+
+  // Judge the leading result before pruning low scores. A weak cloud head
+  // must not turn a stronger-looking local tail into a regular batch.
+  const { conf, source = 'local' } = first;
+  if (conf === null || conf >= STRONG_CONFIDENCE) {
+    return { hits: results.filter(hit => hit.conf === null || hit.conf > 0.01), message: null };
+  }
+  const minimum = source === 'cloud' ? MIN_CLOUD_CONFIDENCE : MIN_LOCAL_CONFIDENCE;
+  if (conf < minimum) return { hits: [], message: noResults(text) };
+  const hits = results
+    .filter(hit => (hit.source ?? 'local') === source && hit.conf !== null && hit.conf >= minimum)
+    .slice(0, MAX_RELATED_RESULTS)
+    .map(hit => ({ ...hit, conf: null }));
+  return { hits, message: { kind: 'weak', text: 'No strong matches. Here are some possibly related results.' } };
 }
 
 export function modelProgressMessage(): SearchMessage | null {

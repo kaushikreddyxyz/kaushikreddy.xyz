@@ -6,7 +6,7 @@ import {
 import { grepOpts, searchMode } from './search-controls';
 import {
   esc, formatMatchCount, INVALID_REGEX, markMatches, matchIndicator, noResults,
-  resultMeta, resultShares, resultTitle, semanticMessage, type SearchMessage,
+  resultMeta, resultShares, resultTitle, visibleSemanticResults, type SearchMessage,
 } from './search-presentation';
 
 type PatternHit = ReturnType<typeof patternHits>[number];
@@ -72,9 +72,9 @@ export function searchPageResults(entries: Entry[], query: PageQuery): PageResul
     };
   }
 
-  const hits = smartResults('page', text, scopes, tags, entries.length, searchMode)
-    .filter(({ conf }) => conf === null || conf > 0.01);
-  const message = semanticMessage(hits, text);
+  const { hits, message } = visibleSemanticResults(
+    smartResults('page', text, scopes, tags, entries.length, searchMode), text
+  );
   if (message?.kind === 'empty' || message?.kind === 'loading') {
     return emptyPageResults(completingFilter && message.kind === 'empty' ? null : message);
   }

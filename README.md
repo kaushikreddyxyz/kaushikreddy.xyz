@@ -68,8 +68,10 @@ entries counted by the sidebar.
 
 The Web Worker caches the embedding model after initial page load, or when
 the search palette opens if that happens first. Semantic search shows keyword
-matches while the worker ranks passages. Cloudflare reranks the worker's first
-30 candidates, and the remaining passages keep their local order. Data Saver
+matches while the worker ranks passages and repairs likely spelling errors
+against the corpus vocabulary. Cloudflare reranks 30 passages selected from
+both rankings. Longer passages can send an excerpt around the matching terms.
+The remaining passages keep their local order. Data Saver
 skips the model download and uses the keyword shortlist for cloud reranking.
 When replacing either model asset, update the cache version in
 `src/lib/search-model.worker.ts`.

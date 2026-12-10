@@ -194,7 +194,7 @@ export class SearchRanker {
         let s = 0.62 * Math.max(0, sem[i] / maxSem) + 0.28 * (lex[i] / maxLex);
         if (rawTerms.length >= 2 && e.x.includes(phrase)) s += 0.1;
         if (qTerms.some((t) => e.t.toLowerCase().includes(t))) s += 0.06;
-        return { entry: e, score: s, conf: this.calibrate(sem[i]) };
+        return { entry: e, score: s, conf: this.calibrate(sem[i]), source: 'local' };
       });
     } else {
       ranked = pool
