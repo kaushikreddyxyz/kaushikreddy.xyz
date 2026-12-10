@@ -277,7 +277,7 @@ a:hover {
   transform: translateX(-50%);
   flex: 1;
   display: grid;
-  grid-template-columns: clamp(240px, 30vw, 26rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   column-gap: clamp(2rem, 4vw, 3.5rem);
   align-items: center;
   align-content: center;
@@ -301,28 +301,28 @@ a:hover {
 }
 
 .home-links {
-  grid-column: -2 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem 1.6rem;
   margin-top: 1rem;
 }
 
 @media (min-width: 861px) {
-  .home-links {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    column-gap: inherit;
+  /* Equal tracks above and below the portrait keep its center aligned with
+     the entire text column while the social links sit below the image. */
+  .home:has(> .portrait) {
+    grid-template-columns: clamp(240px, 30vw, 26rem) minmax(0, 1fr);
+    grid-template-rows: 1fr auto 1fr;
   }
 
-  .home-quick-links {
-    grid-area: 1 / 2;
+  .home > .portrait {
+    grid-area: 2 / 1;
   }
 
-  .home-links .icon-row {
-    grid-area: 1 / 1;
+  .home:has(> .portrait) > .home-main {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+
+  .home:has(> .portrait) > .home-links {
+    grid-area: 3 / 1;
+    align-self: start;
     justify-self: center;
   }
 }
@@ -332,36 +332,22 @@ a:hover {
     width: 100%;
     margin-left: 0;
     transform: none;
-    grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
-    gap: 0.65rem 1rem;
+    row-gap: 0.65rem;
     padding: 0;
   }
 
   .home .portrait {
     width: clamp(4.75rem, 22vw, 7rem);
-  }
-
-  .home-main {
-    display: contents;
+    justify-self: center;
   }
 
   .home-main h1 {
-    grid-column: 1 / -1;
     margin: 0;
+    text-align: center;
     font-size: clamp(2rem, 8.5vw, 2.95rem);
     overflow-wrap: anywhere;
   }
-
-  .home:has(.portrait) h1 {
-    grid-column: 2;
-  }
-
-  .home-bio,
-  .home-links {
-    grid-column: 1 / -1;
-  }
-
 }
 
 .icon-row {
@@ -425,6 +411,7 @@ a:hover {
 }
 
 .home-quick-links {
+  margin-top: 1rem;
   width: 100%;
 }
 
@@ -3102,9 +3089,6 @@ a:hover {
   }
 
   .home-links {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.45rem;
     margin-top: 0;
   }
 
