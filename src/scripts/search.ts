@@ -727,7 +727,7 @@ function copyBibtex(): void {
   year = {${year}},
   howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
 }`;
-  void copyText(bib, 'BibTeX');
+  void copyText(bib, 'BibTeX', 'accent');
 }
 
 // Slash commands are ACTIONS only; anything that merely moves you
@@ -806,7 +806,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/email',
     d: 'Copy my email address',
-    make: () => ({ kind: 'run', run: () => copyText(CONTACT_EMAIL, 'email') }),
+    make: () => ({ kind: 'run', run: () => copyText(CONTACT_EMAIL, 'email', 'accent') }),
   },
   {
     c: '/latest',
@@ -846,12 +846,12 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/mcp',
     d: 'Copy the URL for the MCP endpoint',
-    make: () => ({ kind: 'run', run: () => copyText(MCP_URL, 'MCP endpoint') }),
+    make: () => ({ kind: 'run', run: () => copyText(MCP_URL, 'MCP endpoint', 'accent') }),
   },
   {
     c: '/url',
     d: 'Copy URL for this page',
-    make: () => ({ kind: 'run', run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link') }),
+    make: () => ({ kind: 'run', run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link', 'accent') }),
   },
   {
     c: '/md',
@@ -884,7 +884,7 @@ const COMMANDS: { c: string; d: string; make: () => Extract<Row, { kind: 'run' }
   {
     c: '/sudo',
     d: 'Request elevated privileges',
-    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.') }),
+    make: () => ({ kind: 'run', run: () => toast('Nice try. This incident will be reported.', 'accent') }),
   },
 ];
 

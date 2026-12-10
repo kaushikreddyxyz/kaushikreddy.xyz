@@ -1388,6 +1388,7 @@ a:hover {
   margin: 0;
   padding: 0.6rem 1.05rem;
   border: 0;
+  color: var(--accent);
   font-size: 0.84rem;
 }
 
@@ -1557,6 +1558,14 @@ a:hover {
 .kbar-conf .ring-fg {
   stroke: var(--accent);
   stroke-linecap: round;
+}
+
+.kbar-item.active .ring-bg {
+  stroke: color-mix(in srgb, var(--search-muted) 75%, var(--search-border));
+}
+
+.kbar-item.active .ring-fg {
+  stroke-width: 1.8;
 }
 
 .kbar-conf .ring-num {
@@ -2182,6 +2191,10 @@ a:hover {
   transition: opacity 180ms ease, transform 180ms ease;
   pointer-events: none;
   z-index: 400;
+}
+
+.toast.toast-accent {
+  background: var(--accent);
 }
 
 .toast.show {

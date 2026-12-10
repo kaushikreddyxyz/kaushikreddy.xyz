@@ -3,7 +3,7 @@
 // builds its button here, so behavior is identical everywhere: click →
 // clipboard → labeled toast → icon swaps to a checkmark (checkin
 // animation) and swaps back after 2s.
-import { toast } from './toast';
+import { toast, type ToastTone } from './toast';
 
 export const copyIcon = (size: number): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2.5" ry="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
@@ -11,15 +11,15 @@ export const copyIcon = (size: number): string =>
 export const checkIcon = (size: number): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-export async function copyText(payload: string, label?: string): Promise<void> {
+export async function copyText(payload: string, label?: string, tone?: ToastTone): Promise<void> {
   if (!payload) return;
   try {
     await navigator.clipboard.writeText(payload);
   } catch {
-    toast('Could not copy to the clipboard.');
+    toast('Could not copy to the clipboard.', tone);
     return;
   }
-  toast(label ? `Copied ${label}` : 'Copied');
+  toast(label ? `Copied ${label}` : 'Copied', tone);
 }
 
 const resetTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();

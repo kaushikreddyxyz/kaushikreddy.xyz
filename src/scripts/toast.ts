@@ -4,7 +4,9 @@
 let el: HTMLDivElement | null = null;
 let timer: ReturnType<typeof setTimeout>;
 
-export function toast(msg = 'Copied'): void {
+export type ToastTone = 'neutral' | 'accent';
+
+export function toast(msg = 'Copied', tone: ToastTone = 'neutral'): void {
   if (!el) {
     el = document.createElement('div');
     el.className = 'toast';
@@ -12,6 +14,7 @@ export function toast(msg = 'Copied'): void {
     document.body.appendChild(el);
   }
   el.textContent = msg;
+  el.classList.toggle('toast-accent', tone === 'accent');
   el.classList.add('show');
   clearTimeout(timer);
   timer = setTimeout(() => el!.classList.remove('show'), 1400);
