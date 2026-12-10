@@ -2880,6 +2880,10 @@ a:hover {
     margin: 0 0 0.3rem;
   }
 
+  .collection-list > .sort-controls {
+    justify-content: flex-end;
+  }
+
   .tag-cloud-item {
     align-items: center;
     min-block-size: 44px;

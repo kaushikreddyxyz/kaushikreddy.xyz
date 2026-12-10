@@ -17,7 +17,7 @@ const posts = (await getCollection(collection, ({ data }) => !data.draft)).sort(
 ---
 
 <Base title={`${title} — Kaushik Reddy`} description={description}>
-  <section class="blog-list" data-sortable-menu>
+  <section class="blog-list collection-list" data-sortable-menu>
     <h1>{title}</h1>
     {posts.length === 0 ? <p>Nothing here yet.</p> : (
       <>

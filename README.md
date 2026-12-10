@@ -36,8 +36,9 @@ For the Fragment typography preview, copy `PPFragment-SansVariable.ttf` and
 `?prose=light` to compare body text at its natural proportions.
 
 Menu lists use straight dividers and a left accent on hover or focus. Palette
-rows and search filters use filled highlights. Blog, Notes, Research, and tag
-menus can be sorted by date, title, or length.
+rows and search filters use filled highlights. Blog, Notes, Research, and the
+post list for each tag can be sorted by date, title, or length. The tag index
+lists tags by page count.
 
 Build:
 
