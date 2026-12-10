@@ -1293,6 +1293,7 @@ a:hover {
   --search-border: #c8ceca;
   --search-input-size: max(16px, 1.125rem);
   --search-hover: color-mix(in srgb, var(--accent) 4.5%, var(--bg));
+  --search-highlight: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .kbar {
@@ -1430,7 +1431,7 @@ a:hover {
 }
 
 .kbar-item.active {
-  background: var(--search-hover);
+  background: var(--search-highlight);
 }
 
 .kbar-label {
@@ -1819,7 +1820,7 @@ a:hover {
 
 .sp-line mark,
 .kbar-snippet mark {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--search-highlight);
   color: var(--text);
   border-radius: var(--radius-small);
   padding: 0 1px;
