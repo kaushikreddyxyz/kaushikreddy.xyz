@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
 
-test('the outline starts at the first listed heading, including after an introduction', async ({ page }) => {
+test('the desktop outline aligns with its first heading and the mobile outline stays out of the prose', async ({ page }) => {
   for (const path of ['/blog/stress-test/', '/blog/lorem-ipsum/']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const outline = page.getByRole('navigation', { name: 'Article outline' });
     const first = page.locator(await outline.locator('.outline-row a').first().getAttribute('href'));
-    const offset = async (fromBottom = false) => {
+    const offset = async () => {
       const heading = await first.boundingBox();
       const nav = await outline.boundingBox();
-      return nav.y - heading.y - (fromBottom ? heading.height : 0);
+      return nav.y - heading.y;
     };
     await expect.poll(() => offset()).toBeCloseTo(0, 0);
     await page.setViewportSize({ width: 390, height: 812 });
-    await expect.poll(() => offset(true)).toBeGreaterThanOrEqual(0);
-    expect(await offset(true)).toBeLessThan(16);
+    await expect(outline).toBeHidden();
+    await expect(page.locator('.post-content .article-outline')).toHaveCount(0);
+    await first.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom));
+    await expect(outline).toBeVisible();
+    const chrome = await page.locator('.topbar').boundingBox();
+    expect((await outline.boundingBox()).y).toBeCloseTo(chrome.y + chrome.height, 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(outline).toBeHidden();
   }
 });
 
@@ -28,6 +34,7 @@ test('short mobile articles reclaim the outline space and respond to reflow', as
   await expect(heading).toHaveCSS('scroll-margin-top', (chrome.height + 10) + 'px');
 
   await page.setViewportSize({ width: 320, height: 260 });
+  await heading.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom));
   await expect(nav).toBeVisible();
   await nav.locator('summary').click();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
@@ -42,18 +49,19 @@ test('short mobile articles reclaim the outline space and respond to reflow', as
 test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/blog/localizing-factual-recall/');
-  const nav = page.getByRole('navigation', { name: 'Article outline' });
+  const nav = page.locator('.article-outline');
   const summary = nav.locator('summary');
-  const progress = nav.getByRole('progressbar', { name: 'Article reading progress' });
+  const progress = nav.locator('progress');
   const title = page.locator('.post-header h1');
   await expect(summary).toHaveText(await title.innerText());
   const heading = page.locator('#rank-one-model-editing');
   await expect(summary).toHaveCSS('font-family', await heading.evaluate(el => getComputedStyle(el).fontFamily));
   await expect(summary).toHaveCSS('font-weight', await heading.evaluate(el => getComputedStyle(el).fontWeight));
-  await expect(progress).toBeVisible();
+  await expect(nav).toBeHidden();
   await expect(progress).toHaveJSProperty('value', 0);
 
   await heading.evaluate(el => el.scrollIntoView());
+  await expect(nav.getByRole('progressbar', { name: 'Article reading progress' })).toBeVisible();
   const value = () => progress.evaluate(el => el.value);
   await expect.poll(value).toBeGreaterThan(0);
   expect(await value()).toBeLessThan(100);

@@ -228,7 +228,7 @@ a:hover {
 }
 
 /* Prose and footer links use a highlight that rises from the bottom. */
-.post-content a:not(:where(.article-outline a)),
+.post-content a,
 .post-collection > span,
 .home-bio a,
 .home-quick-links a,
@@ -243,7 +243,7 @@ a:hover {
   transition: background-size 130ms ease-out, color 120ms;
 }
 
-.post-content a:not(:where(.article-outline a)):hover,
+.post-content a:hover,
 .post-collection:is(:hover, :focus-visible) > span,
 .home-bio a:hover,
 .home-quick-links a:hover,
@@ -1285,14 +1285,19 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
-  .article-outline {
+  .post:has(> .article-outline) {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;
-    float: inline-start;
-    width: calc(var(--outline-space) - var(--outline-gap));
+    display: grid;
+    grid-template-columns: calc(var(--outline-space) - var(--outline-gap)) minmax(0, 1fr);
+    column-gap: var(--outline-gap);
     margin-inline-start: calc(-1 * var(--outline-space));
-    margin-inline-end: var(--outline-gap);
-    margin-block-start: calc(-1 * var(--outline-rise, 0.7rem));
+  }
+  .post:has(> .article-outline) > :not(.article-outline) { grid-column: 2; }
+  .article-outline {
+    grid-area: 2 / 1;
+    align-self: start;
+    margin-block-start: var(--outline-start, 0px);
     top: calc(var(--chrome-h) + 1.5rem);
   }
   .article-outline summary {
@@ -1307,7 +1312,17 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .post-content:has(> .article-outline:not([hidden])) [id] {
+  /* Share the reading column so revealing the toolbar never moves the prose. */
+  .post:has(> .article-outline[data-ready]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .article-outline[data-ready],
+  .article-outline[data-ready] + .post-content { grid-area: 2 / 1; }
+  .article-outline[data-ready] { align-self: start; }
+  .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
+  .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
+  .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]) {
     scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }

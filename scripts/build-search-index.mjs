@@ -46,8 +46,7 @@ function contentRegion(html) {
       const tagEnd = html.indexOf(">", m2);
       const start = tagEnd === -1 ? m2 : tagEnd + 1;
       const end = html.indexOf("<footer", start);
-      return html.slice(start, end === -1 ? undefined : end)
-        .replace(/<nav\b[^>]*\bclass="article-outline"[^>]*>[\s\S]*?<\/nav>/gi, "");
+      return html.slice(start, end === -1 ? undefined : end);
     }
   }
   return null;

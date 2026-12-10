@@ -15,6 +15,7 @@ function initOutline(nav: HTMLElement): void {
   if (!sections.length) return;
   const wide = matchMedia('(min-width: 66rem)');
   const firstHeading = sections[0].heading;
+  firstHeading.dataset.outlineFirst = '';
   const branches = [...nav.querySelectorAll<HTMLButtonElement>('button[aria-controls]')].map(button => ({
     button,
     list: document.getElementById(button.getAttribute('aria-controls')!)!,
@@ -66,7 +67,13 @@ function initOutline(nav: HTMLElement): void {
 
   function updateFromScroll(): void {
     if (nav.hidden) return;
-    const readingTop = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop);
+    if (!wide.matches) {
+      const docked = firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
+      nav.toggleAttribute('data-docked', docked);
+      if (!docked) panel.open = false;
+    }
+    const readingTop = parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
+      + (!wide.matches && nav.hasAttribute('data-docked') ? summary.offsetHeight : 0);
     const body = content.getBoundingClientRect();
     // Start at the first line and finish when the last line enters the viewport.
     const travel = body.height - (window.innerHeight - readingTop);
@@ -105,29 +112,27 @@ function initOutline(nav: HTMLElement): void {
     scheduleUpdate();
   }
 
-  function alignWithFirstHeading(): void {
-    const rise = firstHeading.getBoundingClientRect().height + parseFloat(getComputedStyle(firstHeading).marginBlockEnd);
-    nav.style.setProperty('--outline-rise', `${rise}px`);
-  }
-
   function updateVisibility(): void {
-    // Count the body and its endnotes, excluding the outline’s own space.
-    // Two screens of reading or less can use the phone’s full reading area.
     const readingHeight = window.innerHeight - parseFloat(getComputedStyle(nav).top);
-    const short = !wide.matches && content.offsetHeight - nav.offsetHeight <= 2 * readingHeight;
+    const short = !wide.matches && content.offsetHeight <= 2 * readingHeight;
     if (nav.hidden !== short) {
       nav.hidden = short;
       if (short) panel.open = false;
+    }
+    if (wide.matches) {
+      const offset = firstHeading.getBoundingClientRect().top - content.getBoundingClientRect().top;
+      nav.style.setProperty('--outline-start', `${offset}px`);
     }
     scheduleUpdate();
   }
 
   function setLayout(): void {
     panel.open = wide.matches;
+    nav.removeAttribute('data-docked');
     updateVisibility();
-    alignWithFirstHeading();
     measureHeader();
   }
+  nav.setAttribute('data-ready', '');
   setLayout();
   followHash();
   panel.addEventListener('toggle', revealCurrentLink);
@@ -136,7 +141,7 @@ function initOutline(nav: HTMLElement): void {
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.addEventListener('resize', updateVisibility);
   new ResizeObserver(measureHeader).observe(summary);
-  new ResizeObserver(alignWithFirstHeading).observe(firstHeading);
+  new ResizeObserver(updateVisibility).observe(firstHeading);
   new ResizeObserver(updateVisibility).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 
