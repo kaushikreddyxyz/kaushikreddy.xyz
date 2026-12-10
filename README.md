@@ -23,7 +23,8 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   page. The search field underlines the active **Semantic** or **Pattern**
   mode. In Pattern mode, **Aa** toggles case sensitivity, underlined **ab**
   toggles whole-word matching, and `.*` toggles regex. Lists paginate at
-  100 rows.
+  100 rows. When the result count would crowd the toolbar, it appears below
+  the list, just before any page numbers.
 
 ## Run Locally
 

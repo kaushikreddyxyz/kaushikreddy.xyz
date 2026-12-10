@@ -1686,12 +1686,12 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem 1.5rem;
+  gap: 0.4rem 0.9rem;
   padding-block: 0.35rem 0.55rem;
 }
 
 #sp-orders {
+  flex: none;
   margin-inline-start: auto;
   max-width: 100%;
 }
@@ -1705,17 +1705,11 @@ a:hover {
 }
 
 .sp-status {
+  flex: none;
   font-size: 0.82rem;
   color: var(--search-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.sp-status::after {
-  display: block;
-  height: 0;
-  visibility: hidden;
-  content: attr(data-count-measure);
 }
 
 .sp-short-page-unit {
@@ -1733,16 +1727,9 @@ a:hover {
   }
 }
 
-.sp-results-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.9rem;
-  max-width: 100%;
-}
-
 .sp-view {
   display: flex;
+  flex: none;
   gap: 0.7rem;
 }
 
@@ -1851,6 +1838,10 @@ a:hover {
   top: calc(var(--chrome-h) + 1rem);
 }
 
+.sp-layout > #sp-facets {
+  max-inline-size: var(--sp-rail-content-width, none);
+}
+
 /* Measure the intrinsic row even while the interactive filters are under the input. */
 .sp-facets.sp-rail-measure {
   position: absolute;
@@ -1931,6 +1922,11 @@ a:hover {
 @media (pointer: coarse) {
   .sp-facet-label {
     min-block-size: 28px;
+  }
+
+  #sp-facets .sp-facet {
+    min-block-size: 36px;
+    align-items: center;
   }
 
   .sp-facets .count-heading {
@@ -2017,13 +2013,30 @@ a:hover {
   padding: 0;
 }
 
+.sp-results-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+  margin-top: 0.8rem;
+}
+
+.sp-results-footer:has(.sp-status) {
+  justify-content: flex-end;
+}
+
+.sp-results:empty + .sp-results-footer,
+.sp-results-footer:not(:has(.sp-status)):has(.sp-pagination[hidden]) {
+  display: none;
+}
+
 .sp-pagination:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
   gap: 0.25rem 0.45rem;
-  margin-top: 0.8rem;
   color: var(--search-muted);
   font-size: var(--search-control-size);
 }
@@ -2107,7 +2120,7 @@ a:hover {
 }
 
 .kbar-mode-group {
-  gap: 0.65rem;
+  gap: 0.4rem;
 }
 
 .kbar-options:not([hidden]) + .kbar-mode-group::before {
@@ -2150,10 +2163,6 @@ a:hover {
     display: none;
   }
 
-  .sp-results-summary {
-    display: block;
-  }
-
   .sp-results-bar {
     padding-block: 0.3rem 0.45rem;
     gap: 0.35rem 0.7rem;
@@ -2162,10 +2171,6 @@ a:hover {
   .sp-status {
     font-size: var(--search-control-size);
     line-height: 1.35;
-  }
-
-  .sp-status::after {
-    display: none;
   }
 
   .search-page .kbar-mode {
@@ -2649,7 +2654,6 @@ a:hover {
 
   .kbar-mode,
   .sp-view button,
-  .sp-facet,
   .kbar-chip button {
     min-block-size: 36px;
   }

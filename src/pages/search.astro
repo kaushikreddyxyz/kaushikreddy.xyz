@@ -42,17 +42,17 @@ import Base from "../layouts/Base.astro";
       <div class="sp-main">
         <p class="search-message" id="sp-message" role="status" hidden></p>
         <div class="sp-results-bar" id="sp-results-bar">
-          <span class="sp-results-summary">
-            <span class="sp-status" id="sp-status" role="status"></span>
-            <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
-              <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
-              <button type="button" data-view="flat" aria-pressed="false">Flat</button>
-            </span>
+          <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
+            <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
+            <button type="button" data-view="flat" aria-pressed="false">Flat</button>
           </span>
+          <span class="sp-status" id="sp-status" role="status"></span>
           <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>
         <ul class="sp-results" id="sp-results"></ul>
-        <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>
+        <div class="sp-results-footer" id="sp-results-footer">
+          <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>
+        </div>
       </div>
     </div>
   </section>

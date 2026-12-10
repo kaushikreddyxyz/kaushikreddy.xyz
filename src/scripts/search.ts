@@ -1794,6 +1794,8 @@ function initSearchPage(): void {
   const spMessage = document.getElementById('sp-message')!;
   const spResults = document.getElementById('sp-results')!;
   const spResultsBar = document.getElementById('sp-results-bar')!;
+  const spResultsFooter = document.getElementById('sp-results-footer')!;
+  const spOrders = document.getElementById('sp-orders')!;
   const spPagination = document.getElementById('sp-pagination')!;
   const spChips = document.getElementById('sp-chips')!;
   const spView = document.getElementById('sp-view')!;
@@ -2106,7 +2108,7 @@ function initSearchPage(): void {
     }
   };
 
-  const resultSlice = <T>(rows: T[], unit: 'page' | 'result', flatTotal = rows.length): T[] => {
+  const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
     if (resultPage > pageCount) {
@@ -2117,11 +2119,6 @@ function initSearchPage(): void {
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
     const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
-    // A final page of one has no range. The preceding page then sets the column width.
-    const widestEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
-    const widestStart = Math.floor((widestEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
-    spStatus.dataset.countMeasure = flatTotal > RESULTS_PER_PAGE
-      ? `${widestStart}–${widestEnd} / ${flatTotal} results` : `${flatTotal} results`;
     const unitLabel = `${unit}${total === 1 ? '' : 's'}`;
     const unitHTML = unit === 'page' ? pageUnitHTML(total) : unitLabel;
     spStatus.innerHTML = `${count} ${unitHTML}`;
@@ -2189,7 +2186,7 @@ function initSearchPage(): void {
         }
         rows = [...pages.values()].sort((a, b) => b.count - a.count);
       }
-      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result', hits.length);
+      const shown = resultSlice(sortResults(rows, ({ entry }) => entry), grouped ? 'page' : 'result');
       spResults.innerHTML = shown
         .map(
           ({ entry, count }, rowIndex) => resultRow(
@@ -2234,7 +2231,7 @@ function initSearchPage(): void {
       if (!groups.has(doc)) groups.set(doc, r);
     });
     // The first matching section is already the best-ranked one for its article.
-    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page', results.length);
+    const shown = resultSlice(sortResults([...groups], ([, result]) => result.entry), 'page');
     spResults.innerHTML = resultShares(shown, ([, result]) => result.conf, false)
       .map(
         ({ row: [doc, { entry }], pct }, rowIndex) => resultRow(
@@ -2438,6 +2435,10 @@ function initSearchPage(): void {
     inlineFilters = narrowSearch.matches || (required > available && shortRequired > available);
     shortPageLabel = !inlineFilters && required > available;
     if (shortPageLabel) root.style.setProperty('--sp-short-count-width', `${shortCountWidth}px`);
+    if (!inlineFilters) {
+      const contentWidth = shortPageLabel ? shortRequired : required;
+      spFacets.style.setProperty('--sp-rail-content-width', `${Math.ceil(contentWidth)}px`);
+    }
     const key = `${narrowSearch.matches}/${inlineFilters}/${shortPageLabel}`;
     if (key === layoutKey) return;
     layoutKey = key;
@@ -2467,6 +2468,20 @@ function initSearchPage(): void {
   railObserver.observe(railMeasure);
   railObserver.observe(measureRow);
   railObserver.observe(measureCount);
+  const countObserver = new ResizeObserver(() => {
+    const available = spResultsBar.getBoundingClientRect().width;
+    if (!available || !spStatus.textContent) return;
+    const viewWidth = spView.getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
+    const required = viewWidth + spOrders.getBoundingClientRect().width
+      + spStatus.getBoundingClientRect().width + gap * (viewWidth ? 2 : 1);
+    if (required <= available && spStatus.parentElement !== spResultsBar) {
+      spView.after(spStatus);
+    } else if (required > available && spStatus.parentElement !== spResultsFooter) {
+      spPagination.before(spStatus);
+    }
+  });
+  for (const element of [spResultsBar, spView, spOrders, spStatus]) countObserver.observe(element);
   narrowSearch.addEventListener('change', updateSearchLayout);
   paintChips();
   pageRepaint = paint;
