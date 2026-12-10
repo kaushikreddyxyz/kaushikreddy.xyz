@@ -1404,14 +1404,17 @@ function render(): void {
   fullSearchLink.href = seeAllUrl(completingFilter ? text : raw, scopes, tags);
 
   // completion suggestions for a filter being typed
-  if (indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external')) {
+  const showItemCounts = indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external');
+  if (showItemCounts) {
     const label = pending?.startsWith('#') ? 'Tags' : 'Sections';
     html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span><span>Items</span></li>`);
   }
-  suggestions.forEach(({ chip, description }) => {
+  suggestions.forEach(({ chip, description }, i) => {
     let indicator = '';
     if (chip.kind === 'external') {
-      indicator = key(K_TAB);
+      if (showItemCounts && suggestions[i - 1]?.chip.kind !== 'external') {
+        html.push('<li class="kbar-label" aria-hidden="true">Elsewhere</li>');
+      }
     } else if (indexFacets) {
       const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
       indicator = itemCountHTML(facets.get(chip.value)?.size ?? 0);
