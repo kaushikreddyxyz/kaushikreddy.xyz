@@ -1081,10 +1081,18 @@ a:hover {
   font-size: 0.75em;
   font-family: var(--font);
   font-weight: 500;
-  color: var(--accent);
+  color: inherit;
+  background: none;
+  padding: 0.08em 0.22em;
+  border-block-end: 2px solid transparent;
   text-decoration: none;
   vertical-align: super;
   line-height: 1;
+}
+
+.post-content a[data-footnote-ref]:is(:hover, :focus-visible, [data-note-active]) {
+  background-color: var(--ruled-highlight);
+  border-block-end-color: var(--accent);
 }
 
 .post-content sup {
@@ -1140,12 +1148,6 @@ a:hover {
   background: var(--ruled-highlight);
 }
 
-.has-sidenotes a[data-footnote-ref][data-note-active] {
-  color: var(--text);
-  background: var(--ruled-highlight);
-  box-shadow: 0 0 0 0.2em var(--ruled-highlight);
-}
-
 .has-sidenotes section[data-footnotes],
 .has-sidenotes section.footnotes {
   display: none;
@@ -1159,15 +1161,14 @@ a:hover {
   margin-top: 0;
 }
 
-.sidenote-number {
+.sidenote .sidenote-number {
   cursor: pointer;
   text-decoration: none;
+  background: none;
   font-family: var(--mono);
   font-size: 0.7rem;
-  /* 600 resolved up to Suisse Mono Bold (no medium cut exists); bold is
-     banned site-wide, and the accent color carries the marker anyway */
   font-weight: 400;
-  color: var(--accent);
+  color: inherit;
 }
 
 .sidenote pre {

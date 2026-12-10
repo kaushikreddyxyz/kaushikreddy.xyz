@@ -9,8 +9,13 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   const note = page.locator('#' + await marker.getAttribute('aria-details'));
   await expect(note).toBeVisible();
   const height = await note.evaluate(el => el.offsetHeight);
+  const proseColor = await marker.evaluate(el => getComputedStyle(el.parentElement).color);
+  await expect(marker).toHaveCSS('color', proseColor);
+  await expect(marker).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+  const markerHeight = await marker.evaluate(el => el.getBoundingClientRect().height);
 
   await marker.hover();
+  expect(await marker.evaluate(el => el.getBoundingClientRect().height)).toBe(markerHeight);
   await expect(note).toHaveAttribute('data-note-active', '');
   await expect(repeated.first()).not.toHaveAttribute('data-note-active', '');
   expect(await note.evaluate(el => getComputedStyle(el, '::before').borderInlineStartWidth)).not.toBe('0px');
@@ -20,7 +25,12 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(note).not.toHaveAttribute('data-note-active', '');
   await note.hover();
   await expect(marker).toHaveAttribute('data-note-active', '');
-  await note.getByRole('link', { name: /Copy link to footnote/ }).focus();
+  const number = note.getByRole('link', { name: /Copy link to footnote/ });
+  await number.hover();
+  await expect(number).toHaveCSS('background-image', 'none');
+  await expect(number).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(marker).toHaveCSS('border-bottom-color', await note.evaluate(el => getComputedStyle(el, '::before').borderInlineStartColor));
+  await number.focus();
   await page.mouse.move(0, 0);
   await expect(marker).toHaveAttribute('data-note-active', '');
   await marker.focus();
