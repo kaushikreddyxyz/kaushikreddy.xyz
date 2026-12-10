@@ -2128,14 +2128,19 @@ function initSearchPage(): void {
     const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
     const unitLabel = `${unit}${total === 1 ? '' : 's'}`;
     const unitHTML = unit === 'page' ? pageUnitHTML(total) : unitLabel;
-    countValue.innerHTML = `${count} ${unitHTML}`;
-    // Reserve the widest real Flat count for this query in either view.
-    // A last page with just one result prints a single index instead of a range.
-    const lastRangeEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
-    const lastRangeStart = Math.floor((lastRangeEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
-    countMeasure.textContent = flatTotal > RESULTS_PER_PAGE
-      ? `${lastRangeStart}–${lastRangeEnd} / ${flatTotal} results`
-      : `${flatTotal} result${flatTotal === 1 ? '' : 's'}`;
+    const countHTML = `${count} ${unitHTML}`;
+    countValue.innerHTML = countHTML;
+    if (narrowSearch.matches) {
+      // Measure the toolbar wording even when the footer spells the unit out.
+      countMeasure.innerHTML = countHTML;
+    } else {
+      // Use the widest real Flat count so switching views keeps the buttons steady.
+      const lastRangeEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
+      const lastRangeStart = Math.floor((lastRangeEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
+      countMeasure.textContent = flatTotal > RESULTS_PER_PAGE
+        ? `${lastRangeStart}–${lastRangeEnd} / ${flatTotal} results`
+        : `${flatTotal} result${flatTotal === 1 ? '' : 's'}`;
+    }
     paintPagination(pageCount);
     return rows.slice(start, end);
   };
@@ -2481,7 +2486,8 @@ function initSearchPage(): void {
     if (!available || !countValue.textContent) return;
     const viewWidth = spView.getBoundingClientRect().width;
     const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
-    const countWidth = Math.max(spStatus.getBoundingClientRect().width, countMeasure.getBoundingClientRect().width);
+    const measuredWidth = countMeasure.getBoundingClientRect().width;
+    const countWidth = narrowSearch.matches ? measuredWidth : Math.max(spStatus.getBoundingClientRect().width, measuredWidth);
     const required = viewWidth + spOrders.getBoundingClientRect().width + countWidth + gap * (viewWidth ? 2 : 1);
     if (required <= available && spStatus.parentElement !== spResultsBar) {
       spView.before(spStatus);
