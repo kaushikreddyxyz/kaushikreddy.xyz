@@ -21,6 +21,9 @@
   --width: 55rem;
   --measure: 50.5rem;
   --chrome-h: 40px;
+  --radius-small: 0.4rem;
+  --radius-medium: 0.7rem;
+  --radius-large: 1.15rem;
 }
 
 /* ── Reset ── */
@@ -149,6 +152,10 @@ main > * {
   color: #fff;
   text-decoration: none;
   letter-spacing: 0;
+}
+
+.site-name:hover {
+  color: #fff;
 }
 
 .nav-links {
@@ -281,7 +288,7 @@ a:hover {
   width: 100%;
   aspect-ratio: 1 / 1;
   height: auto;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-large);
   object-fit: cover;
 }
 
@@ -536,7 +543,7 @@ a:hover {
   color: var(--muted);
   border: 1px solid var(--border);
   padding: 0.08rem 0.5rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-small);
 }
 
 /* ── Post content ── */
@@ -647,7 +654,7 @@ a:hover {
   padding: 0.7rem 1.1rem;
   background: var(--code-bg);
   border-left: 3px solid var(--accent);
-  border-radius: 0 0.45rem 0.45rem 0;
+  border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
   color: var(--muted);
   font-style: italic;
 }
@@ -723,12 +730,12 @@ a:hover {
   font-size: 0.85em;
   padding: 0.12rem 0.3rem;
   background: var(--code-bg);
-  border-radius: 0.2rem;
+  border-radius: var(--radius-small);
 }
 
 .post-content pre {
   padding: 1rem 1.1rem;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-medium);
   background-color: var(--bg) !important; /* shiki inlines its own */
   border: 1px solid var(--accent);
   font-size: 0.82rem;
@@ -792,7 +799,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-small);
 }
 
 .copy-button:hover {
@@ -839,7 +846,7 @@ a:hover {
 .post-content img {
   max-width: 100%;
   height: auto;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
 }
 
 /* A paragraph whose sole content is an image is a standalone figure
@@ -875,7 +882,7 @@ a:hover {
 .post-content video {
   max-width: 100%;
   height: auto;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
   background: #000;
 }
 
@@ -892,7 +899,7 @@ a:hover {
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
 }
 
 /* ── Math ── */
@@ -1024,7 +1031,7 @@ a:hover {
   font-size: 0.68rem;
   padding: 0.4rem;
   margin: 0.3rem 0;
-  border-radius: 0.2rem;
+  border-radius: var(--radius-small);
   line-height: 1.4;
 }
 
@@ -1246,6 +1253,10 @@ a:hover {
   opacity: 0.8;
 }
 
+.nav-search kbd:empty {
+  display: none;
+}
+
 /* Touch devices: keep the icon (it is the ONLY search entry point on
    mobile — it opens the palette); hide just the keyboard badge. */
 @media (hover: none), (pointer: coarse) {
@@ -1258,7 +1269,9 @@ a:hover {
   position: fixed;
   inset: 0;
   background: rgb(24 33 28 / 20%);
-  z-index: 200;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  z-index: 500;
   display: none;
 }
 
@@ -1266,12 +1279,19 @@ a:hover {
   display: block;
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .kbar-overlay {
+    background: rgb(24 33 28 / 32%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .kbar,
 .search-page {
   --search-muted: #686e6a;
   --search-border: #c8ceca;
   --search-input-size: max(16px, 1.125rem);
-  --search-frame-radius: 0.55rem;
   --search-hover: color-mix(in srgb, var(--accent) 4.5%, var(--bg));
 }
 
@@ -1285,7 +1305,7 @@ a:hover {
   max-height: calc(100dvh - var(--kbar-top) - 1rem);
   background: var(--bg);
   border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--bg));
-  border-radius: var(--search-frame-radius);
+  border-radius: var(--radius-large);
   box-shadow: 0 10px 28px rgb(24 33 28 / 14%);
   overflow: hidden;
   display: flex;
@@ -1310,7 +1330,7 @@ a:hover {
   align-items: center;
   gap: 0.08rem;
   background: color-mix(in srgb, var(--accent) 8%, var(--bg));
-  border-radius: 0.48rem;
+  border-radius: var(--radius-medium);
   color: var(--accent);
   font-size: var(--search-input-size);
   font-weight: 400;
@@ -1322,7 +1342,7 @@ a:hover {
 .kbar-chip button {
   background: none;
   border: none;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-small);
   color: var(--search-muted);
   cursor: pointer;
   font-size: 1rem;
@@ -1412,7 +1432,7 @@ a:hover {
   align-items: center;
   gap: 0.65rem;
   padding: 0.48rem 0.6rem;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-medium);
   cursor: pointer;
 }
 
@@ -1454,7 +1474,7 @@ a:hover {
   height: 1.35rem;
   padding: 0 0.28rem;
   border: 1px solid var(--border);
-  border-radius: 1px;
+  border-radius: var(--radius-small);
   font-family: var(--font);
   font-size: 0.68rem;
   line-height: 1;
@@ -1585,7 +1605,7 @@ a:hover {
   gap: 0.35rem;
   min-height: 3.4rem;
   border: 1px solid var(--search-border);
-  border-radius: var(--search-frame-radius);
+  border-radius: var(--radius-medium);
   padding: 0.6rem 0.9rem;
 }
 
@@ -1757,7 +1777,7 @@ a:hover {
   width: 100%;
   background: none;
   border: none;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-medium);
   padding: 0.25rem 0.4rem;
   font-family: var(--font);
   font-size: 0.82rem;
@@ -1807,7 +1827,7 @@ a:hover {
 .kbar-snippet mark {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   padding: 0 1px;
 }
 
@@ -1821,6 +1841,37 @@ a:hover {
 
 .kbar > .kbar-modes {
   padding-inline: 1.05rem;
+}
+
+.kbar-modes[hidden],
+.kbar-chiprow[hidden] {
+  display: none;
+}
+
+.kbar-commandbar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 1.85rem;
+  padding: 0.1rem 1.05rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--search-muted);
+  font-size: 0.78rem;
+}
+
+.kbar-command-back {
+  border: 0;
+  border-radius: var(--radius-small);
+  padding: 0.12rem 0.3rem;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.kbar-command-back:hover {
+  background: var(--search-hover);
 }
 
 #sp-modes {
@@ -1872,6 +1923,7 @@ a:hover {
 }
 
 .kbar-mode:focus-visible,
+.kbar-command-back:focus-visible,
 .sp-view button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -1953,6 +2005,10 @@ a:hover {
   gap: 0.3rem;
 }
 
+.kbar:has(.kbar-results:empty) .kbar-row-hint {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .search-page h1 {
     font-size: 2.45rem;
@@ -1972,7 +2028,7 @@ a:hover {
   z-index: 300;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-large);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.14);
   padding: 0.8rem 1rem 0.9rem;
   width: 230px;
@@ -2012,7 +2068,7 @@ a:hover {
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
   padding: 0.25rem 0.4rem;
 }
 
@@ -2032,7 +2088,7 @@ a:hover {
   width: 100%;
   background: none;
   border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
   padding: 0.3rem 0;
   font-family: var(--font);
   font-size: 0.78rem;
@@ -2092,7 +2148,7 @@ a:hover {
   gap: 0.75rem;
   background: var(--code-bg);
   border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
   padding: 0.5rem 0.8rem;
   margin: 1.2rem 0;
   font-family: var(--mono);
@@ -2114,7 +2170,7 @@ a:hover {
   font-family: var(--font);
   font-size: 0.8rem;
   padding: 0.35rem 0.75rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-medium);
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 180ms ease, transform 180ms ease;
@@ -2136,7 +2192,7 @@ a:hover {
 
 .flash-target {
   animation: flashTarget 1.6s ease-out;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-small);
 }
 
 @keyframes flashTarget {
@@ -2197,7 +2253,7 @@ a:hover {
   font-family: var(--font);
   font-size: 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 0.35rem;
+  border-radius: var(--radius-small);
   padding: 0.05rem 0.35rem;
 }
 

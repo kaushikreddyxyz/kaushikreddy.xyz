@@ -11,8 +11,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Left sticky outline rail with active section highlighting and next-heading progress
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for
-  sections or `#` for tags. In the palette, type `/` for commands. Switch to
-  **Pattern** for literal, case-sensitive, whole-word, or regex matching.
+  sections or `#` for tags. In the palette, type `/` to browse commands and
+  press Esc to return to search. Switch to **Pattern** for literal,
+  case-sensitive, whole-word, or regex matching.
 
 ## Run Locally
 

@@ -48,9 +48,9 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
         <a href="/notes" class:list={[{ active: path.startsWith("/notes") }]}>Notes</a>
         <a href="/blog" class:list={[{ active: path.startsWith("/blog") }]}>Blog</a>
         <a href="/research" class:list={[{ active: path.startsWith("/research") }]}>Research</a>
-        <button class="nav-search" type="button" data-open-search aria-label="Search (Cmd+K)">
+        <button class="nav-search" type="button" data-open-search aria-label="Search">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <kbd>⌘K</kbd>
+          <kbd aria-hidden="true"></kbd>
         </button>
       </nav>
     </header>
@@ -61,7 +61,8 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
     </div>
     <footer class="site-footer">
       <p>
-        &copy; {new Date().getFullYear()} Kaushik Reddy · AI agent? This site supports <a href="https://mcp.kaushikreddy.xyz" title="MCP server: read, search, cite, chat, and leave feedback as an agent">MCP</a>.
+        &copy; {new Date().getFullYear()} Kaushik Reddy · <a href="/search/">Search</a> ·
+        AI agent? This site supports <a href="https://mcp.kaushikreddy.xyz" title="MCP server: read, search, cite, chat, and leave feedback as an agent">MCP</a>.
       </p>
       <nav class="footer-links" aria-label="Elsewhere">
         <a href="https://github.com/kaushikreddyxyz" rel="me">github</a>
