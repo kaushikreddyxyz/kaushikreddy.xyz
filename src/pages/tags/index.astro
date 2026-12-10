@@ -21,12 +21,14 @@ const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeComp
 <Base title="Tags — Kaushik Reddy" description="Everything, by topic.">
   <section class="blog-list">
     <h1>Tags</h1>
+    <p class="tag-count-heading">Items per tag</p>
     <ul class="tag-cloud">
       {
         tags.map(([tag, n]) => (
           <li>
             <a class="tag-cloud-item" href={`/tags/${encodeURIComponent(tag)}/`}>
-              <span>#{tag}</span><span class="item-count">{formatItemCount(n)}</span>
+              <span>#{tag}</span>
+              <span class="item-count"><span aria-hidden="true">{n}</span><span class="visually-hidden">{formatItemCount(n)}</span></span>
             </a>
           </li>
         ))

@@ -509,15 +509,33 @@ a:hover {
 
 .item-count {
   flex-shrink: 0;
-  padding: 0.08rem 0.35rem;
-  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
-  border-radius: var(--radius-small);
-  color: color-mix(in srgb, var(--text) 65%, var(--muted));
-  font-size: 0.72rem;
+  color: color-mix(in srgb, var(--text) 38%, var(--muted));
+  font-size: 0.78rem;
   font-weight: 400;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.count-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.tag-count-heading {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.76rem;
 }
 
 .blog-entry-link:is(:hover, :focus-visible),
@@ -1790,6 +1808,7 @@ a:hover {
   font-size: 0.76rem;
   color: var(--muted);
   margin: 1.1rem 0 0.35rem;
+  padding-inline-end: 0.4rem;
 }
 
 .sp-facets p:first-child {

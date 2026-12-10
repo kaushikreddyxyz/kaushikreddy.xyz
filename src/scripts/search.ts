@@ -1038,6 +1038,10 @@ function chipLabel(c: Chip): string {
   return c.kind === 'tag' ? `#${c.value}` : `@${c.value}`;
 }
 
+function itemCountHTML(count: number): string {
+  return `<span class="item-count"><span aria-hidden="true">${count}</span><span class="visually-hidden">${formatItemCount(count)}</span></span>`;
+}
+
 function chipHTML(chip: Chip, index: number): string {
   const label = esc(chipLabel(chip));
   const arrow = chip.kind === 'external' ? ' <span aria-hidden="true">↗</span>' : '';
@@ -1400,13 +1404,17 @@ function render(): void {
   fullSearchLink.href = seeAllUrl(completingFilter ? text : raw, scopes, tags);
 
   // completion suggestions for a filter being typed
+  if (indexFacets && suggestions.some(({ chip }) => chip.kind !== 'external')) {
+    const label = pending?.startsWith('#') ? 'Tags' : 'Sections';
+    html.push(`<li class="kbar-label count-heading" aria-hidden="true"><span>${label}</span><span>Items</span></li>`);
+  }
   suggestions.forEach(({ chip, description }) => {
     let indicator = '';
     if (chip.kind === 'external') {
       indicator = key(K_TAB);
     } else if (indexFacets) {
       const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
-      indicator = `<span class="item-count">${formatItemCount(facets.get(chip.value)?.size ?? 0)}</span>`;
+      indicator = itemCountHTML(facets.get(chip.value)?.size ?? 0);
     }
     rows.push({ kind: 'commit', chip });
     html.push(
@@ -1798,7 +1806,7 @@ function initSearchPage(): void {
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : `<span class="item-count">${formatItemCount(count)}</span>`}</button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : itemCountHTML(count)}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
@@ -1808,8 +1816,12 @@ function initSearchPage(): void {
       .sort((a, b) => b[1].size - a[1].size)
       .map(([t, d]) => row('tag', t, d.size || undefined))
       .join('');
+    const heading = (label: string, facets: Map<string, Set<string>>) =>
+      `<p class="count-heading"><span>${label}</span>${[...facets.values()].some((pages) => pages.size)
+        ? '<span aria-hidden="true">Items</span>' : ''}</p>`;
     spFacets.innerHTML =
-      (secRows ? `<p>Section</p>${secRows}` : '') + (tagRows ? `<p>Tags</p>${tagRows}` : '');
+      (secRows ? heading('Section', docsBySection) + secRows : '') +
+      (tagRows ? heading('Tags', docsByTag) + tagRows : '');
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     markFacetCursor(candidate
       ? facetButtons().find((button) => facetLabel(button) === chipLabel(candidate))
