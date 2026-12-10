@@ -1,5 +1,29 @@
 import { copySectionLink } from './anchors';
 
+function linkHighlight(ref: HTMLAnchorElement, note: HTMLElement): void {
+  let hovered = false;
+  const mark = (active: boolean) => {
+    ref.toggleAttribute('data-note-active', active);
+    note.toggleAttribute('data-note-active', active);
+  };
+  const hasFocus = (target: EventTarget | null) =>
+    target instanceof Node && (ref.contains(target) || note.contains(target));
+
+  for (const el of [ref, note]) {
+    el.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return;
+      hovered = true;
+      mark(true);
+    });
+    el.addEventListener('pointerleave', () => {
+      hovered = false;
+      mark(hasFocus(document.activeElement));
+    });
+    el.addEventListener('focusin', () => mark(true));
+    el.addEventListener('focusout', (event) => mark(hovered || hasFocus(event.relatedTarget)));
+  }
+}
+
 function initSidenotes(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
@@ -16,7 +40,7 @@ function initSidenotes(): void {
 
   content.style.position = 'relative';
 
-  const sidenotes: HTMLElement[] = [];
+  const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement }[] = [];
 
   refs.forEach((ref) => {
     const href = ref.getAttribute('href');
@@ -29,7 +53,7 @@ function initSidenotes(): void {
     clone
       .querySelectorAll('a[data-footnote-backref]')
       .forEach((el) => el.remove());
-    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 
     const aside = document.createElement('aside');
     aside.className = 'sidenote';
@@ -38,24 +62,28 @@ function initSidenotes(): void {
 
     // Prepend footnote number into first paragraph (or directly)
     const num = ref.textContent || '';
-    const numSpan = document.createElement('span');
-    numSpan.className = 'sidenote-number';
-    numSpan.textContent = `${num}. `;
+    const refAnchor = ref.id || ref.closest('sup')?.id || '';
+    const number = document.createElement(refAnchor ? 'a' : 'span');
+    number.className = 'sidenote-number';
+    number.textContent = `${num}.`;
 
     const firstP = aside.querySelector('p');
     if (firstP) {
-      firstP.prepend(numSpan);
+      firstP.prepend(number, ' ');
     } else {
-      aside.prepend(numSpan);
+      aside.prepend(number, ' ');
     }
 
     // Clicking the sidenote's NUMBER — or its superscript marker in the
     // text — copies a deep link to the reference point. The note's text
     // itself stays inert so selecting/reading never triggers a copy.
-    const refAnchor = ref.id || ref.closest('sup')?.id || '';
     if (refAnchor) {
-      numSpan.setAttribute('title', 'Click to copy a link to this note');
-      numSpan.addEventListener('click', (e) => {
+      aside.id = `sidenote-${refAnchor}`;
+      number.setAttribute('href', `#${refAnchor}`);
+      number.setAttribute('aria-label', `Copy link to footnote ${num}`);
+      number.setAttribute('title', 'Click to copy a link to this note');
+      number.addEventListener('click', (e) => {
+        e.preventDefault();
         e.stopPropagation();
         copySectionLink(refAnchor);
       });
@@ -66,11 +94,11 @@ function initSidenotes(): void {
         e.preventDefault();
         copySectionLink(refAnchor);
       });
-      ref.setAttribute('title', 'Click to copy a link to this note');
     }
 
+    linkHighlight(ref, aside);
     content.appendChild(aside);
-    sidenotes.push(aside);
+    sidenotes.push({ ref, aside });
   });
 
   function layout(): void {
@@ -82,15 +110,21 @@ function initSidenotes(): void {
 
     content!.classList.toggle('has-sidenotes', isWide);
 
+    for (const { ref, aside } of sidenotes) {
+      if (isWide && aside.id) {
+        ref.title = 'Click to copy a link to this note';
+        ref.setAttribute('aria-details', aside.id);
+      } else {
+        ref.removeAttribute('title');
+        ref.removeAttribute('aria-details');
+      }
+    }
     if (!isWide) return;
 
     const contentDocTop = contentRect.top + window.scrollY;
     let lastBottom = 0;
 
-    sidenotes.forEach((aside, i) => {
-      const ref = refs[i];
-      if (!ref) return;
-
+    sidenotes.forEach(({ aside, ref }) => {
       const sup = ref.closest('sup');
       if (!sup) return;
 

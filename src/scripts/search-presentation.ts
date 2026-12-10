@@ -121,7 +121,7 @@ export function pageUnitHTML(count: number): string {
 export function chipHTML(chip: Chip, index: number): string {
   const label = esc(chipLabel(chip));
   const arrow = chip.kind === 'external' ? ` ${I_EXTERNAL}` : '';
-  return `<span class="kbar-chip ruled-highlight"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
+  return `<span class="filter-chip kbar-chip ruled-highlight"><span>${label}${arrow}</span><button type="button" data-chip="${index}" aria-label="Remove ${label}">×</button></span>`;
 }
 
 export interface SearchMessage {

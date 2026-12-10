@@ -70,12 +70,12 @@ textarea {
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p, .footer-links > a,
-  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .back, .post-meta, .tags > span,
+  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .back, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
-  .sidebar-title, .sidebar-label, .post-alsoon-label,
+  .post-alsoon-label,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
   .kbar-mode,
-  .kbar-chip > span, .kbar-more > span,
+  .filter-chip > span, .kbar-more > span,
   #sp-status, .sp-count, .sp-facets > p,
   .fontlab-head strong, .fontlab-group > p,
   .fontlab-group[data-role="ui"] .fontlab-sample, .toast
@@ -624,12 +624,18 @@ a:hover {
   margin-top: 0.7rem;
 }
 
-.tags span {
-  font-size: 0.72rem;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  padding: 0.08rem 0.5rem;
-  border-radius: var(--radius-small);
+.tags a {
+  text-decoration: none;
+}
+
+.tags a:is(:hover, :focus-visible) {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.tags a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ── Post content ── */
@@ -1049,6 +1055,22 @@ a:hover {
   margin: 0.5rem 0;
 }
 
+.post-content a[data-footnote-backref] {
+  display: inline-block;
+  padding: 0.08em 0.4em;
+  border-inline-start: var(--highlight-rule-width) solid var(--accent);
+  background: var(--ruled-highlight);
+  color: var(--text);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.post-content a[data-footnote-backref]:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .post-content a[data-footnote-ref] {
   font-size: 0.75em;
   font-family: var(--font);
@@ -1096,6 +1118,28 @@ a:hover {
   display: block;
 }
 
+.has-sidenotes .sidenote[data-note-active] {
+  isolation: isolate;
+  color: var(--text);
+}
+
+/* Paint into the margin so highlighting a note never reflows its neighbors. */
+.has-sidenotes .sidenote[data-note-active]::before {
+  content: "";
+  position: absolute;
+  inset: -0.15rem -0.45rem -0.15rem -0.65rem;
+  z-index: -1;
+  pointer-events: none;
+  border-inline-start: var(--highlight-rule-width) solid var(--accent);
+  background: var(--ruled-highlight);
+}
+
+.has-sidenotes a[data-footnote-ref][data-note-active] {
+  color: var(--text);
+  background: var(--ruled-highlight);
+  box-shadow: 0 0 0 0.2em var(--ruled-highlight);
+}
+
 .has-sidenotes section[data-footnotes],
 .has-sidenotes section.footnotes {
   display: none;
@@ -1111,6 +1155,7 @@ a:hover {
 
 .sidenote-number {
   cursor: pointer;
+  text-decoration: none;
   font-family: var(--mono);
   font-size: 0.7rem;
   /* 600 resolved up to Suisse Mono Bold (no medium cut exists); bold is
@@ -1135,189 +1180,122 @@ a:hover {
   font-size: 0.82em;
 }
 
-/* ── Scroll sidebar ── */
+/* ── Article outline ── */
 
-.scroll-sidebar {
-  position: fixed;
-  left: 0;
-  top: 0;
-  height: 100%;
-  width: 28px;
-  z-index: 40;
-  pointer-events: none;
-  display: none;
-  clip-path: inset(0 -9999px 0 0);
-}
-
-.scroll-sidebar.visible {
-  display: block;
-}
-
-/* If no legal layout exists (see sidebar.ts invariants), hide entirely. */
-.scroll-sidebar.rules-unmet {
-  display: none !important;
-}
-
-/* Label truncation ladder for tight layouts: clamp to 2 lines, then 1. */
-.scroll-sidebar.clamp-2 .sidebar-label,
-.scroll-sidebar.clamp-1 .sidebar-label {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.scroll-sidebar.clamp-2 .sidebar-label {
-  -webkit-line-clamp: 2;
-}
-
-.scroll-sidebar.clamp-1 .sidebar-label {
-  -webkit-line-clamp: 1;
-}
-
-/* Clipped window for the pannable track: starts below the header (set by
-   JS) and soft-fades content at its top and bottom edges. */
-.sidebar-railview {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 800px;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 30px, #000 calc(100% - 24px), transparent);
-}
-
-.sidebar-track {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 800px;
-  pointer-events: none;
-  will-change: transform;
-}
-
-/* ── Sidebar title: high, wide, no dot; the rail fades out beneath it ── */
-
-.sidebar-header {
-  position: absolute;
-  top: calc(var(--chrome-h) + 14px);
-  left: 11px;
-  /* stretch across the sidebar's own column, never into the body gap */
-  width: var(--sidebar-safe-width, 200px);
-  pointer-events: none;
-  z-index: 3;
-  /* revealed together with the labels */
-  opacity: 0;
-  transition: opacity 150ms;
-}
-
-.scroll-sidebar.hovering .sidebar-header {
-  opacity: 1;
-}
-
-.sidebar-title {
-  font-family: var(--font);
-  font-size: 1.02rem;
-  /* Regular cut — the title must never read as bold */
-  font-weight: 400;
-  line-height: 1.3;
+.article-outline {
+  position: sticky;
+  top: var(--chrome-h);
+  align-self: start;
+  z-index: 35;
   color: var(--text);
-  hyphens: auto;
-  overflow-wrap: break-word;
+  background: var(--bg);
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
-.sidebar-line {
-  position: absolute;
-  /* 2px bar centered on the dot column (dot centers sit at x=17.5) */
-  left: 16.5px;
-  width: 2px;
-  background: #c2c2c2;
-  z-index: 0;
-}
-
-.sidebar-progress {
-  position: absolute;
-  /* accent overlay sitting exactly on the 2px line — this is the rail's
-     "scrollbar": the read portion of the page, in green */
-  left: 16.5px;
-  width: 2px;
-  background: var(--accent);
-  z-index: 1;
-}
-
-.sidebar-item {
-  position: absolute;
-  left: 0;
+.article-outline summary {
   display: flex;
   align-items: center;
-  transform: translateY(-50%);
-  text-decoration: none;
-  pointer-events: auto;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: 0.6rem;
+  border-block: 1px solid var(--border);
   cursor: pointer;
-  z-index: 2;
+  list-style: none;
 }
 
-.sidebar-item::after {
-  content: '';
+.article-outline summary::-webkit-details-marker { display: none; }
+.article-outline summary svg { rotate: 90deg; }
+.article-outline details[open] > summary svg { rotate: -90deg; }
+
+.outline-scroll {
   position: absolute;
-  inset: -8px -12px;
+  inset-inline: 0;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+  padding-block: 0.4rem;
 }
 
-.sidebar-dot {
-  width: 13px;
-  height: 13px;
-  margin-left: 11px;
-  flex-shrink: 0;
-  display: block;
-  overflow: visible;
+.article-outline ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.article-outline ul ul { padding-inline-start: 0.8rem; }
+
+.outline-row {
+  display: flex;
+  align-items: flex-start;
+  border-inline-start: var(--highlight-rule-width) solid transparent;
+}
+.outline-row a {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  color: var(--search-muted, #686e6a);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.outline-row button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.outline-row button[hidden] { display: none; }
+.outline-row button[aria-expanded="true"] svg { rotate: 90deg; }
+.outline-row:has(a[aria-current], :focus-visible),
+.outline-row:hover {
+  border-inline-start-color: var(--accent);
+  background: var(--ruled-highlight);
+}
+.outline-row:is(:hover, :focus-within) a,
+.outline-row a[aria-current] { color: var(--text); }
+.article-outline :is(button, a, summary):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
-/* LW mechanism (ForumMagnum FixedPositionToC): the halo is OPAQUE page
-   background — it cleanly eats a window out of the line/progress bar —
-   and the kernel is a small dark dot on top. No translucency. */
-.sidebar-dot-halo {
-  fill: var(--bg);
+@media (min-width: 66rem) {
+  .post:has(> .article-outline) {
+    --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
+    --outline-gap: 1.6rem;
+    display: grid;
+    grid-template-columns: calc(var(--outline-space) - var(--outline-gap)) minmax(0, 1fr);
+    column-gap: var(--outline-gap);
+    margin-inline-start: calc(-1 * var(--outline-space));
+  }
+  .post:has(> .article-outline) > :not(.article-outline) { grid-column: 2; }
+  .article-outline {
+    grid-area: 2 / 1;
+    top: calc(var(--chrome-h) + 1.5rem);
+  }
+  .article-outline summary {
+    min-height: 2.1rem;
+    border-block-start: 0;
+  }
+  .outline-scroll {
+    position: static;
+    max-height: calc(100dvh - var(--chrome-h) - 5rem);
+    border-block-end: 0;
+  }
 }
 
-.sidebar-dot-inner {
-  fill: #6e6e6e;
-  transition: fill 150ms;
+@media (max-width: 65.999rem) {
+  .post:has(> .article-outline) .post-content [id] {
+    scroll-margin-top: calc(var(--chrome-h) + 50px);
+  }
+  .outline-row a, .outline-row button { min-height: 36px; }
 }
-
-.sidebar-item:hover .sidebar-dot-inner {
-  fill: #444444;
-}
-
-.sidebar-item.active .sidebar-dot-inner {
-  fill: var(--accent);
-}
-
-.sidebar-label {
-  margin-left: 12px;
-  font-size: 0.9rem;
-  font-family: var(--font);
-  color: var(--muted);
-  opacity: 0;
-  transition: opacity 150ms;
-  max-width: var(--sidebar-safe-width, 200px);
-  line-height: 1.2;
-  hyphens: auto;
-  overflow-wrap: break-word;
-}
-
-.sidebar-item.level-3 .sidebar-label {
-  margin-left: 26px;
-}
-
-.scroll-sidebar.hovering .sidebar-label {
-  opacity: 1;
-}
-
-.sidebar-item.active .sidebar-label {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 
 /* ── Search palette ── */
 
@@ -1387,9 +1365,14 @@ a:hover {
 .kbar,
 .search-page {
   --search-border: #c8ceca;
-  --search-input-size: max(16px, 1.125rem);
   --search-hover: color-mix(in srgb, var(--accent) 4.5%, var(--bg));
   --search-highlight: color-mix(in srgb, var(--accent) var(--highlight-strength), transparent);
+}
+
+.kbar,
+.search-page,
+.tags {
+  --search-input-size: max(16px, 1.125rem);
 }
 
 .kbar {
@@ -1429,8 +1412,9 @@ a:hover {
   display: contents;
 }
 
-.kbar-chip {
+.filter-chip {
   --remove-size: 1.55rem;
+  --chip-inset: calc(0.12rem + (var(--remove-size) - 0.5em) / 2);
   display: inline-flex;
   align-items: center;
   gap: 0.08rem;
@@ -1438,13 +1422,18 @@ a:hover {
   font-size: var(--search-input-size);
   font-weight: 400;
   line-height: 1.25;
-  /* Balance the label's inset with the space around the remove glyph. */
-  padding-inline: calc(0.12rem + (var(--remove-size) - 0.5em) / 2) 0.12rem;
+  padding-inline: var(--chip-inset);
+  min-block-size: 1.65rem;
   white-space: nowrap;
   max-width: 100%;
 }
 
-.kbar-chip > span {
+.kbar-chip {
+  /* The remove button supplies the rest of the trailing inset. */
+  padding-inline-end: 0.12rem;
+}
+
+.filter-chip > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2720,8 +2709,9 @@ a:hover {
     min-block-size: 36px;
   }
 
-  .kbar-chip {
+  .filter-chip {
     --remove-size: 36px;
+    min-block-size: 36px;
   }
 
   .sp-pagination button {

@@ -1,0 +1,28 @@
+---
+import type { MarkdownHeading } from "astro";
+interface Props { headings: MarkdownHeading[]; id?: string }
+
+const { headings, id } = Astro.props;
+const items: { heading: MarkdownHeading; children: MarkdownHeading[] }[] = [];
+for (const heading of headings) {
+  const parent = items.at(-1);
+  if (parent && heading.depth > parent.heading.depth) parent.children.push(heading);
+  else items.push({ heading, children: [] });
+}
+---
+<ul id={id}>
+  {items.map(({ heading, children }) => (
+    <li>
+      <div class="outline-row">
+        <a href={`#${encodeURIComponent(heading.slug)}`}>{heading.text}</a>
+        {children.length > 0 && (
+          <button type="button" hidden aria-label={`Subsections of ${heading.text}`}
+            aria-expanded="true" aria-controls={`outline-children-${heading.slug}`}>
+            <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
+          </button>
+        )}
+      </div>
+      {children.length > 0 && <Astro.self headings={children} id={`outline-children-${heading.slug}`} />}
+    </li>
+  ))}
+</ul>

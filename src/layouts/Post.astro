@@ -1,5 +1,7 @@
 ---
 import { ARROW_LEFT } from "../lib/icons";
+import type { MarkdownHeading } from "astro";
+import OutlineList from "../components/OutlineList.astro";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
 import { formatDate, formatDuration, readingMinutes } from "../lib/format";
@@ -17,7 +19,7 @@ interface Props {
   tags?: string[];
   alsoOn?: AlsoOn[];
   wordCount?: number;
-  sidebarCompression?: "auto" | number;
+  headings: MarkdownHeading[];
   backHref?: string;
   backLabel?: string;
 }
@@ -30,10 +32,11 @@ const {
   tags = [],
   alsoOn = [],
   wordCount = 0,
-  sidebarCompression = "auto",
+  headings,
   backHref = "/blog",
   backLabel = "Blog",
 } = Astro.props;
+const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
 const minutes = readingMinutes(wordCount);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
@@ -71,11 +74,23 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       </div>
       {uniqueTags.length > 0 && (
         <div class="tags">
-          {uniqueTags.map((t) => <span>{t}</span>)}
+          {uniqueTags.map((tag) => (
+            <a class="filter-chip ruled-highlight" href={`/tags/${encodeURIComponent(tag)}/`}>
+              <span>#{tag}</span>
+            </a>
+          ))}
         </div>
       )}
     </header>
-    <div class="post-content" data-word-count={wordCount || undefined} data-sidebar-compression={String(sidebarCompression)}>
+    {outline.length > 0 && (
+      <nav class="article-outline" aria-label="On this page">
+        <details>
+          <summary>On this page <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg></summary>
+          <div class="outline-scroll"><OutlineList headings={outline} /></div>
+        </details>
+      </nav>
+    )}
+    <div class="post-content" data-word-count={wordCount || undefined}>
       <slot />
     </div>
     {alsoLinks.length > 0 && (

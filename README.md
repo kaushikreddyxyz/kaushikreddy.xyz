@@ -8,7 +8,8 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
 - Hover-expand long sidenotes (desktop) with mobile footnote fallback
-- Left sticky outline rail with active section highlighting and next-heading progress
+- Expandable article outline that follows the current heading in the left margin. On smaller screens, open **On this page** to jump to a section.
+- Linked tag chips on articles open each tag’s page.
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for
   sections or `#` for tags, then press Tab or Space to apply a highlighted
@@ -120,7 +121,10 @@ Sentence with a note.[^my-note]
 [^my-note]: Footnote text.
 ```
 
-The desktop renderer maps these to margin sidenotes while preserving the canonical footnote section.
+On wide screens, hovering or focusing a reference or its margin note highlights
+the pair. Click the reference or the note number to copy its link. The note
+text is selectable. On narrow screens, references jump to endnotes. Each
+numbered chip at the end of a note returns to the corresponding occurrence.
 
 ### Figures with Caption + Alignment + Dimensions
 

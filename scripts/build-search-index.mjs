@@ -24,6 +24,7 @@ const strip = (html) =>
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<annotation[\s\S]*?<\/annotation>/gi, " ")
+    .replace(/<a\b[^>]*\sdata-footnote-backref(?=[\s=>])[^>]*>[\s\S]*?<\/a>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
@@ -100,10 +101,11 @@ for await (const file of htmlFiles(DIST)) {
     / — Kaushik Reddy$/,
     ""
   );
-  const tagsMatch = html.match(/<div class="tags">([\s\S]*?)<\/div>/);
-  const tags = tagsMatch
-    ? [...tagsMatch[1].matchAll(/<span>([\s\S]*?)<\/span>/g)].map((m) => strip(m[1]).toLowerCase())
-    : [];
+  const tagBlock = html.match(/<div class="tags">([\s\S]*?)<\/div>/)?.[1] ?? "";
+  const tagLinks = [...tagBlock.matchAll(/href="\/tags\/([^"]+)\/"/g)];
+  const tags = tagLinks.length
+    ? tagLinks.map(([, slug]) => decodeURIComponent(strip(slug)))
+    : [...tagBlock.matchAll(/<span>([\s\S]*?)<\/span>/g)].map(([, label]) => strip(label).toLowerCase());
   const dateMatch = html.match(/<time datetime="([^"]+)"/);
   const date = dateMatch ? dateMatch[1].slice(0, 10) : null;
   const region = contentRegion(html);
