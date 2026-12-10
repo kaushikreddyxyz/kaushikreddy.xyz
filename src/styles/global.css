@@ -1385,9 +1385,16 @@ a:hover {
 }
 
 .kbar .search-message {
-  margin: 0;
-  padding: 0.6rem 1.05rem;
+  align-self: flex-end;
+  flex: 0 0 auto;
+  max-inline-size: calc(100% - 2.1rem);
+  margin: 0.4rem 1.05rem 0.65rem;
+  padding: 0.4rem 0.65rem;
   border: 0;
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 0;
+  background: var(--code-bg);
+  color: var(--text);
   font-size: 0.84rem;
 }
 

@@ -1053,8 +1053,8 @@ function buildUI(): void {
         <span>Commands</span>
         <button class="kbar-command-back" type="button">Back to search</button>
       </div>
-      <p class="search-message" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
+      <p class="search-message" role="status" hidden></p>
       <div class="kbar-footer">
         <div class="kbar-hints">
           <span class="kbar-row-hint">Select ${key(K_UP)}${key(K_DOWN)}</span>
