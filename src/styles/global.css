@@ -28,6 +28,10 @@
   --radius-large: 1.15rem;
 }
 
+:root[data-menu-highlight="bar"] {
+  --menu-highlight: transparent;
+}
+
 /* ── Reset ── */
 
 *,
@@ -1357,7 +1361,7 @@ a:hover {
   width: min(41rem, calc(100% - 2rem));
   max-height: calc(100dvh - var(--kbar-top) - 1rem);
   background: var(--bg);
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--accent) 88%, var(--bg));
   border-radius: var(--radius-large);
   box-shadow: 0 10px 28px rgb(24 33 28 / 14%);
   overflow: hidden;
@@ -1841,6 +1845,11 @@ a:hover {
 
 /* One ruled highlight for blockquotes, chips, and highlighted rows. */
 .ruled-highlight,
+.post-content blockquote {
+  --menu-highlight: var(--ruled-highlight);
+}
+
+.ruled-highlight,
 .post-content blockquote,
 .kbar-item.active,
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible),
@@ -1849,7 +1858,7 @@ a:hover {
 .tag-cloud-item:is(:hover, :focus-visible) {
   border-inline-start: 3px solid var(--accent);
   border-radius: 0;
-  background: var(--ruled-highlight);
+  background: var(--menu-highlight, var(--ruled-highlight));
 }
 
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible) {
