@@ -514,11 +514,7 @@ a:hover {
 
 .blog-entry-link:is(:hover, :focus-visible),
 .tag-cloud-item:is(:hover, :focus-visible) {
-  color: var(--accent);
-}
-
-.blog-entry-link:is(:hover, :focus-visible) p {
-  color: var(--reading-color);
+  color: var(--text);
 }
 
 /* ── Post header ── */
@@ -1405,9 +1401,10 @@ a:hover {
 .search-message {
   margin: 0.65rem 0;
   padding: 0.45rem 0.8rem;
-  font-size: 0.9rem;
+  background: color-mix(in srgb, var(--text) 5%, var(--bg));
+  font-size: 0.84rem;
   line-height: 1.55;
-  color: var(--text);
+  color: var(--search-muted);
   overflow-wrap: anywhere;
 }
 
@@ -1815,7 +1812,7 @@ a:hover {
   border-inline-start: 3px solid transparent;
 }
 
-/* One ruled highlight for notices, chips, and highlighted rows. */
+/* One ruled highlight for blockquotes, chips, and highlighted rows. */
 .ruled-highlight,
 .post-content blockquote,
 .kbar-item.active,
@@ -2001,10 +1998,6 @@ a:hover {
   font-size: 1.04rem;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.sp-item a:hover .kbar-title {
-  color: var(--accent);
 }
 
 .sp-item .kbar-snippet {

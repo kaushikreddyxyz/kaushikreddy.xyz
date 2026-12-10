@@ -1063,7 +1063,7 @@ function buildUI(): void {
       </div>
       ${modeBarHTML()}
       <div class="kbar-commandbar" hidden>Commands</div>
-      <p class="search-message ruled-highlight" role="status" hidden></p>
+      <p class="search-message" role="status" hidden></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-footer">
         <div class="kbar-hints">
