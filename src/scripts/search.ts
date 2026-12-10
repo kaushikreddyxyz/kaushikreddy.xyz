@@ -1789,6 +1789,9 @@ function initSearchPage(): void {
   const viewButtons = [...spView.querySelectorAll<HTMLButtonElement>('[data-view]')];
   const sortControls = root.querySelector<HTMLElement>('[data-sort-controls]')!;
   const spFacets = document.getElementById('sp-facets')!;
+  const facetList = document.getElementById('sp-facet-list')!;
+  const facetViews = [...spFacets.querySelectorAll<HTMLButtonElement>('[data-facet-view]')];
+  const facetPages = spFacets.querySelector<HTMLElement>('.sp-facet-pages')!;
   const spFilterToggle = document.getElementById('sp-filter-toggle')!;
   const spFilterCount = document.getElementById('sp-filter-count')!;
   const spSortToggle = document.getElementById('sp-sort-toggle')!;
@@ -1901,6 +1904,8 @@ function initSearchPage(): void {
 
   // Keep current result counts and retain the filter roster while a prefix is typed.
   let facetResults: { entry: Entry }[] = [];
+  let preferredFacetView = 'scope';
+  let lastFilterPrefix: string | undefined;
   let filtersOpenedManually = false;
   let matchingFilterPrefix = false;
   let dismissedFilterPrefix = false;
@@ -1916,13 +1921,37 @@ function initSearchPage(): void {
     updateFilterDisclosure();
   });
 
+  const updateFacetView = () => {
+    const groups = [...facetList.querySelectorAll<HTMLElement>('[data-facet-group]')];
+    const current = groups.find((group) => group.dataset.facetGroup === preferredFacetView) ?? groups[0];
+    const kind = current?.dataset.facetGroup ?? '';
+    if (spFacets.dataset.view !== kind) facetList.scrollTop = 0;
+    spFacets.dataset.view = kind;
+    facetPages.hidden = !current?.querySelector('.item-count');
+    for (const button of facetViews) {
+      button.hidden = !groups.some((group) => group.dataset.facetGroup === button.dataset.facetView);
+      button.disabled = groups.length < 2;
+      button.setAttribute('aria-pressed', String(button.dataset.facetView === kind));
+    }
+  };
+  for (const button of facetViews) {
+    button.addEventListener('click', () => {
+      preferredFacetView = button.dataset.facetView!;
+      updateFacetView();
+    });
+  }
+
   const paintFacets = (results = facetResults) => {
     facetResults = results;
-    const focused = spFacets.contains(document.activeElement)
+    const focused = facetList.contains(document.activeElement)
       ? (document.activeElement as HTMLButtonElement).dataset
       : null;
     const { docsBySection, docsByTag } = collectFacetPages(results.map(({ entry }) => entry));
     const token = tokenAtCaret();
+    if (token && (token.prefix !== lastFilterPrefix || document.activeElement === spInput)) {
+      preferredFacetView = token.prefix.startsWith('#') ? 'tag' : 'scope';
+    }
+    lastFilterPrefix = token?.prefix;
     const matches = token ? matchingFilters(token.prefix) : [];
     const matchingLabels = new Set(matches.map(chipLabel));
     matchingFilterPrefix = matchingLabels.size > 0;
@@ -1937,27 +1966,34 @@ function initSearchPage(): void {
     }
     const has = (kind: Chip['kind'], value: string) =>
       pageChips.some((c) => c.kind === kind && c.value === value);
-    const row = (kind: 'scope' | 'tag', value: string, count: number | undefined) => {
+    // Keep applied filters removable even when the query returns no pages.
+    for (const chip of pageChips) {
+      const counts = chip.kind === 'scope' ? docsBySection : docsByTag;
+      if (!counts.has(chip.value)) counts.set(chip.value, new Set());
+    }
+    const row = (kind: 'scope' | 'tag', value: string, count: number) => {
       const selected = has(kind, value);
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : pageCountHTML(count)}</button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count || selected ? pageCountHTML(count) : ''}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
-      .map(([s, d]) => row('scope', s, d.size || undefined))
+      .map(([s, d]) => row('scope', s, d.size))
       .join('');
     const tagRows = [...docsByTag.entries()]
       .sort((a, b) => b[1].size - a[1].size)
-      .map(([t, d]) => row('tag', t, d.size || undefined))
+      .map(([t, d]) => row('tag', t, d.size))
       .join('');
-    const heading = (label: string, facets: Map<string, Set<string>>) =>
-      `<p class="count-heading"><span>${label}</span>${[...facets.values()].some((pages) => pages.size)
+    const heading = (label: string, kind: Chip['kind'], facets: Map<string, Set<string>>) =>
+      `<p class="count-heading"><span>${label}</span>${[...facets].some(([value, pages]) => pages.size || has(kind, value))
         ? '<span aria-hidden="true">Pages</span>' : ''}</p>`;
-    spFacets.innerHTML =
-      (secRows ? `<div class="sp-facet-group">${heading('Section', docsBySection)}${secRows}</div>` : '') +
-      (tagRows ? `<div class="sp-facet-group">${heading('Tags', docsByTag)}${tagRows}</div>` : '');
+    facetList.innerHTML =
+      (secRows ? `<div class="sp-facet-group" data-facet-group="scope" role="group" aria-label="Sections">${heading('Section', 'scope', docsBySection)}${secRows}</div>` : '') +
+      (tagRows ? `<div class="sp-facet-group" data-facet-group="tag" role="group" aria-label="Tags">${heading('Tags', 'tag', docsByTag)}${tagRows}</div>` : '');
+    spFacets.hidden = !secRows && !tagRows;
+    updateFacetView();
     const activeFilters = pageChips.length + (searchMode === 'grep' ? Object.values(grepOpts).filter(Boolean).length : 0);
     spFilterCount.textContent = activeFilters ? ` · ${activeFilters}` : '';
     spFilterToggle.hidden = searchMode !== 'grep' && !secRows && !tagRows;
@@ -1966,6 +2002,13 @@ function initSearchPage(): void {
     markFacetCursor(candidate
       ? facetButtons().find((button) => facetLabel(button) === chipLabel(candidate))
       : undefined);
+    const cursor = facetList.querySelector<HTMLElement>('.filter-cursor');
+    if (cursor?.getClientRects().length && facetList.scrollHeight > facetList.clientHeight) {
+      const row = cursor.getBoundingClientRect();
+      const panel = facetList.getBoundingClientRect();
+      if (row.top < panel.top) facetList.scrollTop += row.top - panel.top;
+      else if (row.bottom > panel.bottom) facetList.scrollTop += row.bottom - panel.bottom;
+    }
     if (focused) {
       const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
         .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
@@ -2052,7 +2095,7 @@ function initSearchPage(): void {
     const start = (resultPage - 1) * RESULTS_PER_PAGE;
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
-    const count = pageCount > 1 ? `<span class="sp-status-range">${range} / ${total}</span>` : String(total);
+    const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
     spStatus.innerHTML = `${count} ${unit}${total === 1 ? '' : 's'}`;
     paintPagination(pageCount);
     return rows.slice(start, end);
@@ -2100,6 +2143,7 @@ function initSearchPage(): void {
         return;
       }
       const hits = patternHits(filteredPool(), re);
+      spResultsBar.toggleAttribute('data-many-results', hits.length > RESULTS_PER_PAGE);
       paintFacets(hits);
       if (hits.length === 0) {
         clearResults(completingFilter ? null : noResults(text));
@@ -2136,14 +2180,16 @@ function initSearchPage(): void {
     // ── smart / keyword modes ──
     const results = smartResults('page', text, scopes, tags, index.entries.length)
       .filter((r) => r.conf === null || r.conf > 0.01);
+    spResultsBar.toggleAttribute('data-many-results', results.length > RESULTS_PER_PAGE);
     const qTerms = terms(text);
     const regexes = termRegexes(qTerms);
-    paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
     const message = semanticMessage(results, text);
     if (message?.kind === 'empty' || message?.kind === 'loading') {
+      paintFacets([]);
       clearResults(completingFilter && message.kind === 'empty' ? null : message);
       return;
     }
+    paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
     showResultsMessage(completingFilter && message?.kind === 'weak' ? null : message);
 
     const snippet = (entry: Entry) =>

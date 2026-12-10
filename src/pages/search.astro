@@ -27,10 +27,17 @@ import Base from "../layouts/Base.astro";
         Filters<span id="sp-filter-count"></span>
       </button>
     </div>
-    <p class="search-message" id="sp-message" role="status" hidden></p>
     <div class="sp-layout">
-      <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
+      <aside class="sp-facets" id="sp-facets" aria-label="Filters" hidden>
+        <div class="sp-facet-switcher" role="group" aria-label="Filter category">
+          <button type="button" class="kbar-mode" data-facet-view="scope" aria-controls="sp-facet-list">Sections</button>
+          <button type="button" class="kbar-mode" data-facet-view="tag" aria-controls="sp-facet-list">Tags</button>
+          <span class="sp-facet-pages" aria-hidden="true">Pages</span>
+        </div>
+        <div id="sp-facet-list"></div>
+      </aside>
       <div class="sp-main">
+        <p class="search-message" id="sp-message" role="status" hidden></p>
         <div class="sp-results-bar" id="sp-results-bar">
           <span class="sp-results-summary">
             <span class="sp-status" id="sp-status" role="status"></span>
