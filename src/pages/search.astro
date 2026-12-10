@@ -18,6 +18,7 @@ import Base from "../layouts/Base.astro";
       />
     </div>
     <div id="sp-modes"></div>
+    <p class="search-message" id="sp-message" role="status" hidden></p>
     <p class="sp-status">
       <span id="sp-status" role="status"></span>
       <span class="sp-controls">
@@ -30,7 +31,6 @@ import Base from "../layouts/Base.astro";
     <div class="sp-layout">
       <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>
       <div class="sp-main">
-        <p class="search-message" id="sp-message" role="status" hidden></p>
         <ul class="sp-results" id="sp-results"></ul>
       </div>
     </div>

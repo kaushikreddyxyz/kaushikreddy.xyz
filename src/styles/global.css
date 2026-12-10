@@ -1375,21 +1375,20 @@ a:hover {
 }
 
 .search-message {
-  margin: 0 0 1rem;
-  padding: 0.15rem 0 0.15rem 0.65rem;
-  border-inline-start: 1px solid var(--search-border);
+  margin: 0.65rem 0;
+  padding: 0.45rem 0.8rem;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
+  corner-shape: round;
+  background: var(--code-bg);
   font-size: 0.9rem;
   line-height: 1.55;
-  color: var(--search-muted);
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .kbar .search-message {
-  margin: 0;
-  padding: 0.6rem 1.05rem;
-  border: 0;
-  color: var(--accent);
-  font-size: 0.84rem;
+  margin-inline: 1.05rem;
 }
 
 .kbar-input {
@@ -1621,6 +1620,14 @@ a:hover {
   display: contents;
 }
 
+.sp-chips .kbar-chip {
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  corner-shape: round;
+  background: var(--search-highlight);
+  color: var(--text);
+}
+
 .sp-input {
   appearance: none;
   border: none;
@@ -1781,7 +1788,9 @@ a:hover {
   width: 100%;
   background: none;
   border: none;
-  border-radius: var(--radius-medium);
+  border-inline-start: 3px solid transparent;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  corner-shape: round;
   padding: 0.25rem 0.4rem;
   font-family: var(--font);
   font-size: 0.82rem;
@@ -1794,13 +1803,13 @@ a:hover {
   color: var(--accent);
 }
 
-.sp-facet.prefix-match {
-  color: var(--accent);
-  background: var(--search-hover);
+.sp-facet:is(.prefix-match, .active) {
+  border-inline-start-color: var(--accent);
+  background: var(--search-highlight);
+  color: var(--text);
 }
 
 .sp-facet.active {
-  color: var(--accent);
   font-weight: 600;
 }
 

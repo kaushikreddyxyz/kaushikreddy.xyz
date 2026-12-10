@@ -277,6 +277,7 @@ const saveData = (navigator as any).connection?.saveData === true;
 let cloudState: 'ok' | 'failed' = 'ok';
 let cloudStrikes = 0; // network flakes are forgiven once; server errors fail hard
 let pageRepaint: (() => void) | null = null; // /search page re-render hook
+let pageMessageRepaint: (() => void) | null = null;
 
 type SearchSurface = 'palette' | 'page';
 interface RerankRequest {
@@ -688,7 +689,7 @@ function writeSearchMode(params: URLSearchParams): void {
 // URL of the full-results page for the current query state.
 function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
   const p = new URLSearchParams();
-  if (text) p.set('q', text);
+  if (text.trim()) p.set('q', text);
   if (scopes.length) p.set('in', scopes.join(','));
   if (tags.length) p.set('tags', tags.join(','));
   writeSearchMode(p);
@@ -1233,9 +1234,8 @@ function setSearchMessage(element: HTMLElement, message: SearchMessage | null): 
 }
 
 function paintPaletteMessage(): void {
-  const progress = palette.dataset.view === 'search' ? statusText() : '';
   setSearchMessage(paletteMessage, paletteResultsMessage ??
-    (progress ? { kind: 'loading', text: progress } : null));
+    (palette.dataset.view === 'search' ? modelProgressMessage() : null));
 }
 
 function indexMessage(): SearchMessage {
@@ -1265,15 +1265,15 @@ function semanticMessage(results: Result[], text: string): SearchMessage | null 
     : null;
 }
 
-function statusText(): string {
-  if (searchMode === 'smart' && modelState === 'loading')
-    return `Improving results (${Math.round(modelProgress * 100)}%)`;
-  return '';
+function modelProgressMessage(): SearchMessage | null {
+  if (searchMode !== 'smart' || modelState !== 'loading') return null;
+  return { kind: 'loading', text: `Improving results (${Math.round(modelProgress * 100)}%)` };
 }
 
 function onModelProgress(): void {
   const settled = modelState === 'ready' || modelState === 'failed';
   if (settled) pageRepaint?.();
+  else pageMessageRepaint?.();
   if (!open || !overlay) return;
   const searching = palette.dataset.view === 'search';
   if (searching) paintPaletteMessage();
@@ -1374,7 +1374,7 @@ function render(): void {
   const scopes = chips.filter((c) => c.kind === 'scope').map((c) => c.value);
   const tags = chips.filter((c) => c.kind === 'tag').map((c) => c.value);
   const externalChip = chips.find((c) => c.kind === 'external');
-  fullSearchLink.href = seeAllUrl(text, scopes, tags);
+  fullSearchLink.href = seeAllUrl(completingFilter ? text : raw, scopes, tags);
 
   // completion suggestions for a filter being typed
   suggestions.forEach(({ chip, description }) => {
@@ -1716,7 +1716,7 @@ function initSearchPage(): void {
     const url = new URL(location.href);
     const p = url.searchParams;
     for (const key of ['q', 'in', 'tags']) p.delete(key);
-    if (text) p.set('q', text);
+    if (text.trim()) p.set('q', text);
     const sc = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tg = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
     if (sc.length) p.set('in', sc.join(','));
@@ -1797,8 +1797,16 @@ function initSearchPage(): void {
     return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`).join('');
   };
 
-  const showMessage = (message: SearchMessage) => {
-    setSearchMessage(spMessage, message);
+  let pageResultsMessage: SearchMessage | null = null;
+  const paintPageMessage = () => {
+    setSearchMessage(spMessage, pageResultsMessage ?? modelProgressMessage());
+  };
+  const showResultsMessage = (message: SearchMessage | null) => {
+    pageResultsMessage = message;
+    paintPageMessage();
+  };
+  const clearResults = (message: SearchMessage | null) => {
+    showResultsMessage(message);
     spStatus.textContent = '';
     spResults.innerHTML = '';
     spView.hidden = true;
@@ -1806,32 +1814,35 @@ function initSearchPage(): void {
 
   const paint = () => {
     if (!index) {
-      showMessage(indexMessage());
+      clearResults(indexMessage());
       return;
     }
     const typed = spInput.value;
-    const pending = searchMode === 'smart' ? tokenAtCaret() : null;
-    // Pattern search leaves the input literal until a filter is committed.
-    const text = pending && (matchingFilters(pending.prefix).length || /^[@#]$/.test(pending.prefix))
+    const pending = tokenAtCaret();
+    // As in the palette, a recognized filter in progress is separate from query text.
+    const completingFilter = pending !== null &&
+      (matchingFilters(pending.prefix).length > 0 || pending.prefix.length === 1);
+    const text = completingFilter
       ? (typed.slice(0, pending.start) + typed.slice(pending.end)).trim()
       : typed.trim();
     const scopes = pageChips.filter((c) => c.kind === 'scope').map((c) => c.value);
     const tags = pageChips.filter((c) => c.kind === 'tag').map((c) => c.value);
-    syncUrl(typed.trim());
-    const progress = statusText();
-    const improving = progress ? ` · ${progress}` : '';
+    syncUrl(typed);
 
     // ── grep mode: literal/regex matching over the original text ──
     if (searchMode === 'grep') {
       spView.hidden = true;
       if (!text) {
-        showMessage({ kind: 'notice', text: 'Enter a word, phrase, or pattern to search.' });
+        clearResults(completingFilter ? null : {
+          kind: 'notice',
+          text: 'Enter a word, phrase, or pattern to search.',
+        });
         paintFacets(filteredPool().map((entry) => ({ entry })));
         return;
       }
       const re = buildGrepRegex(text);
       if (!re) {
-        showMessage(INVALID_REGEX);
+        clearResults(INVALID_REGEX);
         paintFacets([]);
         return;
       }
@@ -1842,10 +1853,10 @@ function initSearchPage(): void {
         .slice(0, 100);
       paintFacets(hits);
       if (hits.length === 0) {
-        showMessage(noResults(text));
+        clearResults(completingFilter ? null : noResults(text));
         return;
       }
-      setSearchMessage(spMessage, null);
+      showResultsMessage(null);
       const total = hits.reduce((a, h) => a + h.count, 0);
       spStatus.textContent = `${total} match${total === 1 ? '' : 'es'} in ${hits.length} section${
         hits.length === 1 ? '' : 's'
@@ -1877,10 +1888,10 @@ function initSearchPage(): void {
     paintFacets(text ? results : filteredPool().map((entry) => ({ entry })));
     const message = semanticMessage(results, text);
     if (message?.kind === 'empty' || message?.kind === 'loading') {
-      showMessage(message);
+      clearResults(completingFilter && message.kind === 'empty' ? null : message);
       return;
     }
-    setSearchMessage(spMessage, message);
+    showResultsMessage(completingFilter && message?.kind === 'weak' ? null : message);
 
     const itemHTML = (r: Result, pct: number | null) => `
       <li class="sp-item">
@@ -1895,7 +1906,7 @@ function initSearchPage(): void {
 
     if (!grouped) {
       const shown = resultShares(results, (r) => r.conf);
-      spStatus.textContent = `${shown.length} result${shown.length === 1 ? '' : 's'}` + improving;
+      spStatus.textContent = `${shown.length} result${shown.length === 1 ? '' : 's'}`;
       spResults.innerHTML = shown.map(({ row, pct }) => itemHTML(row, pct)).join('');
       return;
     }
@@ -1912,8 +1923,7 @@ function initSearchPage(): void {
     const label = text ? 'article' : 'page';
     spStatus.textContent =
       `${shown.length} ${label}${shown.length === 1 ? '' : 's'}` +
-      (text && matches > shown.length ? ` · ${matches} matches` : '') +
-      improving;
+      (text && matches > shown.length ? ` · ${matches} matches` : '');
     spResults.innerHTML = shown
       .map(
         ({ row: [doc, g], pct }) => `
@@ -2008,7 +2018,7 @@ function initSearchPage(): void {
         clearTimeout(debounce);
         paint();
       }
-    } else if (searchMode === 'smart' && e.key === ' ') {
+    } else if (searchMode === 'smart' && e.key === ' ' && !e.shiftKey) {
       if (commitFilter(true)) e.preventDefault();
     } else if (
       e.key === 'Backspace' &&
@@ -2025,6 +2035,7 @@ function initSearchPage(): void {
 
   paintChips();
   pageRepaint = paint;
+  pageMessageRepaint = paintPageMessage;
   paint();
   void loadIndex().then(paint);
   spInput.focus();
