@@ -20,7 +20,17 @@ import Base from "../layouts/Base.astro";
         aria-label="Search"
       />
     </div>
-    <div id="sp-modes"></div>
+    <div class="sp-query-controls">
+      <div id="sp-modes"></div>
+      <button type="button" class="sp-filter-toggle kbar-mode" id="sp-filter-toggle"
+        aria-expanded="false" aria-controls="sp-facets" hidden>
+        Filters
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    </div>
     <p class="search-message" id="sp-message" role="status" hidden></p>
     <div class="sp-layout">
       <aside class="sp-facets" id="sp-facets" aria-label="Filters"></aside>

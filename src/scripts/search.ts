@@ -1763,6 +1763,7 @@ function initSearchPage(): void {
   const viewButtons = [...spView.querySelectorAll<HTMLButtonElement>('[data-view]')];
   const sortControls = root.querySelector<HTMLElement>('[data-sort-controls]')!;
   const spFacets = document.getElementById('sp-facets')!;
+  const spFilterToggle = document.getElementById('sp-filter-toggle')!;
   const spModes = document.getElementById('sp-modes')!;
   const params = new URLSearchParams(location.search);
   const requestedPage = Number(params.get('page'));
@@ -1871,6 +1872,21 @@ function initSearchPage(): void {
 
   // Keep current result counts and retain the filter roster while a prefix is typed.
   let facetResults: { entry: Entry }[] = [];
+  let filtersOpenedManually = false;
+  let matchingFilterPrefix = false;
+  let dismissedFilterPrefix = false;
+  const updateFilterDisclosure = () => {
+    const expanded = filtersOpenedManually || (matchingFilterPrefix && !dismissedFilterPrefix);
+    spFilterToggle.setAttribute('aria-expanded', String(expanded));
+    spFacets.toggleAttribute('data-expanded', expanded);
+  };
+  spFilterToggle.addEventListener('click', () => {
+    const closing = spFilterToggle.getAttribute('aria-expanded') === 'true';
+    filtersOpenedManually = !closing;
+    dismissedFilterPrefix = closing && matchingFilterPrefix;
+    updateFilterDisclosure();
+  });
+
   const paintFacets = (results = facetResults) => {
     facetResults = results;
     const focused = spFacets.contains(document.activeElement)
@@ -1880,6 +1896,8 @@ function initSearchPage(): void {
     const token = tokenAtCaret();
     const matches = token ? matchingFilters(token.prefix) : [];
     const matchingLabels = new Set(matches.map(chipLabel));
+    matchingFilterPrefix = matchingLabels.size > 0;
+    if (!token) dismissedFilterPrefix = false;
     if (token) {
       for (const section of INTERNAL_SCOPES) {
         if (!docsBySection.has(section)) docsBySection.set(section, new Set());
@@ -1909,8 +1927,10 @@ function initSearchPage(): void {
       `<p class="count-heading"><span>${label}</span>${[...facets.values()].some((pages) => pages.size)
         ? '<span aria-hidden="true">Pages</span>' : ''}</p>`;
     spFacets.innerHTML =
-      (secRows ? heading('Section', docsBySection) + secRows : '') +
-      (tagRows ? heading('Tags', docsByTag) + tagRows : '');
+      (secRows ? `<div class="sp-facet-group">${heading('Section', docsBySection)}${secRows}</div>` : '') +
+      (tagRows ? `<div class="sp-facet-group">${heading('Tags', docsByTag)}${tagRows}</div>` : '');
+    spFilterToggle.hidden = !secRows && !tagRows;
+    updateFilterDisclosure();
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     markFacetCursor(candidate
       ? facetButtons().find((button) => facetLabel(button) === chipLabel(candidate))
@@ -1918,7 +1938,9 @@ function initSearchPage(): void {
     if (focused) {
       const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('.sp-facet'))
         .find((button) => button.dataset.kind === focused.kind && button.dataset.value === focused.value);
-      (next ?? spInput).focus({ preventScroll: true });
+      if (next?.getClientRects().length) next.focus({ preventScroll: true });
+      else if (spFilterToggle.getClientRects().length) spFilterToggle.focus({ preventScroll: true });
+      else spInput.focus({ preventScroll: true });
     }
   };
 
@@ -2207,6 +2229,8 @@ function initSearchPage(): void {
           ? (step > 0 ? 0 : buttons.length - 1)
           : (i + step + buttons.length) % buttons.length];
         e.preventDefault();
+        dismissedFilterPrefix = false;
+        updateFilterDisclosure();
         markFacetCursor(next);
         next.scrollIntoView({ block: 'nearest' });
         return;
