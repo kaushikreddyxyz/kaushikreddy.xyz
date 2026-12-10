@@ -221,8 +221,8 @@ test('homepage quick links prefill a command and wait for confirmation', async (
   }
 });
 
-test('Elsewhere marks external suggestions and opens the calendar directly from @', async ({ page, context }) => {
-  await context.route('https://cal.com/**', route => route.fulfill({ body: 'Calendar' }));
+test('Elsewhere marks external suggestions and opens a profile directly from @', async ({ page, context }) => {
+  await context.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const palette = page.getByRole('dialog');
@@ -230,16 +230,17 @@ test('Elsewhere marks external suggestions and opens the calendar directly from 
   const elsewhere = palette.getByText('Elsewhere', { exact: true });
   await expect(elsewhere).toBeVisible();
   const external = palette.locator('.kbar-label:text-is("Elsewhere") ~ [role=option]');
-  await expect(external.filter({ hasText: '@cal' })).toHaveCount(1);
+  await expect(external.filter({ hasText: '@gh' })).toHaveCount(1);
+  await expect(palette.getByRole('option').filter({ hasText: '@cal' })).toHaveCount(0);
   await expect(external.locator('.kbar-ext svg')).toHaveCount(await external.count());
   await expect(palette.getByRole('option').filter({ hasText: '@blog' }).locator('.kbar-ext')).toHaveCount(0);
 
-  const [calendar] = await Promise.all([
+  const [profile] = await Promise.all([
     context.waitForEvent('page'),
-    palette.getByRole('option').filter({ hasText: '@cal' }).locator('.kbar-ext svg').click(),
+    palette.getByRole('option').filter({ hasText: '@gh' }).locator('.kbar-ext svg').click(),
   ]);
-  await expect(calendar).toHaveURL('https://cal.com/kaushikreddyxyz');
-  expect(await calendar.evaluate(() => window.opener === null)).toBe(true);
+  await expect(profile).toHaveURL('https://github.com/kaushikreddyxyz');
+  expect(await profile.evaluate(() => window.opener === null)).toBe(true);
   await expect(palette).toBeHidden();
 });
 

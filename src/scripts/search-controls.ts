@@ -1,5 +1,4 @@
 import { indexFacets } from '../lib/search-engine';
-import { CAL_URL } from '../lib/site-actions.mjs';
 import type { SearchMode } from '../lib/search-matching';
 
 export let searchMode: SearchMode = 'smart';
@@ -69,7 +68,7 @@ export function wireModeBar(container: HTMLElement, onChange: () => void): void 
 export const INTERNAL_SCOPES = ['blog', 'notes', 'research', 'now', 'home'];
 // External destinations. `search` is present ONLY where the platform can
 // scope a query to MY content — those URLs pin the author/user filter.
-// Platforms without a usable scoped search (LinkedIn, Scholar, Cal) are
+// Platforms without a usable scoped search (LinkedIn, Scholar) are
 // profile-only: any typed query still lands on the profile.
 export const EXTERNAL: Record<
   string,
@@ -98,10 +97,6 @@ export const EXTERNAL: Record<
     profile: 'https://huggingface.co/kaushikreddyxyz',
     search: (q) =>
       `https://huggingface.co/models?author=kaushikreddyxyz&search=${encodeURIComponent(q)}`,
-  },
-  cal: {
-    name: 'calendar',
-    profile: CAL_URL,
   },
   scholar: {
     name: 'Google Scholar',
