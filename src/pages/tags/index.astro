@@ -1,6 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { formatItemCount } from "../../lib/format";
 
 const collections = ["blog", "notes", "research"] as const;
 const all = (
@@ -25,7 +26,7 @@ const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeComp
         tags.map(([tag, n]) => (
           <li>
             <a class="tag-cloud-item" href={`/tags/${encodeURIComponent(tag)}/`}>
-              <span>#{tag}</span><span class="tag-count">{n}</span>
+              <span>#{tag}</span><span class="item-count">{formatItemCount(n)}</span>
             </a>
           </li>
         ))

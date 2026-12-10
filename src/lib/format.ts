@@ -1,5 +1,9 @@
-// Shared date/duration/word formatting — imported by Astro templates
+// Shared formatting — imported by Astro templates
 // (build time) and client scripts, so every surface agrees.
+
+export function formatItemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
+}
 
 export function formatDate(d: Date): string {
   return d.toISOString().slice(0, 10); // YYYY-MM-DD, everywhere

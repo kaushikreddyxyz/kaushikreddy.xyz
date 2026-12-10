@@ -69,10 +69,11 @@ textarea {
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p, .footer-links > a, .home-nav > a,
-  .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span, .tag-cloud-item > span,
+  .page-updated, .blog-entry time, .blog-list > p, .back, .post-meta, .tags > span,
+  .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .sidebar-title, .sidebar-label, .post-alsoon-label,
   .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
-  .kbar-chip > span, .sp-facet > :is(span, em), .kbar-more > span,
+  .kbar-chip > span, .kbar-more > span,
   #sp-status, .sp-count, .sp-facets > p,
   .fontlab-head strong, .fontlab-group > p,
   .fontlab-group[data-role="ui"] .fontlab-sample, .toast
@@ -506,10 +507,17 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-.tag-count {
-  color: var(--muted);
-  font-size: 0.82rem;
+.item-count {
+  flex-shrink: 0;
+  padding: 0.08rem 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: var(--radius-small);
+  color: color-mix(in srgb, var(--text) 65%, var(--muted));
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .blog-entry-link:is(:hover, :focus-visible),
@@ -1829,19 +1837,13 @@ a:hover {
   color: var(--text);
 }
 
-.sp-facet.filter-cursor > span {
+.sp-facet.filter-cursor > span:not(.item-count) {
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
 
 .sp-facet.active {
   font-weight: 600;
-}
-
-.sp-facet em {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
 }
 
 .sp-results {

@@ -18,6 +18,7 @@
 // that stratifies the search — otherwise @/# text is treated as plain
 // text. Backspace at the start of the input removes the last chip.
 import { embed, parseModelBin } from '../lib/m2v.js';
+import { formatItemCount } from '../lib/format';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
@@ -1405,7 +1406,7 @@ function render(): void {
       indicator = key(K_TAB);
     } else if (indexFacets) {
       const facets = chip.kind === 'scope' ? indexFacets.docsBySection : indexFacets.docsByTag;
-      indicator = `<span class="kbar-kind">${facets.get(chip.value)?.size ?? 0}</span>`;
+      indicator = `<span class="item-count">${formatItemCount(facets.get(chip.value)?.size ?? 0)}</span>`;
     }
     rows.push({ kind: 'commit', chip });
     html.push(
@@ -1797,7 +1798,7 @@ function initSearchPage(): void {
       const highlighted = matchingLabels.has(chipLabel({ kind, value }));
       return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
         id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : `<em>${count}</em>`}</button>`;
+        <span>${kind === 'tag' ? '#' : ''}${esc(value)}</span>${count === undefined ? '' : `<span class="item-count">${formatItemCount(count)}</span>`}</button>`;
     };
     const secRows = [...docsBySection.entries()]
       .sort((a, b) => b[1].size - a[1].size)
