@@ -70,7 +70,7 @@ textarea {
   button:not(:has(svg), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p,
-  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .back, .post-meta,
+  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .post-crossposts > span,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
@@ -229,6 +229,7 @@ a:hover {
 
 /* Prose and footer links use a highlight that rises from the bottom. */
 .post-content a:not(:where(.article-outline a)),
+.post-collection > span,
 .home-bio a,
 .home-quick-links a,
 .sidenote a,
@@ -243,6 +244,7 @@ a:hover {
 }
 
 .post-content a:not(:where(.article-outline a)):hover,
+.post-collection:is(:hover, :focus-visible) > span,
 .home-bio a:hover,
 .home-quick-links a:hover,
 .sidenote a:hover,
@@ -572,19 +574,6 @@ a:hover {
   margin-bottom: 3rem;
 }
 
-.back {
-  display: inline-block;
-  font-size: 0.82rem;
-  color: var(--muted);
-  text-decoration: none;
-  margin-bottom: 1.5rem;
-  transition: color 120ms;
-}
-
-.back:hover {
-  color: var(--text);
-}
-
 .post-header h1 {
   font-family: var(--heading);
   font-size: 3rem;
@@ -596,8 +585,13 @@ a:hover {
 .post-meta {
   font-size: 0.8rem;
   font-family: var(--font);
-  color: var(--muted);
-  opacity: 0.75;
+  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+}
+
+.post-collection {
+  display: inline-flex;
+  align-items: center;
+  text-decoration-thickness: 1px;
 }
 
 .tags {
@@ -3113,12 +3107,8 @@ a:hover {
     margin-bottom: 2.25rem;
   }
 
-  .back {
-    display: inline-flex;
-    gap: 0.3em;
-    align-items: center;
-    min-block-size: 36px;
-    margin-bottom: 0.55rem;
+  .post-collection {
+    min-block-size: 44px;
   }
 
   .post-content h2 {

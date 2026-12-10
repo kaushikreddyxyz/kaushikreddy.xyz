@@ -3,7 +3,6 @@ function icon(id: string, size = '1em'): string {
   return `<svg class="nav-icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="/icons/navigation.svg#${id}"></use></svg>`;
 }
 
-export const ARROW_LEFT = icon('arrow-left');
 export const ARROW_RIGHT = icon('arrow-right');
 export const CHEVRON_RIGHT = icon('chevron-right', '0.8em');
 export const I_EXTERNAL = icon('link-external', '13');

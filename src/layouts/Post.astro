@@ -1,5 +1,4 @@
 ---
-import { ARROW_LEFT } from "../lib/icons";
 import type { MarkdownHeading } from "astro";
 import { outlineBoundary } from "../../scripts/rehype-outline-start.mjs";
 import OutlineList from "../components/OutlineList.astro";
@@ -57,9 +56,10 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
 <Base title={`${title} — Kaushik Reddy`} description={description}>
   <article class="post">
     <header class="post-header">
-      <a class="back" href={backHref}><Fragment set:html={ARROW_LEFT} /> {backLabel}</a>
       <h1>{title}</h1>
       <div class="post-meta">
+        <a class="post-collection" href={backHref} aria-label={`Browse ${backLabel}`}><span>{backLabel}</span></a>
+        <span class="meta-dot" aria-hidden="true">·</span>
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
         {wordCount > 0 && (
           <>
