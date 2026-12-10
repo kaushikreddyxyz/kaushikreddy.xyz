@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+
+// 100 headings on one page and one more on a newer page exercise the
+// pagination boundary independently of edits to the site's real posts.
+const blog = {
+  t: 'Atlas', o: 'Finding a needle in a haystack.', g: ['math'],
+  d: '2024-01-01', w: 600, l: 6, v: 'AA==',
+};
+const note = {
+  t: 'Field notes', u: '/notes/field/', h: null, o: 'Needle and beacon.',
+  g: ['tools'], d: '2025-05-04', w: 3, l: 3, v: 'AA==',
+};
+const entries = [
+  ...Array.from({ length: 100 }, (_, i) => ({
+    ...blog, h: 'Part ' + i, u: '/blog/atlas/#part-' + i,
+  })),
+  note,
+];
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/search/index.json', (route) =>
+    route.fulfill({ json: { dims: 1, entries } }));
+});
+
+test('Pattern search paginates passages, groups by page, and restores sorting from the URL', async ({ page }) => {
+  await page.goto('/search/?mode=pattern&q=needle&page=2');
+  const rows = page.locator('#sp-results > li');
+  const count = page.locator('#sp-count-value');
+  await expect(count).toHaveText('101 / 101 results');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(note.t);
+  await page.getByRole('button', { name: 'First result page' }).click();
+  await expect(rows).toHaveCount(100);
+  await expect(count).toHaveText('1–100 / 101 results');
+
+  await page.getByRole('button', { name: 'Grouped', exact: true }).click();
+  await expect(count).toHaveText('2 pages', { useInnerText: true });
+  await expect(rows.first()).toContainText('100 matches');
+  await page.getByRole('button', { name: 'Date', exact: true }).click();
+  await expect(rows.first()).toContainText(note.t);
+  await expect(page).toHaveURL(/[?&]sort=newest(?:&|$)/);
+  await page.reload();
+  await expect(count).toHaveText('2 pages', { useInnerText: true });
+  await expect(rows.first()).toContainText(note.t);
+
+  await page.getByRole('button', { name: 'Match case' }).click();
+  await expect(count).toHaveText('1 page', { useInnerText: true });
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(blog.t);
+});
+
+test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {
+  let releaseScores;
+  const gate = new Promise((resolve) => { releaseScores = resolve; });
+  await page.route('**/api/rerank', async (route) => {
+    await gate;
+    const { docs } = route.request().postDataJSON();
+    await route.fulfill({ json: { scores: docs.map(() => 0.01) } });
+  });
+
+  await page.goto('/search/?mode=semantic&q=beacon');
+  try {
+    await expect(page.locator('#sp-results > li')).toHaveCount(1);
+    await expect(page.locator('#sp-facets [data-value="tools"]')).toContainText('1 page');
+  } finally {
+    releaseScores();
+  }
+  await expect(page.locator('#sp-message')).toHaveText('No results.');
+  await expect(page.locator('#sp-results > li')).toHaveCount(0);
+  await expect(page.locator('#sp-facets')).toBeHidden();
+  await expect(page.locator('#sp-results-bar')).toBeHidden();
+});
+
+test('Tab takes the hovered palette filter and Full search carries it to the page', async ({ page }) => {
+  await page.goto('/search/?mode=pattern');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  const query = palette.getByRole('combobox');
+  await query.fill('@n');
+  await palette.getByRole('option').filter({ hasText: '@now' }).hover();
+  await query.press('Tab');
+  await expect(palette.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+  await query.fill('needle');
+  await palette.getByRole('button', { name: 'Whole words' }).click();
+  await palette.getByRole('link', { name: 'Full search' }).click();
+  await expect(page).toHaveURL(/[?&]in=now(?:&|$)/);
+  await expect(page.getByRole('button', { name: 'Remove @now' })).toBeVisible();
+  await expect(page.locator('#sp-input')).toHaveValue('needle');
+  await expect(page.getByRole('button', { name: 'Whole words' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test.describe('phone layout', () => {
+  test.use({ viewport: { width: 390, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('typing a filter, tapping a suggestion, and inserting a soft-keyboard space apply chips', async ({ page }) => {
+    await page.goto('/search/?mode=pattern&q=needle&view=flat&page=2');
+    const input = page.locator('#sp-input');
+    const count = page.locator('#sp-count-value');
+    await expect(count).toHaveText('2 pages', { useInnerText: true });
+    await expect(page.getByRole('button', { name: 'Flat', exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Filter by section' }).tap();
+    await expect(input).toHaveValue('needle @');
+    await page.keyboard.insertText('not');
+    await page.keyboard.insertText(' ');
+    await expect(page.getByRole('button', { name: 'Remove @notes' })).toBeVisible();
+    await expect(count).toHaveText('1 page', { useInnerText: true });
+
+    await page.getByRole('button', { name: 'Filter by tag' }).tap();
+    await page.getByRole('option').filter({ hasText: '#tools' }).tap();
+    await expect(page.getByRole('button', { name: 'Remove #tools' })).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'Filter suggestions' })).toBeHidden();
+    await expect(page.locator('#sp-results > li')).toContainText(note.t);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(page.getByRole('button', { name: 'Flat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sp-facets [data-value="tools"]')).toBeVisible();
+  });
+});
