@@ -157,8 +157,9 @@ main > * {
 
 .site-name {
   font-family: var(--serif);
-  font-size: 0.95rem;
+  font-size: clamp(0.9rem, 4.1vw, 1.25rem);
   font-weight: 400;
+  white-space: nowrap;
   color: #fff;
   text-decoration: none;
   letter-spacing: 0;
@@ -3072,13 +3073,9 @@ a:hover {
     gap: 0.4rem;
   }
 
-  .site-name,
   .nav-links {
     font-size: clamp(0.85rem, 3.5vw, 0.97rem);
     white-space: nowrap;
-  }
-
-  .nav-links {
     gap: 0.65rem;
   }
 
