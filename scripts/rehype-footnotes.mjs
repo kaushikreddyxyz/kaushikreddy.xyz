@@ -92,7 +92,7 @@ export default function rehypeFootnotes() {
         href: '#' + marker,
         dataFootnoteBackref: '',
         ariaLabel: `Return to reference ${number}`,
-      }, [text(number)]);
+      }, [element('span', { className: ['ui-text'] }, [text(number)])]);
       items.push(element('li', { ...original.properties, id }, [back, body]));
     }
     list.children = items;

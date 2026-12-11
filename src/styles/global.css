@@ -52,6 +52,7 @@ body {
   margin: 0;
   padding-top: var(--chrome-h);
   font-family: var(--font);
+  font-weight: var(--reading-weight);
   color: var(--text);
   background: var(--bg);
   line-height: 1.7;
@@ -65,22 +66,27 @@ input,
 select,
 textarea {
   font-family: var(--font);
+  font-weight: inherit;
+}
+
+/* Wrap text that shares a control with an icon, border, or background in .ui-text. */
+.ui-text {
+  display: inline-block;
+  text-decoration: inherit;
 }
 
 /* Scale compact UI text vertically without changing horizontal layout. */
 :where(
-  button:not(:has(svg), .sp-facet), input, select, textarea,
+  .ui-text, button:not(:has(svg, .ui-text), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p,
   .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .post-crossposts > span,
-  .kbar-item .kbar-title, .kbar-snippet, .kbar-label, .kbar-kind,
-  .kbar-mode,
-  .filter-chip > span, .kbar-more > span,
-  #sp-status, .sp-count, .sp-facets > p,
-  .fontlab-head strong, .fontlab-group > p,
-  .fontlab-group[data-role="ui"] .fontlab-sample, .toast
+  .kbar-item .kbar-title, .kbar-snippet, .kbar-label:not(.count-heading), .kbar-kind,
+  .filter-chip > span, .kbar-more > span:first-child,
+  #sp-count-value, .sp-count, .item-count, .count-heading > span, .ring-num,
+  .fontlab-head strong, .fontlab-group > p
 ) {
   scale: 1 var(--text-stretch);
 }
@@ -157,7 +163,6 @@ main > * {
 
 .site-name {
   font-size: 0.95rem;
-  font-weight: 400;
   color: #fff;
   text-decoration: none;
   letter-spacing: 0;
@@ -530,7 +535,6 @@ a:hover {
   flex-shrink: 0;
   color: color-mix(in srgb, var(--text) 38%, var(--muted));
   font-size: 0.78rem;
-  font-weight: 400;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -693,10 +697,10 @@ a:hover {
   .home-bio > p,
   .home-quick-links > :is(p, ul),
   .blog-entry-link > p,
-  .post-content > :where(p, ul, ol, dl),
-  .post-content > blockquote > p,
+  .post-content :where(p, ul, ol, dl, cite):not(:where(ul, ol, dl, p, table, figcaption, .footnotes, [data-footnotes], .sidenote) *),
   .post-content figcaption,
-  .sidenote > p,
+  :is(.sidenote, .footnote-body) > :where(p, ul, ol, dl),
+  .reading-text,
   .outline-label,
   .sp-line,
   .notfound-hint
@@ -748,10 +752,12 @@ a:hover {
 }
 
 .post-content table {
+  --reading-size: 0.88rem;
+  --reading-leading: calc(var(--reading-size) * 1.4);
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font);
-  font-size: 0.88rem;
+  font-size: var(--reading-size);
   margin: 1.2rem 0;
 }
 
@@ -778,7 +784,8 @@ a:hover {
 
 .post-content th {
   font-weight: 500;
-  font-size: 0.82rem;
+  --reading-size: 0.82rem;
+  font-size: var(--reading-size);
   color: var(--muted);
 }
 
@@ -1024,10 +1031,12 @@ a:hover {
 
 .post-content section[data-footnotes],
 .post-content section.footnotes {
+  --reading-size: 0.92rem;
+  --reading-leading: calc(var(--reading-size) * 1.4);
   margin-top: 3rem;
   padding-top: 1rem;
   border-top: 1px solid var(--accent);
-  font-size: 0.92rem;
+  font-size: var(--reading-size);
   color: var(--muted);
 }
 
@@ -1097,6 +1106,8 @@ a:hover {
 }
 
 .post-content blockquote cite {
+  --reading-size: 0.875rem;
+  --reading-leading: calc(var(--reading-size) * 1.4);
   display: block;
   margin-top: 0.5rem;
   font-style: normal;
@@ -1455,7 +1466,6 @@ a:hover {
   gap: 0.08rem;
   color: var(--text);
   font-size: var(--search-input-size);
-  font-weight: 400;
   line-height: 1.25;
   padding-inline: var(--chip-inset);
   min-block-size: 1.65rem;
@@ -1630,7 +1640,6 @@ a:hover {
 .kbar-title {
   display: block;
   font-size: 0.95rem;
-  font-weight: 500;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -1639,7 +1648,7 @@ a:hover {
 
 .kbar-crumb {
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--reading-weight);
 }
 
 .kbar-snippet {
@@ -1693,6 +1702,8 @@ a:hover {
 }
 
 .kbar-conf .ring-num {
+  transform-box: fill-box;
+  transform-origin: center;
   fill: var(--text);
   font-size: 8.5px;
   font-variant-numeric: tabular-nums;
@@ -1834,7 +1845,6 @@ a:hover {
   padding: 0;
   font-family: var(--font);
   font-size: var(--search-control-size);
-  font-weight: 400;
   color: var(--search-muted);
   cursor: pointer;
 }
@@ -1898,10 +1908,6 @@ a:hover {
 .sp-item-sub {
   border-bottom: none !important;
   padding: 0.35rem 0 !important;
-}
-
-.kbar-goto {
-  font-weight: 500;
 }
 
 .sp-layout {
@@ -2529,7 +2535,7 @@ a:hover {
   outline-offset: 3px;
 }
 
-.kbar-full-search span {
+.kbar-full-search > [aria-hidden] {
   margin-inline-start: 0.18rem;
 }
 
@@ -2603,6 +2609,7 @@ a:hover {
 
   .sp-item .kbar-crumb {
     display: block;
+    scale: 1 var(--text-stretch);
     margin-block-start: 0.2rem;
     font-family: var(--font);
     font-size: 0.94rem;
@@ -2884,7 +2891,6 @@ a:hover {
 
 .kbar-cmd {
   font-family: var(--font);
-  font-weight: 500;
 }
 
 /* ── Section links (click a heading / sidenote to copy its link) ── */

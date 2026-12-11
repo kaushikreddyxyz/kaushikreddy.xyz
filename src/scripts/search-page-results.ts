@@ -108,7 +108,7 @@ const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: strin
       ${resultMeta(entry, indicators)}
     </a>
     ${more.length ? `<button type="button" class="sp-excerpt-toggle sp-disclosure"
-      aria-expanded="${expanded}" aria-controls="${excerptsId}" data-more-label="${moreLabel}">${expanded ? 'Fewer excerpts' : moreLabel}</button>` : ''}
+      aria-expanded="${expanded}" aria-controls="${excerptsId}" data-more-label="${moreLabel}"><span class="ui-text">${expanded ? 'Fewer excerpts' : moreLabel}</span></button>` : ''}
   </li>`;
 };
 

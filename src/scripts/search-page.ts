@@ -87,9 +87,9 @@ export function initSearchPage() {
     if (spPagination.hidden) return;
     const numbers = resultPageNumbers(resultPage, total);
     const html = numbers.map((page, i) => {
-      const gap = i > 0 && page - numbers[i - 1] > 1 ? '<span aria-hidden="true">…</span>' : '';
+      const gap = i > 0 && page - numbers[i - 1] > 1 ? '<span class="ui-text" aria-hidden="true">…</span>' : '';
       const label = page === 1 ? 'First result page' : page === total ? 'Last result page' : `Result page ${page}`;
-      return `${gap}<button type="button" class="kbar-mode" data-page="${page}" aria-label="${label}"${page === resultPage ? ' aria-current="page"' : ''}>${page}</button>`;
+      return `${gap}<button type="button" class="kbar-mode" data-page="${page}" aria-label="${label}"${page === resultPage ? ' aria-current="page"' : ''}><span class="ui-text">${page}</span></button>`;
     }).join('');
     if (html !== paginationHTML) {
       spPagination.innerHTML = html;
@@ -187,7 +187,7 @@ export function initSearchPage() {
     if (expand) expandedExcerpts.add(href);
     else expandedExcerpts.delete(href);
     button.setAttribute('aria-expanded', String(expand));
-    button.textContent = expand ? 'Fewer excerpts' : button.dataset.moreLabel!;
+    button.querySelector('.ui-text')!.textContent = expand ? 'Fewer excerpts' : button.dataset.moreLabel!;
   });
   spPagination.addEventListener('click', (e) => {
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-page]');

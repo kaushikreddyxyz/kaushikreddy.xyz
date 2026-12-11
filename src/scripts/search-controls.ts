@@ -21,18 +21,18 @@ export function modeBarHTML(): string {
   return `<div class="kbar-modes">
     <span class="kbar-options" role="group" aria-label="Match" hidden>
       <button type="button" data-gopt="case" class="kbar-mode" aria-label="Match case" title="Match case">
-        <span class="kbar-match-glyph" aria-hidden="true">Aa</span>
+        <span class="kbar-match-glyph" aria-hidden="true"><span class="ui-text">Aa</span></span>
       </button>
       <button type="button" data-gopt="word" class="kbar-mode" aria-label="Whole words" title="Match whole words">
-        <span class="kbar-match-glyph" aria-hidden="true">ab</span>
+        <span class="kbar-match-glyph" aria-hidden="true"><span class="ui-text">ab</span></span>
       </button>
       <button type="button" data-gopt="regex" class="kbar-mode" aria-label="Regex" title="Use a regular expression">
-        <span class="kbar-match-glyph" aria-hidden="true">.*</span>
+        <span class="kbar-match-glyph" aria-hidden="true"><span class="ui-text">.*</span></span>
       </button>
     </span>
     <span class="kbar-mode-group" role="group" aria-label="Search mode">
-      <button type="button" data-mode="smart" class="kbar-mode" title="Semantic search">Semantic</button>
-      <button type="button" data-mode="grep" class="kbar-mode" title="Pattern search">Pattern</button>
+      <button type="button" data-mode="smart" class="kbar-mode" title="Semantic search"><span class="ui-text">Semantic</span></button>
+      <button type="button" data-mode="grep" class="kbar-mode" title="Pattern search"><span class="ui-text">Pattern</span></button>
     </span>
   </div>`;
 }

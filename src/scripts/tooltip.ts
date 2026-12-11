@@ -9,7 +9,10 @@ function show(target: HTMLElement) {
 
   const tooltip = document.createElement('div');
   tooltip.className = 'tooltip';
-  tooltip.textContent = text;
+  const label = document.createElement('span');
+  label.className = 'ui-text';
+  label.textContent = text;
+  tooltip.append(label);
   tooltip.setAttribute('role', 'tooltip');
   document.body.appendChild(tooltip);
 

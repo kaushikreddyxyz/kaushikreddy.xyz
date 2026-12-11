@@ -27,7 +27,7 @@ function sidebarGroup(
       <span>${isTag ? '#' : ''}${esc(value)}</span>${showCount ? pageCountHTML(pages.size) : ''}</button>`;
   }).join('');
   const heading = `<p class="count-heading"><button type="button" class="sp-facet-label" data-filter-prefix="${isTag ? '#' : '@'}"
-    aria-label="Filter by ${isTag ? 'tag' : 'section'}">${isTag ? 'Tags' : 'Section'}</button>${hasCounts ? pageCountHeading('Matching pages') : ''}</p>`;
+    aria-label="Filter by ${isTag ? 'tag' : 'section'}"><span class="ui-text">${isTag ? 'Tags' : 'Section'}</span></button>${hasCounts ? pageCountHeading('Matching pages') : ''}</p>`;
   return `<div class="sp-facet-group" data-facet-group="${kind}" role="group" aria-label="${isTag ? 'Tags' : 'Sections'}">${heading}${buttons}</div>`;
 }
 

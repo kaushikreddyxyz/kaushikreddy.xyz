@@ -46,6 +46,11 @@ For the Fragment typography preview, copy `PPFragment-SansVariable.woff2` and
 `PPFragment-GlareVariable.woff2` into `public/fonts/`. Add `?prose=airy` or
 `?prose=light` to compare body text at its natural proportions.
 
+Fragment Sans uses weight 375 for ordinary text and a 7% vertical stretch.
+Prose blocks and standard controls share these styles. In custom controls,
+wrap the label in a `span.ui-text` so the stretch applies once to the text
+and the surrounding hit target keeps its dimensions.
+
 Menu lists use straight dividers and a left accent on hover or focus. Palette
 rows and search filters use filled highlights. Blog, Notes, Research, and the
 post list for each tag can be sorted by date, title, or length. The tag index

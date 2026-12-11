@@ -24,9 +24,9 @@ import Base from "../layouts/Base.astro";
     <div class="sp-query-controls">
       <div class="sp-filter-shortcuts" role="group" aria-label="Add a search filter">
         <button type="button" class="kbar-mode" data-filter-prefix="@"
-          aria-label="Filter by section" aria-controls="sp-facets">@ Section</button>
+          aria-label="Filter by section" aria-controls="sp-facets"><span class="ui-text">@ Section</span></button>
         <button type="button" class="kbar-mode" data-filter-prefix="#"
-          aria-label="Filter by tag" aria-controls="sp-facets"># Tag</button>
+          aria-label="Filter by tag" aria-controls="sp-facets"><span class="ui-text"># Tag</span></button>
       </div>
     </div>
     <div class="sp-layout">
@@ -40,15 +40,15 @@ import Base from "../layouts/Base.astro";
         <div id="sp-facet-list"></div>
       </aside>
       <div class="sp-main">
-        <p class="search-message" id="sp-message" role="status" hidden></p>
+        <p class="search-message" id="sp-message" role="status" hidden><span class="ui-text"></span></p>
         <div class="sp-results-bar" id="sp-results-bar">
           <span class="sp-status" id="sp-status" role="status">
             <span id="sp-count-value"></span>
             <span id="sp-count-measure" aria-hidden="true"></span>
           </span>
           <span class="sp-view" id="sp-view" role="group" aria-label="Result layout">
-            <button type="button" data-view="grouped" aria-pressed="true">Grouped</button>
-            <button type="button" data-view="flat" aria-pressed="false">Flat</button>
+            <button type="button" data-view="grouped" aria-pressed="true"><span class="ui-text">Grouped</span></button>
+            <button type="button" data-view="flat" aria-pressed="false"><span class="ui-text">Flat</span></button>
           </span>
           <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>

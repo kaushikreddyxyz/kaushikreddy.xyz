@@ -127,17 +127,17 @@ function buildUI(): void {
       <button type="button" class="kbar-close" aria-label="Close search">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
       </button>
-      <div class="kbar-commandbar" hidden>Commands</div>
-      <p class="search-message" role="status" hidden></p>
+      <div class="kbar-commandbar" hidden><span class="ui-text">Commands</span></div>
+      <p class="search-message" role="status" hidden><span class="ui-text"></span></p>
       <ul class="kbar-results" id="kbar-results" role="listbox" aria-label="Search results"></ul>
       <div class="kbar-footer">
         <div class="kbar-hints">
-          <span class="kbar-row-hint">Select ${key(K_UP)}${key(K_DOWN)}</span>
-          <span class="kbar-row-hint"><span class="kbar-hint-enter">Open</span> ${key(K_RETURN)}</span>
-          <span class="kbar-row-hint">Complete ${key(K_TAB)}</span>
-          <span><span class="kbar-hint-escape">Close</span> ${key('esc')}</span>
+          <span class="kbar-row-hint"><span class="ui-text">Select</span> ${key(K_UP)}${key(K_DOWN)}</span>
+          <span class="kbar-row-hint"><span class="kbar-hint-enter ui-text">Open</span> ${key(K_RETURN)}</span>
+          <span class="kbar-row-hint"><span class="ui-text">Complete</span> ${key(K_TAB)}</span>
+          <span><span class="kbar-hint-escape ui-text">Close</span> ${key('<span class="ui-text">esc</span>')}</span>
         </div>
-        <a class="kbar-full-search" href="/search/">Full search <span aria-hidden="true">${ARROW_RIGHT}</span></a>
+        <a class="kbar-full-search" href="/search/"><span class="ui-text">Full search</span> <span aria-hidden="true">${ARROW_RIGHT}</span></a>
       </div>
     </div>`;
   document.body.appendChild(overlay);

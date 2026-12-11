@@ -87,10 +87,12 @@ const ROLES: Role[] = [
 ];
 
 const HW_DEFAULT = 'Default';
+const SUISSE_BOOK_FACES = new Set(['Suisse Works', 'Suisse Intl']);
 const HWEIGHTS: [string, string][] = [
   [HW_DEFAULT, 'Page default'],
-  ['350', 'Book · 350'],
+  ['350', '350'],
   ['400', 'Regular · 400'],
+  ['450', '450'],
   ['500', 'Medium · 500'],
   ['600', 'Semibold · 600'],
   ['700', 'Bold · 700'],
@@ -118,20 +120,24 @@ function stored(): Choice {
   }
 }
 
-function pickedWeight(choice: Choice, key: string): string {
+function pickedWeight(choice: Choice, key: string, face: string): string {
   // Keep the old shared preview weight until each control is set independently.
-  return choice[key] ?? choice.hweight ?? HW_DEFAULT;
+  const weight = choice[key] ?? choice.hweight ?? HW_DEFAULT;
+  // Earlier previews registered the Suisse Book files at 350.
+  if (weight === '350' && SUISSE_BOOK_FACES.has(face)) return '450';
+  if (weight === '600' && face === 'Suisse Works') return '700';
+  return weight;
 }
 
 function apply(choice: Choice): void {
   const root = document.documentElement.style;
   for (const role of ROLES) {
-    if (role.weight) {
-      const picked = pickedWeight(choice, role.weight.key);
-      if (picked === HW_DEFAULT) root.removeProperty(role.weight.cssVar);
-      else root.setProperty(role.weight.cssVar, picked);
-    }
     const picked = choice[role.key] || role.def;
+    if (role.weight) {
+      const weight = pickedWeight(choice, role.weight.key, picked);
+      if (weight === HW_DEFAULT) root.removeProperty(role.weight.cssVar);
+      else root.setProperty(role.weight.cssVar, weight);
+    }
     if (picked === role.def) {
       root.removeProperty(role.cssVar);
       continue;
@@ -167,16 +173,20 @@ function roleHTML(role: Role, choice: Choice): string {
         )
         .join('')}
     </select>
-    ${role.weight ? weightHTML(role.weight, choice) : ''}
-    <span class="fontlab-sample" style="font-family:${pickedStack};${weight}">${role.sample}</span>
+    ${role.weight ? weightHTML(role.weight, choice, picked) : ''}
+    <span class="fontlab-sample${picked === DEFAULT_SANS ? ' ui-text' : ''}" style='font-family:${pickedStack};${weight}'>${role.sample}</span>
   </div>`;
 }
 
-function weightHTML(weight: NonNullable<Role['weight']>, choice: Choice): string {
-  const picked = pickedWeight(choice, weight.key);
+function weightHTML(weight: NonNullable<Role['weight']>, choice: Choice, face: string): string {
+  const picked = pickedWeight(choice, weight.key, face);
+  const book = SUISSE_BOOK_FACES.has(face);
+  const options = HWEIGHTS.filter(([value]) =>
+    !(book && value === '350') && !(face === 'Suisse Works' && value === '600')
+  );
   return `<select name="${weight.key}" aria-label="${weight.label}">
-      ${HWEIGHTS.map(
-        ([v, label]) => `<option value="${v}" ${v === picked ? 'selected' : ''}>${label}</option>`
+      ${options.map(
+        ([v, label]) => `<option value="${v}" ${v === picked ? 'selected' : ''}>${book && v === '450' ? 'Book · 450' : label}</option>`
       ).join('')}
     </select>`;
 }
