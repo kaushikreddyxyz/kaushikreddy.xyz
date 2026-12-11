@@ -11,7 +11,6 @@ export interface Entry {
   v: string;
   vec?: Int8Array;
   x: string; // derived: lowercase search text
-  s: string; // derived: short snippet
 }
 
 export interface Result {

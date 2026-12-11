@@ -89,9 +89,11 @@ export function searchPageResults(entries: Entry[], query: PageQuery): PageResul
 
 const excerptHTML = (o: string, regexes: RegExp[], max: number) => {
   const ex = excerptsOf(o, regexes, max);
-  if (!ex.length) return [`<span class="sp-line">${esc(o.slice(0, 160))}…</span>`];
+  if (!ex.length) return [previewHTML(o)];
   return ex.map((f) => `<span class="sp-line">${markMatches(f, regexes)}</span>`);
 };
+
+const previewHTML = (text: string) => `<span class="sp-line sp-preview">${esc(text)}</span>`;
 
 const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: string[], indicators: string, expanded: boolean, heading = entry.h) => {
   const [preview, ...more] = snippets;
@@ -126,7 +128,7 @@ export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string
         snippets = excerptHTML(patternText(entry), regexes, 4);
         indicators = `<span class="sp-count">${formatMatchCount(hit.count)}</span>`;
       } else {
-        snippets = text ? excerptHTML(entry.o, regexes, 2) : [`<span class="sp-line">${esc(entry.s)}…</span>`];
+        snippets = text ? excerptHTML(entry.o, regexes, 2) : [previewHTML(entry.o)];
         indicators = matchIndicator(pct);
       }
       return resultRow(rowIndex, entry, href, snippets, indicators, expanded.has(href), grouped ? null : entry.h);

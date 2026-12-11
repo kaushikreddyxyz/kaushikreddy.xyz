@@ -41,7 +41,6 @@ export function loadIndex(): Promise<void> {
       .then((loaded: SearchIndex) => {
         loaded.entries.forEach((e) => {
           e.x = `${e.t} ${e.h || ''} ${patternText(e)}`.normalize('NFKC').toLowerCase();
-          e.s = e.o.slice(0, 180);
         });
         indexFacets = collectFacetPages(loaded.entries);
         index = loaded;

@@ -51,6 +51,10 @@ Prose blocks and standard controls share these styles. In custom controls,
 wrap the label in a `span.ui-text` so the stretch applies once to the text
 and the surrounding hit target keeps its dimensions.
 
+Clipped labels use a gradient at the end of the text. For a new single-line
+label, place `fade-overflow` on the element that owns `overflow: hidden` and
+`white-space: nowrap`. Its containing control keeps its full hit area.
+
 Menu lists use straight dividers and a left accent on hover or focus. Palette
 rows and search filters use filled highlights. Blog, Notes, Research, and the
 post list for each tag can be sorted by date, title, or length. The tag index

@@ -17,6 +17,7 @@
   --prose-font: var(--sans);
   --reading-weight: 375;
   --text-stretch: 1.07;
+  --opaque-above-last-line: linear-gradient(to bottom, #000 calc(100% - 1lh), transparent 0);
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
@@ -89,6 +90,24 @@ textarea {
   .fontlab-head strong, .fontlab-group > p
 ) {
   scale: 1 var(--text-stretch);
+}
+
+/* A self scroll timeline is active only when content overflows on its axis.
+   Both keyframes use the same mask: this is a static fade, with no motion. */
+@keyframes fade-clipped-text {
+  from, to {
+    mask-image: linear-gradient(to right, #000 max(0px, calc(100% - 1.4em)), transparent),
+                var(--fade-upper-lines, none);
+  }
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  :where(.fade-overflow, .filter-chip > span, .kbar-title, .kbar-snippet, .kbar-crumb, .sp-line, .fontlab-sample) {
+    --fade-axis: inline;
+    --fade-upper-lines: none;
+    animation: fade-clipped-text auto linear both;
+    animation-timeline: scroll(self var(--fade-axis));
+  }
 }
 
 /* Hash targets land below the fixed bar */
@@ -1335,7 +1354,6 @@ a:hover {
     min-inline-size: 0;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   /* Let the sticky toolbar overlay the prose without sizing it in a grid. */
@@ -1488,7 +1506,6 @@ a:hover {
 .filter-chip > span {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .kbar-chip button {
@@ -1650,7 +1667,6 @@ a:hover {
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .kbar-crumb {
@@ -1664,7 +1680,6 @@ a:hover {
   color: var(--search-muted);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   margin-top: 0.1rem;
 }
 
@@ -2170,6 +2185,13 @@ a:hover {
   padding: 0 1px;
 }
 
+.sp-preview {
+  --fade-axis: block;
+  --fade-upper-lines: var(--opaque-above-last-line);
+  max-block-size: 3lh;
+  overflow: hidden;
+}
+
 .kbar-modes {
   display: flex;
   align-items: center;
@@ -2253,9 +2275,9 @@ a:hover {
   }
 
   .sp-item:not(:has(.sp-excerpt-toggle[aria-expanded="true"])) .sp-item-text > .sp-line {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    --fade-axis: block;
+    --fade-upper-lines: var(--opaque-above-last-line);
+    max-block-size: 2lh;
     overflow: hidden;
   }
 }
@@ -2570,10 +2592,11 @@ a:hover {
 
   .kbar-item:has(.search-result-meta) .kbar-title,
   .kbar-item:has(.search-result-meta) .kbar-crumb {
+    --fade-axis: inline;
+    --fade-upper-lines: none;
     display: block;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .kbar-item:has(.search-result-meta) .kbar-snippet {
@@ -2742,9 +2765,9 @@ a:hover {
   }
 
   .kbar .kbar-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    --fade-axis: block;
+    --fade-upper-lines: var(--opaque-above-last-line);
+    max-block-size: 2lh;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -2875,7 +2898,6 @@ a:hover {
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .fontlab-reset {

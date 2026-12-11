@@ -135,6 +135,20 @@ test('empty Semantic browses eligible pages and empty Pattern waits for text', a
   await expect(rows.first()).toContainText(note.t);
 });
 
+test('search previews fade only when more lines exist than fit', async ({ page }) => {
+  const longText = 'A longer passage with several words. '.repeat(14).trim();
+  await page.route('**/search/index.json', route => route.fulfill({ json: {
+    dims: 1, entries: [{ ...entries[0], o: longText }, note],
+  } }));
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.goto('/search/?mode=semantic');
+  const long = page.locator('.sp-preview').filter({ hasText: longText });
+  const short = page.locator('.sp-preview').filter({ hasText: note.o });
+  await expect(long).toHaveCSS('mask-image', /linear-gradient/);
+  await expect(short).toHaveCSS('mask-image', 'none');
+  await expect(short).toHaveText(note.o);
+});
+
 test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {
   let releaseScores;
   const gate = new Promise((resolve) => { releaseScores = resolve; });

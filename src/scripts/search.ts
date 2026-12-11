@@ -503,7 +503,7 @@ function render(): void {
             rowHTML(
               rows.length - 1,
               resultTitle(h.entry),
-              ex.length ? markMatches(ex[0], [re]) : esc(h.entry.s),
+              ex.length ? markMatches(ex[0], [re]) : esc(h.entry.o),
               resultMeta(h.entry, `<span class="kbar-kind">${formatMatchCount(h.count)}</span>`)
             )
           );
@@ -555,7 +555,7 @@ function render(): void {
           rowHTML(
             rows.length - 1,
             resultTitle(r.entry),
-            markMatches(r.entry.s, regexes),
+            markMatches(r.entry.o, regexes),
             resultMeta(r.entry, matchIndicator(pct))
           )
         );

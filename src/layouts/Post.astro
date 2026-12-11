@@ -86,7 +86,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       <nav class="article-outline" aria-label="Article outline">
         <details>
           <summary>
-            <span>{title}</span>
+            <span class="fade-overflow">{title}</span>
             <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
           </summary>
           <div class="outline-scroll"><OutlineList headings={outline} /></div>
