@@ -49,6 +49,7 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
+  site: process.env.SITE || "https://dev.kaushikreddy.xyz",
   redirects: {
     "/calendar": { status: 302, destination: CAL_URL },
     "/feedback": { status: 302, destination: FEEDBACK_FORM_URL },

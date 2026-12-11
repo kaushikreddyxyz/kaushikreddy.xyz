@@ -33,6 +33,20 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   the list, just before any page numbers. Search and listing pages read URL
   arguments on load, and using the controls leaves the address as opened.
 
+## Embedding a page
+
+Open the command palette and run `/embed` to copy a responsive iframe for the
+current page. The card shows its title and description and links back to the
+original. Articles also show their section and publication date.
+
+Each published page includes Open Graph and Twitter Card metadata and an
+absolute oEmbed discovery link in its initial HTML. Consumers can request
+`GET /oembed?url=<encoded-page-URL>&format=json`; positive integer `maxwidth`
+and `maxheight` parameters constrain the returned iframe's dimensions.
+Card URLs mirror source paths, e.g. `/embed/blog/localizing-factual-recall/`.
+New posts and tags get cards automatically. Register new standalone pages
+in `src/lib/embed-pages.ts`. Use `SITE` at build time to select the public origin.
+
 ## Run Locally
 
 ```bash

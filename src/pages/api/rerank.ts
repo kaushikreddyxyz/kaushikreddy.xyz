@@ -1,6 +1,5 @@
 // POST /api/rerank — cross-encoder relevance scores for search candidates.
-// The site's only dynamic route; everything else is static files. Runs
-// bge-reranker-base on Workers AI (~1.4 neurons per call at our candidate
+// Runs bge-reranker-base on Workers AI (~1.4 neurons per call at our candidate
 // depth, so the 10k/day free tier covers ~7k searches). The client treats
 // any error here as "cloud unavailable" and falls back to on-device
 // ranking, so failure degrades quality, never availability.

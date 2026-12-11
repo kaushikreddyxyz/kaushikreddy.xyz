@@ -1,9 +1,10 @@
 import { index } from '../lib/search-engine';
 import type { SearchMode } from '../lib/search-matching';
-import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL } from '../lib/site-actions.mjs';
+import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL, EMBED_COMMAND } from '../lib/site-actions.mjs';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
+import { iframeHTML } from '../lib/embed';
 
 interface PaletteCommand {
   name: string;
@@ -150,6 +151,16 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
       run: () => toast('Nice try. This incident will be reported.'),
     },
   ];
+  const discovery = document.querySelector<HTMLLinkElement>('link[type="application/json+oembed"]');
+  if (discovery) {
+    commands.push({
+      name: EMBED_COMMAND, description: 'Copy embed code for this page',
+      run: () => {
+        const pageURL = new URL(discovery.href).searchParams.get('url')!;
+        return copyText(iframeHTML(new URL(pageURL), discovery.title), 'embed code');
+      },
+    });
+  }
   if (import.meta.env.DEV) {
     commands.push({ name: '/fonts', description: 'Open the font lab', run: toggleFontLab });
   }

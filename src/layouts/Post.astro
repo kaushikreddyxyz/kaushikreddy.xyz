@@ -50,7 +50,7 @@ const kindLabels: Record<string, string> = {
 const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url: a.url }));
 ---
 
-<Base title={`${title} — Kaushik Reddy`} description={description}>
+<Base title={`${title} — Kaushik Reddy`} description={description || `${title} by Kaushik Reddy.`} published={pubDate} updated={updatedDate}>
   <article class="post">
     <header class="post-header">
       <h1 id="article:title">{title}</h1>

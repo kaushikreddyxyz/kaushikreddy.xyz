@@ -14,6 +14,7 @@ const MAX_CHUNK = 1600; // chars of text per embedded chunk
 async function* htmlFiles(dir) {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
+    if (dir === DIST && e.name === "embed") continue; // Preview cards duplicate their source pages.
     if (e.isDirectory()) yield* htmlFiles(p);
     else if (e.name === "index.html") yield p;
   }

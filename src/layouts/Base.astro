@@ -2,16 +2,27 @@
 import "../styles/global.css";
 import "katex/dist/katex.min.css";
 import "../styles/fonts.css";
+import { discoveryURL } from "../lib/embed";
 
 interface Props {
   title: string;
   description?: string;
+  published?: Date;
+  updated?: Date;
+  shareable?: boolean;
 }
 
-const { title, description = "AI safety researcher working on mechanistic interpretability." } = Astro.props;
+const {
+  title, description = "AI safety researcher working on mechanistic interpretability.",
+  published, updated, shareable = true,
+} = Astro.props;
 const path = Astro.url.pathname;
-const sections = ["Notes", "Blog", "Research"];
 const pagePath = path.replace(/\/$/, "");
+const publicOrigin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
+const pageURL = new URL(pagePath + "/", publicOrigin);
+const previewTitle = title.replace(/ — Kaushik Reddy$/, "");
+const portrait = new URL("/portrait.webp", publicOrigin);
+const sections = ["Notes", "Blog", "Research"];
 // Machine-access hints: every content page advertises its raw-markdown
 // twin, and every page advertises the MCP server.
 const rawMatch = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
@@ -30,6 +41,24 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       }
     </script>
     <meta name="description" content={description} />
+    {shareable && <>
+      <link rel="canonical" href={pageURL} />
+      <meta property="og:type" content={published ? "article" : "website"} />
+      <meta property="og:site_name" content="Kaushik Reddy" />
+      <meta property="og:title" content={previewTitle} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={pageURL.href} />
+      <meta property="og:image" content={portrait.href} />
+      <meta property="og:image:alt" content="Portrait of Kaushik Reddy" />
+      {published && <meta property="article:published_time" content={published.toISOString()} />}
+      {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
+      <meta name="twitter:card" content="summary" />
+      <meta name="twitter:title" content={previewTitle} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={portrait.href} />
+      <meta name="twitter:image:alt" content="Portrait of Kaushik Reddy" />
+      <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={previewTitle} />
+    </>}
     <link
       rel="search"
       type="application/opensearchdescription+xml"

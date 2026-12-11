@@ -3,14 +3,14 @@ import { getCollection } from "astro:content";
 import PostListItem from "../components/PostListItem.astro";
 import SortControls from "../components/SortControls.astro";
 import Base from "./Base.astro";
+import { menuPages } from "../lib/embed-pages";
 
 interface Props {
   collection: "blog" | "notes" | "research";
-  title: string;
-  description: string;
 }
 
-const { collection, title, description } = Astro.props;
+const { collection } = Astro.props;
+const { title, description } = menuPages[collection];
 const posts = (await getCollection(collection, ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );

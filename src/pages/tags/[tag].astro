@@ -3,6 +3,7 @@ import { getCollection } from "astro:content";
 import PostListItem from "../../components/PostListItem.astro";
 import SortControls from "../../components/SortControls.astro";
 import Base from "../../layouts/Base.astro";
+import { tagPage } from "../../lib/embed-pages";
 
 export async function getStaticPaths() {
   const collections = ["blog", "notes", "research"] as const;
@@ -30,11 +31,12 @@ export async function getStaticPaths() {
 }
 
 const { tag, items } = Astro.props;
+const { title, description } = tagPage(tag);
 ---
 
-<Base title={`#${tag} — Kaushik Reddy`} description={`Everything tagged ${tag}.`}>
+<Base title={`${title} — Kaushik Reddy`} description={description}>
   <section class="blog-list" data-sortable-menu>
-    <h1>#{tag}</h1>
+    <h1>{title}</h1>
     <SortControls defaultOrder="newest" />
     <div data-sort-list>
       {items.map(({ collection, post }) => <PostListItem collection={collection} post={post} />)}
