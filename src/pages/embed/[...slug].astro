@@ -1,5 +1,6 @@
 ---
 import { getEmbedPages, type EmbedPage } from "../../lib/embed-pages";
+import { WORDPRESS_CARD_SEGMENT } from "../../lib/embed";
 import EmbedCard from "../../components/EmbedCard.astro";
 
 // Own the entire iframe document, including the head, to omit the site prefetch script.
@@ -7,7 +8,11 @@ export const partial = true;
 
 export async function getStaticPaths() {
   const pages = await getEmbedPages();
-  const paths = new Map(pages.map(page => [page.path.slice(1, -1), page]));
+  const paths = new Map<string, { page: EmbedPage; wordpress?: boolean }>();
+  for (const page of pages) {
+    paths.set(page.path.slice(1, -1), { page });
+    paths.set(WORDPRESS_CARD_SEGMENT + page.path.slice(0, -1), { page, wordpress: true });
+  }
   // Full paths are permanent. Also support short post URLs when they name just one page.
   const shortPaths = new Map<string, EmbedPage | null>();
   for (const page of pages) {
@@ -16,13 +21,13 @@ export async function getStaticPaths() {
     shortPaths.set(slug, shortPaths.has(slug) ? null : page);
   }
   for (const [slug, page] of shortPaths) {
-    if (page && !paths.has(slug)) paths.set(slug, page);
+    if (page && !paths.has(slug)) paths.set(slug, { page });
   }
-  return Array.from(paths, ([slug, page]) => ({
-    params: { slug: decodeURIComponent(slug) || undefined }, props: { page },
+  return Array.from(paths, ([slug, props]) => ({
+    params: { slug: decodeURIComponent(slug) || undefined }, props,
   }));
 }
 
 const doctype = "<!doctype html>";
 ---
-<Fragment set:html={doctype} /><EmbedCard page={Astro.props.page} />
+<Fragment set:html={doctype} /><EmbedCard {...Astro.props} />

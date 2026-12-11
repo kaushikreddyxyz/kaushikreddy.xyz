@@ -21,7 +21,8 @@ const pagePath = path.replace(/\/$/, "");
 const publicOrigin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
 const pageURL = new URL(pagePath + "/", publicOrigin);
 const previewTitle = title.replace(/ — Kaushik Reddy$/, "");
-const portrait = new URL("/portrait.webp", publicOrigin);
+const image = new URL(published ? `/social${pagePath}.png` : "/portrait.webp", publicOrigin);
+const imageAlt = published ? `${previewTitle} — Kaushik Reddy` : "Portrait of Kaushik Reddy";
 const sections = ["Notes", "Blog", "Research"];
 // Machine-access hints: every content page advertises its raw-markdown
 // twin, and every page advertises the MCP server.
@@ -48,15 +49,18 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       <meta property="og:title" content={previewTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={pageURL.href} />
-      <meta property="og:image" content={portrait.href} />
-      <meta property="og:image:alt" content="Portrait of Kaushik Reddy" />
+      <meta property="og:image" content={image.href} />
+      <meta property="og:image:type" content={published ? "image/png" : "image/webp"} />
+      <meta property="og:image:width" content={published ? "1200" : "512"} />
+      <meta property="og:image:height" content={published ? "630" : "512"} />
+      <meta property="og:image:alt" content={imageAlt} />
       {published && <meta property="article:published_time" content={published.toISOString()} />}
       {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
-      <meta name="twitter:card" content="summary" />
+      <meta name="twitter:card" content={published ? "summary_large_image" : "summary"} />
       <meta name="twitter:title" content={previewTitle} />
       <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={portrait.href} />
-      <meta name="twitter:image:alt" content="Portrait of Kaushik Reddy" />
+      <meta name="twitter:image" content={image.href} />
+      <meta name="twitter:image:alt" content={imageAlt} />
       <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={previewTitle} />
     </>}
     <link

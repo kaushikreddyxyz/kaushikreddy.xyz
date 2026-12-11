@@ -3,6 +3,11 @@
 # the permissive counterpart of the EU TDM opt-out.
 /*
   tdm-reservation: 0
+  X-Frame-Options: SAMEORIGIN
+
+# Embed cards also work in sandboxed readers and local HTML files.
+/embed/*
+  ! X-Frame-Options
 
 # Astro fingerprints its generated assets. Keep fixed-name files outside this path.
 /_astro/*

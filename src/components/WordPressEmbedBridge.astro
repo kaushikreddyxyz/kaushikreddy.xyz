@@ -1,0 +1,27 @@
+<script is:inline>
+  // WordPress sandboxes discovered providers. Its host script reveals the card,
+  // sizes it, and follows same-host links after checking the frame and token.
+  (() => {
+    const secret = new URLSearchParams(location.hash.slice(2)).get('secret');
+    if (parent === window || !secret || !/^[a-zA-Z0-9]+$/.test(secret)) return;
+
+    const link = document.querySelector('main a');
+    const square = new URLSearchParams(location.search).get('shape') === 'square';
+    let hostOrigin = document.referrer ? new URL(document.referrer).origin : '*';
+    const send = (message, value) =>
+      parent.postMessage({ secret, message, value }, hostOrigin === 'null' ? '*' : hostOrigin);
+    const announce = () => send('height', square ? innerWidth : innerHeight);
+
+    addEventListener('message', event => {
+      if (event.source !== parent || event.data?.message !== 'ready' || event.data.secret !== secret) return;
+      hostOrigin = event.origin;
+      announce();
+    });
+    addEventListener('load', announce);
+    if (square) addEventListener('resize', announce);
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      send('link', link.href);
+    });
+  })();
+</script>

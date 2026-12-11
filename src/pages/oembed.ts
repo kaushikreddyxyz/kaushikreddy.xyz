@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
 import type { Runtime } from '@astrojs/cloudflare';
-import { EMBED_HEIGHT, EMBED_WIDTH, iframeHTML, pagePath } from '../lib/embed';
+import { EMBED_HEIGHT, EMBED_WIDTH, SQUARE_EMBED_SIZE, iframeHTML, pagePath } from '../lib/embed';
 
 export const prerender = false;
 
 function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': '*' } });
+  return Response.json(body, { status, headers: { 'Access-Control-Allow-Origin': '*', Vary: 'User-Agent' } });
 }
 
 function dimension(raw: string | null, preferred: number): number | null {
@@ -27,7 +27,7 @@ async function getTitles(url: URL, locals: App.Locals): Promise<Record<string, s
   return response.json();
 }
 
-export const GET: APIRoute = async ({ url, site, locals }) => {
+export const GET: APIRoute = async ({ request, url, site, locals }) => {
   const params = url.searchParams;
   if ((params.get('format') ?? 'json').toLowerCase() !== 'json') {
     return json({ error: 'Only the JSON format is available.' }, 501);
@@ -46,10 +46,15 @@ export const GET: APIRoute = async ({ url, site, locals }) => {
     return json({ error: 'This page has no embed.' }, 404);
   }
 
-  const width = dimension(params.get('maxwidth'), EMBED_WIDTH);
-  const height = dimension(params.get('maxheight'), EMBED_HEIGHT);
+  const square = params.get('shape') === 'square';
+  let width = dimension(params.get('maxwidth'), square ? SQUARE_EMBED_SIZE : EMBED_WIDTH);
+  let height = dimension(params.get('maxheight'), square ? SQUARE_EMBED_SIZE : EMBED_HEIGHT);
   if (width === null || height === null) {
     return json({ error: 'maxwidth and maxheight must be positive integers.' }, 400);
+  }
+  if (square) {
+    width = Math.min(width, height);
+    height = width;
   }
 
   let titles: Record<string, string>;
@@ -63,9 +68,10 @@ export const GET: APIRoute = async ({ url, site, locals }) => {
 
   const author = 'Kaushik Reddy';
   const home = new URL('/', target).href;
+  const wordpress = /^WordPress\/\d/i.test(request.headers.get('User-Agent') ?? '');
   return json({
     version: '1.0', type: 'rich', title,
     author_name: author, author_url: home, provider_name: author, provider_url: home,
-    width, height, html: iframeHTML(target, title, width, height),
+    width, height, html: iframeHTML(target, title, width, height, { square, wordpress }),
   });
 };

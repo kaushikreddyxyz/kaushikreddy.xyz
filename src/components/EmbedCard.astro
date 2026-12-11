@@ -2,9 +2,10 @@
 import { menuPages, type EmbedPage } from "../lib/embed-pages";
 import { formatDate } from "../lib/format";
 import fontStyles from "../styles/fonts.css?url";
+import WordPressEmbedBridge from "./WordPressEmbedBridge.astro";
 
-interface Props { page: EmbedPage }
-const { page } = Astro.props;
+interface Props { page: EmbedPage; wordpress?: boolean }
+const { page, wordpress } = Astro.props;
 ---
 <html lang="en">
   <head>
@@ -61,6 +62,11 @@ const { page } = Astro.props;
         transform: scaleX(calc(1 / var(--text-stretch)));
         transform-origin: left;
       }
+      @media (min-aspect-ratio: 0.95) and (max-aspect-ratio: 1.05) and (max-width: 360px) {
+        a { min-block-size: 100vh; padding: clamp(.875rem, 6vw, 1.35rem); }
+        .meta { margin-block-end: 1rem; }
+        h1 { font-size: clamp(1.25rem, 7vw, 1.65rem); text-wrap: balance; }
+      }
     </style>
   </head>
   <body>
@@ -74,5 +80,6 @@ const { page } = Astro.props;
         {page.description && <p>{page.description}</p>}
       </a>
     </main>
+    {wordpress && <WordPressEmbedBridge />}
   </body>
 </html>

@@ -16,10 +16,21 @@ test.describe('embeds without JavaScript', () => {
       const canonical = new URL(await meta('og:url'));
       expect(canonical.pathname).toBe(path);
       expect(await meta('og:title')).toContain(title);
-      expect(await meta('og:type')).toBe(/^\/(blog|notes|research)\/.+/.test(path) ? 'article' : 'website');
+      const isPost = /^\/(blog|notes|research)\/.+/.test(path);
+      expect(await meta('og:type')).toBe(isPost ? 'article' : 'website');
       expect(await meta('og:description')).toBeTruthy();
-      expect(new URL(await meta('og:image')).origin).toBe(canonical.origin);
-      expect(await meta('twitter:card', 'name')).toMatch(/^summary(_large_image)?$/);
+      const image = new URL(await meta('og:image'));
+      expect(image.origin).toBe(canonical.origin);
+      expect(await meta('twitter:card', 'name')).toBe(isPost ? 'summary_large_image' : 'summary');
+      expect(await meta('og:image:width')).toBe(isPost ? '1200' : '512');
+      expect(await meta('og:image:height')).toBe(isPost ? '630' : '512');
+      if (isPost) {
+        const thumbnail = await request.get(new URL(image.pathname, baseURL).href);
+        expect(thumbnail.status()).toBe(200);
+        expect(thumbnail.headers()['content-type']).toContain('image/png');
+        const png = await thumbnail.body();
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+      }
       expect(await meta('twitter:title', 'name')).toContain(title);
       expect(await meta('twitter:image', 'name')).toBe(await meta('og:image'));
 

@@ -40,10 +40,16 @@ current page. The card shows its title and description and links back to the
 original. Articles also show their section and publication date.
 
 Each published page includes Open Graph and Twitter Card metadata and an
-absolute oEmbed discovery link in its initial HTML. Consumers can request
+absolute oEmbed discovery link in its initial HTML. Posts get a 1200 × 630 PNG
+title card at build time. Other pages use the site portrait. Consumers can request
 `GET /oembed?url=<encoded-page-URL>&format=json`; positive integer `maxwidth`
 and `maxheight` parameters constrain the returned iframe's dimensions.
+Add `shape=square` for an optional 360 × 360 card. It shrinks to fit a narrower
+column and honors either size limit. Full pages allow same-origin framing;
+third-party sites should frame the dedicated card.
 Card URLs mirror source paths, e.g. `/embed/blog/localizing-factual-recall/`.
+WordPress discovery gets a sandbox-compatible card and a fallback link for
+readers with JavaScript disabled.
 New posts and tags get cards automatically. Register new standalone pages
 in `src/lib/embed-pages.ts`. Use `SITE` at build time to select the public origin.
 
