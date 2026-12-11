@@ -1,7 +1,6 @@
 ---
 import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
-import SocialIcons from "../components/SocialIcons.astro";
 
 const home = await getEntry("pages", "home");
 if (!home) throw new Error("Missing src/content/pages/home.md");
@@ -25,9 +24,6 @@ const d = home.data;
           <li>See what I'm doing <a href="/now" data-palette="/now">/now</a></li>
         </ul>
       </nav>
-    </div>
-    <div class="home-links">
-      <SocialIcons links={d.social} />
     </div>
   </section>
 </Base>

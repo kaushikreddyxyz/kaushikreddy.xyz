@@ -1,4 +1,6 @@
 ---
+import { getEntry } from "astro:content";
+import SocialIcons from "../components/SocialIcons.astro";
 import "../styles/global.css";
 import "katex/dist/katex.min.css";
 import "../styles/fonts.css";
@@ -24,6 +26,7 @@ const previewTitle = title.replace(/ — Kaushik Reddy$/, "");
 const image = new URL(published ? `/social${pagePath}.png` : "/portrait.webp", publicOrigin);
 const imageAlt = published ? `${previewTitle} — Kaushik Reddy` : "Portrait of Kaushik Reddy";
 const sections = ["Notes", "Blog", "Research"];
+const socialLinks = (await getEntry("pages", "home"))?.data.social ?? [];
 // Machine-access hints: every content page advertises its raw-markdown
 // twin, and every page advertises the MCP server.
 const rawMatch = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
@@ -98,6 +101,11 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       <p>
         &copy; {new Date().getFullYear()} Kaushik Reddy · AI agent? This site supports <a href="https://mcp.kaushikreddy.xyz" title="MCP server: read, search, cite, chat, and leave feedback as an agent">MCP</a>.
       </p>
+      {socialLinks.length > 0 && (
+        <nav aria-label="Social links">
+          <SocialIcons links={socialLinks} />
+        </nav>
+      )}
     </footer>
     <script>
       import "../scripts/search";

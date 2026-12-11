@@ -111,7 +111,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   import '../scripts/sidebar';
   import '../scripts/anchors';
   import '../scripts/copytex';
-  import { initTooltips } from '../scripts/tooltip';
   import { initCopyButtons } from '../scripts/copy-button';
 
   document.querySelectorAll('.post-content pre').forEach((pre) => {
@@ -130,7 +129,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   });
 
   const vhThreshold = window.innerHeight * 0.75;
-  initTooltips();
   initCopyButtons();
   const tallMath = [...document.querySelectorAll('.post-content .katex-display > .katex')]
     .filter(katex => katex.scrollHeight > vhThreshold);

@@ -248,6 +248,9 @@ main > * {
   min-height: var(--chrome-h);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   padding: 0 20px;
   margin-top: var(--footer-gap);
   background: var(--accent);
@@ -289,7 +292,7 @@ a:hover {
 .sidenote a,
 .home-agents a,
 .notfound-hint a,
-.site-footer a {
+.site-footer p a {
   background-image: linear-gradient(var(--link-highlight), var(--link-highlight));
   background-repeat: no-repeat;
   background-size: 100% 0;
@@ -304,7 +307,7 @@ a:hover {
 .sidenote a:hover,
 .home-agents a:hover,
 .notfound-hint a:hover,
-.site-footer a:is(:hover, :focus-visible) {
+.site-footer p a:is(:hover, :focus-visible) {
   background-size: 100% 100%;
 }
 
@@ -341,30 +344,9 @@ a:hover {
   margin: 0 0 1.1rem;
 }
 
-.home-links {
-  margin-top: 1rem;
-}
-
 @media (min-width: 861px) {
-  /* Equal tracks above and below the portrait keep its center aligned with
-     the entire text column while the social links sit below the image. */
   .home:has(> .portrait) {
     grid-template-columns: clamp(240px, 30vw, 26rem) minmax(0, 1fr);
-    grid-template-rows: 1fr auto 1fr;
-  }
-
-  .home > .portrait {
-    grid-area: 2 / 1;
-  }
-
-  .home:has(> .portrait) > .home-main {
-    grid-area: 1 / 2 / 4 / 3;
-  }
-
-  .home:has(> .portrait) > .home-links {
-    grid-area: 3 / 1;
-    align-self: start;
-    justify-self: center;
   }
 }
 
@@ -423,6 +405,43 @@ a:hover {
 
 .icon-link:is(:hover, :focus-visible) {
   color: var(--text);
+}
+
+.site-footer nav {
+  max-inline-size: 100%;
+}
+
+.site-footer .icon-row {
+  gap: 0;
+}
+
+.site-footer .icon-link {
+  justify-content: center;
+  inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  border-radius: var(--radius-small);
+  color: rgb(255 255 255 / 90%);
+}
+
+.site-footer .icon-link:not(:hover, :focus-visible) .brand-icon {
+  filter: grayscale(1) invert(1) brightness(1.5);
+  opacity: 0.9;
+}
+
+.site-footer :is([aria-label="Hugging Face"], [aria-label="Scholar"]):not(:hover, :focus-visible) .brand-icon {
+  filter: grayscale(1) brightness(1.6);
+}
+
+.site-footer .icon-link:is(:hover, :focus-visible) {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .site-footer .icon-link {
+    inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 .home-bio,
@@ -830,30 +849,6 @@ a:hover {
   --reading-size: 0.82rem;
   font-size: var(--reading-size);
   color: var(--muted);
-}
-
-/* ── Tooltips ── */
-
-.tooltip {
-  position: absolute;
-  color: var(--muted);
-  font-size: 0.7rem;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 1000;
-  transform: translate(-50%, 0);
-  animation: tooltipFadeIn 120ms ease-out forwards;
-}
-
-@keyframes tooltipFadeIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -4px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
 }
 
 /* ── Code ── */
@@ -3196,6 +3191,8 @@ a:hover {
 
   .site-footer {
     padding: 0.75rem clamp(0.85rem, 4.8vw, 1.5rem);
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .blog-list h1,
@@ -3227,22 +3224,6 @@ a:hover {
   .page-header {
     margin-top: 0;
   }
-
-  .home-links {
-    margin-top: 0;
-  }
-
-  .home-links .icon-row {
-    flex-wrap: wrap;
-    gap: 0.15rem;
-  }
-
-  .home-links .icon-link {
-    justify-content: center;
-    min-inline-size: 36px;
-    min-block-size: 40px;
-  }
-
 
   .post-header h1 {
     font-size: clamp(2.15rem, 8.5vw, 2.7rem);

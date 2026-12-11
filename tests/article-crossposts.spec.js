@@ -1,15 +1,20 @@
 import { expect, test } from '@playwright/test';
 
-test('profile icons render with the homepage before external icon requests', async ({ browser }) => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+test('profile icons render once in the shared footer without JavaScript or icon requests', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 }, javaScriptEnabled: false });
   try {
     await page.route('**/icons/**', route => route.abort());
-    await page.goto('/');
-    const row = page.locator('.home-links');
-    for (const name of ['Cal', 'GitHub', 'Hugging Face', 'X', 'LessWrong', 'Scholar', 'LinkedIn']) {
-      const svg = row.getByRole('link', { name, exact: true }).locator('svg');
-      await expect(svg).toBeVisible();
-      await expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const names = ['Cal', 'GitHub', 'Hugging Face', 'X', 'LessWrong', 'Scholar', 'LinkedIn'];
+    for (const path of ['/', '/blog/localizing-factual-recall/', '/search/']) {
+      await page.goto(path);
+      const footer = page.getByRole('contentinfo');
+      await expect(page.locator('a[rel~="me"]')).toHaveCount(names.length);
+      for (const name of names) {
+        const svg = footer.getByRole('link', { name, exact: true }).locator('svg');
+        await expect(svg).toBeVisible();
+        await expect(svg).toHaveAttribute('aria-hidden', 'true');
+      }
+      expect(await footer.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
     }
   } finally {
     await page.close();

@@ -61,7 +61,7 @@ const brandIcons: Record<string, SvgComponent | undefined> = {
           target="_blank"
           rel={crosspost ? "noopener" : "me noopener"}
           aria-label={l.label}
-          data-tooltip={crosspost ? undefined : l.label}
+          title={crosspost ? undefined : l.label}
         >
           {BrandIcon ? (
             <BrandIcon class="brand-icon" width={size} height={size} aria-hidden="true" />
