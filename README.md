@@ -91,6 +91,11 @@ Run `npm run deploy` to build the draft site and publish it at
 `dev.kaushikreddy.xyz`. Run `npm run deploy:public` to publish the separate
 landing page in `landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
+Cloudflare Workers Builds uses `npm run build:dev-ci` on `main` and
+`npx wrangler deploy` for the dev site. A clean CI build restores missing web
+fonts from dev before it builds. When adding or replacing a licensed font,
+deploy it from your local copy first.
+
 For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
 deploying to dev. Git excludes these licensed files. The deploy command checks
 that every font referenced by `src/styles/fonts.css` is present.

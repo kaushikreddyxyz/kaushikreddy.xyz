@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build && node scripts/build-search-index.mjs",
+    "build:dev-ci": "node scripts/check-fonts.mjs --restore && SITE=https://dev.kaushikreddy.xyz npm run build",
     "preview": "npm run build && wrangler dev",
     "check": "astro check",
     "test:search": "playwright test",
