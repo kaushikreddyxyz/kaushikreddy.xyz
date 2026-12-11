@@ -71,8 +71,14 @@ test('the title divider tracks the article while its outline is closed or open',
   const trackCenter = headerBox.y + headerBox.height - trackHeight / 2;
   expect(Math.abs(trackCenter - (lineBox.y + lineBox.height / 2))).toBeLessThan(0.1);
   expect((await heading.boundingBox()).y).toBeGreaterThan(headerBox.y + headerBox.height);
+  const label = summary.locator('span');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await summary.click();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
+  await expect(label).toHaveCSS('white-space', 'normal');
+  expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect((await summary.boundingBox()).height).toBeGreaterThan(headerBox.height);
   await expect(progress).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(progress).toHaveJSProperty('value', 100);

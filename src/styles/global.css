@@ -1206,7 +1206,7 @@ a:hover {
 }
 
 .article-outline summary {
-  font-size: 1.3em;
+  font-size: 1.43em;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1331,6 +1331,13 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
+  .article-outline details:not([open]) > summary > span {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Let the sticky toolbar overlay the prose without sizing it in a grid. */
   .article-outline[data-ready] {
     margin-block-end: calc(-1 * var(--outline-header-height, 40px));
