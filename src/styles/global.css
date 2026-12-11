@@ -15,6 +15,7 @@
   --sans: "PP Fragment Sans", -apple-system, system-ui, sans-serif;
   --font: var(--sans);
   --prose-font: var(--sans);
+  --reading-weight: 375;
   --text-stretch: 1.07;
   --serif: "Suisse Works", Georgia, serif;
   --heading: var(--serif);
@@ -24,6 +25,7 @@
   --width: 55rem;
   --measure: 50.5rem;
   --chrome-h: 40px;
+  --footer-gap: 4rem;
   --radius-small: 0.4rem;
   --radius-medium: 0.7rem;
   --radius-large: 1.15rem;
@@ -195,7 +197,7 @@ main > * {
   display: flex;
   align-items: center;
   padding: 0 20px;
-  margin-top: 4rem;
+  margin-top: var(--footer-gap);
   background: var(--accent);
   color: rgba(255, 255, 255, 0.75);
   font-size: 0.78rem;
@@ -383,7 +385,7 @@ a:hover {
   font-family: var(--prose-font);
   font-size: var(--reading-size);
   line-height: var(--reading-leading);
-  font-weight: 375;
+  font-weight: var(--reading-weight);
   color: var(--reading-color);
 }
 
@@ -501,7 +503,7 @@ a:hover {
   font-family: var(--prose-font);
   font-size: var(--reading-size);
   line-height: var(--reading-leading);
-  font-weight: 375;
+  font-weight: var(--reading-weight);
 }
 
 .tag-cloud {
@@ -679,7 +681,7 @@ a:hover {
 .post-content > :where(p, ul, ol, blockquote, dl) {
   font-size: var(--reading-size);
   line-height: var(--reading-leading);
-  font-weight: 375;
+  font-weight: var(--reading-weight);
 }
 
 .post-content > :where(p, ul, ol, dl) {
@@ -695,6 +697,7 @@ a:hover {
   .post-content > blockquote > p,
   .post-content figcaption,
   .sidenote > p,
+  .outline-label,
   .sp-line,
   .notfound-hint
 ):not(:has(img, video, iframe, pre, table, .katex-display)) {
@@ -1179,13 +1182,15 @@ a:hover {
 /* ── Article outline ── */
 
 .article-outline {
+  --reading-size: 0.9rem;
+  --reading-leading: calc(var(--reading-size) * 1.45);
   position: sticky;
   top: var(--chrome-h);
   z-index: 35;
   color: var(--text);
   background: var(--bg);
   font-family: var(--font);
-  font-size: 0.9rem;
+  font-size: var(--reading-size);
   line-height: 1.45;
 }
 
@@ -1251,13 +1256,17 @@ a:hover {
 }
 .outline-row a {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   flex: 1;
   min-width: 0;
   padding: 0.35rem 0.5rem;
+  font-family: var(--prose-font);
+  font-weight: var(--reading-weight);
   color: var(--search-muted, #686e6a);
   text-decoration: none;
   overflow-wrap: anywhere;
+  overflow: clip;
 }
 .outline-row button {
   display: grid;
@@ -1701,6 +1710,11 @@ a:hover {
 
 /* ── Full search page ── */
 
+.container:has(.search-page) {
+  /* Give results room to load before the footer enters the viewport. */
+  min-block-size: calc(100dvh - var(--chrome-h) - var(--footer-gap));
+}
+
 .search-page h1 {
   font-size: 3.2rem;
   line-height: 1.15;
@@ -1903,6 +1917,8 @@ a:hover {
 }
 
 .sp-main {
+  /* Keep the loading message's margins inside the results column. */
+  display: flow-root;
   flex: 1;
   min-width: 0;
 }

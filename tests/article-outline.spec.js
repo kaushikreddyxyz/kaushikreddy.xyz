@@ -90,10 +90,18 @@ test('a long H5 opens its full outline path and wraps within its highlight', asy
   await expect(active).toHaveAttribute('href', '#' + slug);
   await expect(nav.getByRole('button', { expanded: true })).toHaveCount(3);
   await page.evaluate(() => document.fonts.ready);
-  const box = await active.evaluate(link => {
-    const row = link.closest('.outline-row').getBoundingClientRect();
+  const label = active.locator('.outline-label');
+  const bodyStyle = await page.locator('.post-content > p').first().evaluate(el => {
+    const { fontFamily, fontWeight, transform } = getComputedStyle(el);
+    return { fontFamily, fontWeight, transform };
+  });
+  await expect(label).toHaveCSS('font-family', bodyStyle.fontFamily);
+  await expect(label).toHaveCSS('font-weight', bodyStyle.fontWeight);
+  await expect(label).toHaveCSS('transform', bodyStyle.transform);
+  const box = await label.evaluate(el => {
+    const row = el.closest('.outline-row').getBoundingClientRect();
     const range = document.createRange();
-    range.selectNodeContents(link);
+    range.selectNodeContents(el);
     const text = range.getBoundingClientRect();
     return {
       lines: range.getClientRects().length,
