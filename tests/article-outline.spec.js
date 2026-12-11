@@ -11,6 +11,9 @@ test('the desktop outline aligns with its first heading and the mobile outline s
     await expect(title).toHaveAttribute('aria-current', 'location');
     await expect(title).not.toHaveCSS('border-inline-start-color', 'rgba(0, 0, 0, 0)');
     await expect(title).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const arrow = outline.locator('summary');
+    const fill = await title.evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(arrow).toHaveCSS('background-color', fill);
     const first = page.locator(await firstLink.getAttribute('href'));
     const offset = async () => {
       const heading = await first.boundingBox();
@@ -21,6 +24,11 @@ test('the desktop outline aligns with its first heading and the mobile outline s
     await first.evaluate(el => el.scrollIntoView());
     await expect(firstLink).toHaveAttribute('aria-current', 'location');
     await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await arrow.hover();
+    await expect(arrow).toHaveCSS('background-color', fill);
+    await expect(title).toHaveCSS('background-color', fill);
+    await page.mouse.move(0, 0);
+    await expect(arrow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 390, height: 812 });
     await expect(outline).toBeHidden();

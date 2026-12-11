@@ -347,6 +347,23 @@ test.describe('phone layout', () => {
   });
 });
 
+test('selected sections and tags keep their label weight and share the chip text color', async ({ page }) => {
+  await page.goto('/search/?mode=pattern&q=needle');
+  for (const [kind, value, label] of [['scope', 'notes', '@notes'], ['tag', 'tools', '#tools']]) {
+    const facet = page.locator(`#sp-facet-${kind}-${value}`);
+    await expect(facet).toBeVisible();
+    const text = facet.locator('span').first();
+    const weight = await text.evaluate(el => getComputedStyle(el).fontWeight);
+    await facet.click();
+    await page.mouse.move(0, 0);
+    await expect(facet).toHaveAttribute('aria-pressed', 'true');
+    const chip = page.locator('#sp-chips .filter-chip > span').filter({ hasText: label });
+    await expect(text).toHaveCSS('font-weight', weight);
+    await expect(chip).toHaveCSS('font-weight', weight);
+    await expect(text).toHaveCSS('color', await chip.evaluate(el => getComputedStyle(el).color));
+  }
+});
+
 test('page completion skips applied sections and tags on desktop and phone', async ({ page }) => {
   await page.goto('/search/?mode=pattern&q=needle&in=notes&tags=tooling');
   const field = page.locator('#sp-input');

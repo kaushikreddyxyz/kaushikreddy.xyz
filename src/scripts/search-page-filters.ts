@@ -97,10 +97,9 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
       ...INTERNAL_SCOPES,
       ...knownTags().map((tag) => '#' + tag),
     ]);
-    const selected = new Set(pageChips.map((chip) => chip.kind === 'tag' ? '#' + chip.value : chip.value));
-    for (const label of selected) allLabels.add(label);
+    for (const chip of pageChips) allLabels.add(chip.kind === 'tag' ? '#' + chip.value : chip.value);
     measureRow.querySelector('.sp-measure-labels')!.innerHTML = [...allLabels]
-      .map((label) => `<span${selected.has(label) ? ' class="active"' : ''}>${esc(label)}</span>`).join('');
+      .map((label) => `<span>${esc(label)}</span>`).join('');
     let largest = 0;
     if (indexFacets) {
       for (const counts of [indexFacets.docsBySection, indexFacets.docsByTag]) {

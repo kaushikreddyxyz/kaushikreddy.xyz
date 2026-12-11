@@ -581,10 +581,6 @@ a:hover {
   text-align: center;
 }
 
-.tag-cloud-item:is(:hover, :focus-visible) {
-  color: var(--text);
-}
-
 /* ── Post header ── */
 
 .post {
@@ -1118,6 +1114,7 @@ a:hover {
 }
 
 .post-content a[data-footnote-ref]:is(:hover, :focus-visible, [data-note-active]) {
+  color: var(--text);
   background-color: var(--ruled-highlight);
   border-block-end-color: var(--accent);
 }
@@ -1232,13 +1229,19 @@ a:hover {
   align-items: center;
   min-height: 40px;
   border-block: 1px solid var(--border);
+  background-color: var(--outline-header-fill, transparent);
+}
+.article-outline:not([data-ready]),
+.article-outline:has(> .outline-title:is([aria-current], :hover, :focus-visible), > details > summary:is(:hover, :focus-visible)) {
+  --outline-header-fill: var(--ruled-highlight);
+  --outline-header-rule: var(--accent);
 }
 .outline-title {
   grid-column: 1;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
   padding: 0.35rem 0.5rem;
-  border-inline-start: var(--highlight-rule-width) solid transparent;
+  border-inline-start: var(--highlight-rule-width) solid var(--outline-header-rule, transparent);
   color: var(--text);
   font-size: 1.43em;
   text-decoration: none;
@@ -1324,14 +1327,13 @@ a:hover {
 .outline-row button[hidden] { display: none; }
 .outline-row button[aria-expanded="true"] svg { rotate: 90deg; }
 .outline-row:has(a[aria-current], :focus-visible),
-.outline-row:hover,
-.article-outline:not([data-ready]) > .outline-title,
-.outline-title:is([aria-current], :hover, :focus-visible) {
+.outline-row:hover {
   border-inline-start-color: var(--accent);
   background: var(--ruled-highlight);
   color: var(--text);
 }
 .outline-row:is(:hover, :focus-within) a,
+.outline-title:is(:hover, :focus-visible),
 .outline-row a[aria-current] { color: var(--text); }
 .article-outline :is(button, a, summary):focus-visible {
   outline: 1px solid var(--accent);
@@ -2013,10 +2015,6 @@ a:hover {
   grid-area: 1 / 1;
 }
 
-.sp-measure-labels .active {
-  font-weight: 600;
-}
-
 .sp-filter-shortcuts,
 .sp-facets[hidden] {
   display: none;
@@ -2128,26 +2126,28 @@ a:hover {
 
 /* Undivided rows and ruled content use a fill with the bar. */
 .ruled-highlight,
-.post-content blockquote,
+:where(.post-content blockquote),
 .kbar-item.active,
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible),
 .tag-cloud-item:is(:hover, :focus-visible) {
   border-inline-start: var(--highlight-rule-width) solid var(--accent);
   border-radius: 0;
   background-color: var(--ruled-highlight);
+  color: var(--text);
 }
 
-.sp-facet:is(.prefix-match, .active, :hover, :focus-visible) {
-  color: var(--text);
+.sp-facet:is(.prefix-match, .active, :hover, :focus-visible) .item-count,
+.tag-cloud-item:is(:hover, :focus-visible) .item-count,
+.kbar-item.active :is(.kbar-snippet, .kbar-crumb, .item-count, .kbar-kind, .search-result-date) {
+  color: inherit;
+}
+.kbar-item.active .search-result-date {
+  opacity: 1;
 }
 
 .sp-facet.filter-cursor > span:not(.item-count) {
   text-decoration: underline;
   text-underline-offset: 0.18em;
-}
-
-.sp-facet.active {
-  font-weight: 600;
 }
 
 .sp-results {
