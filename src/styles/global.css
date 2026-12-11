@@ -122,7 +122,7 @@ textarea {
 /* ── Headings ── */
 
 h1,
-.article-outline summary {
+.outline-title {
   font-family: var(--heading);
   font-weight: var(--title-weight, 400);
 }
@@ -1217,23 +1217,42 @@ a:hover {
   font-family: var(--font);
   font-size: var(--reading-size);
   line-height: 1.45;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.article-outline[hidden] { display: none; }
+.article-outline details { display: contents; }
+.article-outline details::details-content { grid-column: 1 / -1; }
+
+.outline-title,
 .article-outline summary {
-  font-size: 1.43em;
-  display: flex;
+  grid-row: 1;
+  display: grid;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
   min-height: 40px;
-  padding: 0.35rem 0.6rem;
   border-block: 1px solid var(--border);
+}
+.outline-title {
+  grid-column: 1;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.35rem 0.5rem;
+  border-inline-start: var(--highlight-rule-width) solid transparent;
+  color: var(--text);
+  font-size: 1.43em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.article-outline summary {
+  grid-column: 2;
+  min-inline-size: 36px;
+  justify-items: center;
   cursor: pointer;
   list-style: none;
 }
 
 .article-outline summary::-webkit-details-marker { display: none; }
-.article-outline summary span { overflow-wrap: anywhere; }
 .article-outline summary svg { flex: none; rotate: 90deg; }
 .article-outline details[open] > summary svg { rotate: -90deg; }
 
@@ -1255,8 +1274,7 @@ a:hover {
 .article-outline progress::-moz-progress-bar { background: var(--accent); }
 
 .outline-scroll {
-  position: absolute;
-  inset-inline: 0;
+  grid-column: 1 / -1;
   max-height: min(50dvh, calc(100dvh - var(--chrome-h) - var(--outline-header-height, 40px)));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1306,9 +1324,12 @@ a:hover {
 .outline-row button[hidden] { display: none; }
 .outline-row button[aria-expanded="true"] svg { rotate: 90deg; }
 .outline-row:has(a[aria-current], :focus-visible),
-.outline-row:hover {
+.outline-row:hover,
+.article-outline:not([data-ready]) > .outline-title,
+.outline-title:is([aria-current], :hover, :focus-visible) {
   border-inline-start-color: var(--accent);
   background: var(--ruled-highlight);
+  color: var(--text);
 }
 .outline-row:is(:hover, :focus-within) a,
 .outline-row a[aria-current] { color: var(--text); }
@@ -1318,10 +1339,6 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
-  .article-outline:not(:has(.outline-row a[aria-current])) summary span {
-    color: var(--accent);
-  }
-
   .post:has(> .article-outline) {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;
@@ -1337,7 +1354,7 @@ a:hover {
     margin-block-start: var(--outline-start, 0px);
     top: calc(var(--chrome-h) + 1.5rem);
   }
-  .article-outline summary {
+  .outline-title, .article-outline summary {
     min-height: 2.1rem;
     border-block-start: 0;
   }
@@ -1349,14 +1366,22 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .article-outline details:not([open]) > summary > span {
+  .article-outline:has(details:not([open])) > .outline-title > span {
     min-inline-size: 0;
     white-space: nowrap;
     overflow: hidden;
   }
+  .article-outline[data-ready] .outline-scroll {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: var(--outline-header-height, 40px);
+  }
 
-  /* Let the sticky toolbar overlay the prose without sizing it in a grid. */
+  /* Update height and negative margin together so toggling never moves the prose. */
   .article-outline[data-ready] {
+    align-content: start;
+    grid-template-rows: max-content;
+    block-size: var(--outline-header-height, 40px);
     margin-block-end: calc(-1 * var(--outline-header-height, 40px));
   }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }

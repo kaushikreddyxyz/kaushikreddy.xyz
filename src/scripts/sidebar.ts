@@ -3,6 +3,7 @@
 function initOutline(nav: HTMLElement): void {
   const panel = nav.querySelector('details')!;
   const summary = panel.querySelector('summary')!;
+  const titleLink = nav.querySelector<HTMLAnchorElement>('.outline-title')!;
   const progress = nav.querySelector('progress')!;
   const article = nav.closest('article')!;
   const content = article.querySelector<HTMLElement>('.post-content')!;
@@ -23,6 +24,7 @@ function initOutline(nav: HTMLElement): void {
   }));
   const overrides = new Map<HTMLLIElement, boolean>();
   let current = -1;
+  titleLink.setAttribute('aria-current', 'location');
 
   function showBranch(branch: typeof branches[number], open: boolean): void {
     branch.button.setAttribute('aria-expanded', String(open));
@@ -42,8 +44,8 @@ function initOutline(nav: HTMLElement): void {
     if (index === current && !reveal) return;
     const previous = sections[current]?.link;
     const link = sections[index]?.link;
-    previous?.removeAttribute('aria-current');
-    link?.setAttribute('aria-current', 'location');
+    (previous ?? titleLink).removeAttribute('aria-current');
+    (link ?? titleLink).setAttribute('aria-current', 'location');
     current = index;
     for (const branch of branches) {
       const inPath = !!link && branch.item.contains(link);
