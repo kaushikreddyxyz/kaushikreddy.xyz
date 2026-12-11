@@ -142,6 +142,21 @@ export function initSearchPage() {
     return rows.slice(start, end);
   };
 
+  const placeResultCount = () => {
+    const available = spResultsBar.getBoundingClientRect().width;
+    if (!available || !countValue.textContent) return;
+    const viewWidth = spView.getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
+    const measuredWidth = countMeasure.getBoundingClientRect().width;
+    const countWidth = narrowSearch.matches ? measuredWidth : Math.max(spStatus.getBoundingClientRect().width, measuredWidth);
+    const required = viewWidth + spOrders.getBoundingClientRect().width + countWidth + gap * (viewWidth ? 2 : 1);
+    if (required <= available && spStatus.parentElement !== spResultsBar) {
+      spView.before(spStatus);
+    } else if (required > available && spStatus.parentElement !== spResultsFooter) {
+      spPagination.before(spStatus);
+    }
+  };
+
   const paint = () => {
     if (!index) {
       clearResults(indexMessage());
@@ -176,7 +191,10 @@ export function initSearchPage() {
       length: grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0),
     }));
     const shown = resultSlice(sorted, grouped ? 'page' : 'result', results.passageCount);
+    const firstRows = !spResults.firstElementChild;
     spResults.innerHTML = renderPageHits(shown, results.regexes, text, grouped, expandedExcerpts);
+    // Place the count before the first populated frame can wrap the toolbar.
+    if (firstRows) placeResultCount();
   };
 
   const filters = initPageFilters(root, spInput, pageChips, narrowSearch, paint);
@@ -212,20 +230,7 @@ export function initSearchPage() {
   spModes.innerHTML = modeBarHTML();
   wireModeBar(root, paint);
 
-  const countObserver = new ResizeObserver(() => {
-    const available = spResultsBar.getBoundingClientRect().width;
-    if (!available || !countValue.textContent) return;
-    const viewWidth = spView.getBoundingClientRect().width;
-    const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
-    const measuredWidth = countMeasure.getBoundingClientRect().width;
-    const countWidth = narrowSearch.matches ? measuredWidth : Math.max(spStatus.getBoundingClientRect().width, measuredWidth);
-    const required = viewWidth + spOrders.getBoundingClientRect().width + countWidth + gap * (viewWidth ? 2 : 1);
-    if (required <= available && spStatus.parentElement !== spResultsBar) {
-      spView.before(spStatus);
-    } else if (required > available && spStatus.parentElement !== spResultsFooter) {
-      spPagination.before(spStatus);
-    }
-  });
+  const countObserver = new ResizeObserver(placeResultCount);
   for (const element of [spResultsBar, spView, spOrders, spStatus, countMeasure]) countObserver.observe(element);
   onSearchUpdate((event) => {
     if (event.kind !== 'model') {

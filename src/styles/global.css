@@ -24,6 +24,7 @@
   --width: 55rem;
   --measure: 50.5rem;
   --chrome-h: 40px;
+  --footer-gap: 4rem;
   --radius-small: 0.4rem;
   --radius-medium: 0.7rem;
   --radius-large: 1.15rem;
@@ -195,7 +196,7 @@ main > * {
   display: flex;
   align-items: center;
   padding: 0 20px;
-  margin-top: 4rem;
+  margin-top: var(--footer-gap);
   background: var(--accent);
   color: rgba(255, 255, 255, 0.75);
   font-size: 0.78rem;
@@ -1701,6 +1702,11 @@ a:hover {
 
 /* ── Full search page ── */
 
+.container:has(.search-page) {
+  /* Give results room to load before the footer enters the viewport. */
+  min-block-size: calc(100dvh - var(--chrome-h) - var(--footer-gap));
+}
+
 .search-page h1 {
   font-size: 3.2rem;
   line-height: 1.15;
@@ -1903,6 +1909,8 @@ a:hover {
 }
 
 .sp-main {
+  /* Keep the loading message's margins inside the results column. */
+  display: flow-root;
   flex: 1;
   min-width: 0;
 }

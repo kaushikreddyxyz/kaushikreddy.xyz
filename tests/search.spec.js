@@ -247,6 +247,44 @@ test('Tab takes the hovered palette filter and Full search carries it to the pag
 test.describe('phone layout', () => {
   test.use({ viewport: { width: 390, height: 812 }, hasTouch: true, isMobile: true });
 
+  test('the first results keep the layout top and put an overflowing count below the list', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 730 });
+    let releaseIndex;
+    const indexGate = new Promise(resolve => { releaseIndex = resolve; });
+    await page.route('**/search/index.json', async route => {
+      await indexGate;
+      await route.fulfill({ json: { dims: 1, entries } });
+    });
+
+    await page.goto('/search/?mode=pattern&q=needle');
+    await expect(page.locator('#sp-message')).toHaveText('Loading search…');
+    await expect(page.getByRole('contentinfo')).not.toBeInViewport({ ratio: 0.01 });
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const loadingTop = await page.locator('.sp-layout').evaluate(layout => layout.getBoundingClientRect().top);
+
+    // Read the first populated state before ResizeObserver can move the count.
+    await page.evaluate(() => {
+      const layout = document.querySelector('.sp-layout');
+      const results = document.getElementById('sp-results');
+      window.firstSearchResults = new Promise(resolve => {
+        const observer = new MutationObserver(() => {
+          if (!results.firstElementChild) return;
+          observer.disconnect();
+          resolve({
+            top: layout.getBoundingClientRect().top,
+            countParent: document.getElementById('sp-status').parentElement.id,
+          });
+        });
+        observer.observe(results, { childList: true });
+      });
+    });
+    releaseIndex();
+
+    const firstResults = await page.evaluate(() => window.firstSearchResults);
+    expect(firstResults.top).toBeCloseTo(loadingTop);
+    expect(firstResults.countParent).toBe('sp-results-footer');
+  });
+
   test('typing a filter, tapping a suggestion, and inserting a soft-keyboard space apply chips', async ({ page }) => {
     await page.goto('/search/?mode=pattern&q=needle&view=flat&page=2');
     const input = page.locator('#sp-input');
