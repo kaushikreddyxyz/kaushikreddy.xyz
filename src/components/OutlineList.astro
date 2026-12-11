@@ -14,7 +14,7 @@ for (const heading of headings) {
   {items.map(({ heading, children }) => (
     <li>
       <div class="outline-row">
-        <a href={`#${encodeURIComponent(heading.slug)}`}>{heading.text}</a>
+        <a href={`#${encodeURIComponent(heading.slug)}`}><span class="outline-label">{heading.text}</span></a>
         {children.length > 0 && (
           <button type="button" hidden aria-label={`Subsections of ${heading.text}`}
             aria-expanded="true" aria-controls={`outline-children-${heading.slug}`}>
