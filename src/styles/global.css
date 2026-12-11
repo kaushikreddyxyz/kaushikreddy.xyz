@@ -1,5 +1,25 @@
 /* ── Design tokens ── */
 
+/* Match advance widths measured across article titles and paragraphs during
+   font swap. Ascent/descent come from the webfonts, divided by size-adjust. */
+@font-face {
+  font-family: "Fragment Sans Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 106.4%;
+  ascent-override: 73.3%;
+  descent-override: 22.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Suisse Works Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Tinos");
+  size-adjust: 117.2%;
+  ascent-override: 84.1%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
+}
+
 :root {
   --bg: #ffffff;
   --text: #353535;
@@ -30,6 +50,11 @@
   --radius-small: 0.4rem;
   --radius-medium: 0.7rem;
   --radius-large: 1.15rem;
+}
+
+:root:has(.post) {
+  --sans: "PP Fragment Sans", "Fragment Sans Fallback", -apple-system, system-ui, sans-serif;
+  --serif: "Suisse Works", "Suisse Works Fallback", Georgia, serif;
 }
 
 /* ── Reset ── */
@@ -839,6 +864,7 @@ a:hover {
 }
 
 .post-content pre {
+  max-height: 40rem;
   padding: 1rem 1.1rem;
   border-radius: var(--radius-medium);
   background-color: var(--bg) !important; /* shiki inlines its own */
@@ -850,7 +876,6 @@ a:hover {
 }
 
 .post-content pre.long-code {
-  max-height: 40rem;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -1018,6 +1043,7 @@ a:hover {
 
 .post-content .katex-display > .katex {
   max-width: 100%;
+  max-height: 75vh;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1027,7 +1053,6 @@ a:hover {
 }
 
 .post-content .katex-display > .katex.tall-math {
-  max-height: 75vh;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -1372,6 +1397,12 @@ a:hover {
     min-inline-size: 0;
     white-space: nowrap;
     overflow: hidden;
+  }
+  /* The enhanced outline first appears after scrolling past the first heading.
+     Give the prose its final position while the module is still downloading. */
+  @media (scripting: enabled) {
+    .article-outline:not([data-ready]) { display: none; }
+    .article-outline + .post-content > :first-child { margin-block-start: 0; }
   }
   .article-outline[data-ready] .outline-scroll {
     position: absolute;
@@ -1985,6 +2016,12 @@ a:hover {
 
 .sp-layout > #sp-facets {
   max-inline-size: calc(var(--sp-rail-content-width, 100%) + 0.5rem);
+}
+
+/* Keep the desktop loading message in the results column until its filters arrive. */
+.sp-layout:has(#sp-message[data-kind="loading"]) > #sp-facets[hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 /* Measure the intrinsic row even while the interactive filters are under the input. */

@@ -224,6 +224,7 @@ export function initSearchPage() {
   filters.updateSearchLayout();
   void loadIndex().then(() => {
     filters.measureFilterLabels();
+    filters.updateSearchLayout();
     paint();
   });
   if (!compactSearchUI.matches) spInput.focus({ preventScroll: true });

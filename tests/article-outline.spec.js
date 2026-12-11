@@ -1,5 +1,34 @@
 import { expect, test } from '@playwright/test';
 
+test('a delayed outline module leaves the first mobile heading in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let release;
+  const scriptsReady = new Promise(resolve => { release = resolve; });
+  await page.route('**/*', async route => {
+    if (route.request().resourceType() === 'script') await scriptsReady;
+    await route.continue();
+  });
+  await page.goto('/blog/localizing-factual-recall/', { waitUntil: 'commit' });
+  const heading = page.locator('#motivation');
+  const outline = page.locator('.article-outline');
+  // Measure relative to the article header so fallback font swaps cannot
+  // masquerade as an outline shift. WebKit waits for load in fonts.ready.
+  const gap = () => heading.evaluate(el => {
+    const header = el.closest('article').querySelector('.post-header');
+    return el.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+  });
+  let initialGap;
+  try {
+    await expect(heading).toBeVisible();
+    await expect(outline).not.toHaveAttribute('data-ready', '');
+    initialGap = await gap();
+  } finally {
+    release();
+  }
+  await expect(outline).toHaveAttribute('data-ready', '');
+  await expect.poll(gap).toBeCloseTo(initialGap, 0);
+});
+
 test('the desktop outline aligns with its first heading and the mobile outline stays out of the prose', async ({ page }) => {
   for (const path of ['/blog/stress-test/', '/blog/lorem-ipsum/']) {
     await page.setViewportSize({ width: 1440, height: 900 });
