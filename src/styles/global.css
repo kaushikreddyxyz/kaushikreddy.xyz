@@ -14,9 +14,9 @@
 @font-face {
   font-family: "Suisse Works Fallback";
   src: local("Times New Roman"), local("Liberation Serif"), local("Tinos");
-  size-adjust: 117.2%;
-  ascent-override: 84.1%;
-  descent-override: 26.5%;
+  size-adjust: 119.5%;
+  ascent-override: 82.5%;
+  descent-override: 26%;
   line-gap-override: 0%;
 }
 
