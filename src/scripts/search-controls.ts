@@ -185,21 +185,18 @@ export function filterSuggestions(pending: string): { chip: Chip; description: s
   }));
 }
 
-export function writeSearchMode(params: URLSearchParams): void {
-  params.set('mode', searchMode === 'grep' ? 'pattern' : 'semantic');
-  for (const [option, enabled] of Object.entries(grepOpts)) {
-    if (searchMode === 'grep' && enabled) params.set(option, '1');
-    else params.delete(option);
-  }
-}
-
 // URL of the full-results page for the current query state.
 export function seeAllUrl(text: string, scopes: string[], tags: string[]): string {
   const p = new URLSearchParams();
   if (text.trim()) p.set('q', text);
   if (scopes.length) p.set('in', scopes.join(','));
   if (tags.length) p.set('tags', tags.join(','));
-  writeSearchMode(p);
+  p.set('mode', searchMode === 'grep' ? 'pattern' : 'semantic');
+  if (searchMode === 'grep') {
+    for (const [option, enabled] of Object.entries(grepOpts)) {
+      if (enabled) p.set(option, '1');
+    }
+  }
   return `/search/?${p.toString()}`;
 }
 

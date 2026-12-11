@@ -108,12 +108,6 @@ export function initSortableMenus(): void {
       })));
     };
     if (initial && initial !== defaultOrder) reorder(initial);
-    wireSortControls(controls, initial, (order) => {
-      reorder(order);
-      const url = new URL(location.href);
-      if (order && order !== defaultOrder) url.searchParams.set('sort', order.key);
-      else url.searchParams.delete('sort');
-      history.replaceState(null, '', url);
-    });
+    wireSortControls(controls, initial, reorder);
   }
 }

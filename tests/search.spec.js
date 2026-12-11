@@ -75,8 +75,9 @@ test('the search model is warmed once and reused across page loads', async ({ br
   }
 });
 
-test('Pattern search paginates passages, groups by page, and restores sorting from the URL', async ({ page }) => {
-  await page.goto('/search/?mode=pattern&q=needle&page=2');
+test('Pattern search reads URL settings and keeps the address stable as controls change', async ({ page }) => {
+  const initial = '/search/?mode=pattern&q=needle&page=2';
+  await page.goto(initial);
   const rows = page.locator('#sp-results > li');
   const count = page.locator('#sp-count-value');
   await expect(count).toHaveText('101 / 101 results');
@@ -85,30 +86,50 @@ test('Pattern search paginates passages, groups by page, and restores sorting fr
   await page.getByRole('button', { name: 'First result page' }).click();
   await expect(rows).toHaveCount(100);
   await expect(count).toHaveText('1–100 / 101 results');
+  await expect(page).toHaveURL(initial);
 
   await page.getByRole('button', { name: 'Grouped', exact: true }).click();
   await expect(count).toHaveText('2 pages', { useInnerText: true });
   await expect(rows.first()).toContainText('100 matches');
   await page.getByRole('button', { name: 'Date', exact: true }).click();
   await expect(rows.first()).toContainText(note.t);
-  await expect(page).toHaveURL(/[?&]sort=newest(?:&|$)/);
-  await page.reload();
+  await expect(page).toHaveURL(initial);
+
+  const sorted = '/search/?mode=pattern&q=needle&view=grouped&sort=newest&word=1';
+  await page.goto(sorted);
   await expect(count).toHaveText('2 pages', { useInnerText: true });
   await expect(rows.first()).toContainText(note.t);
+  await expect(page.getByRole('button', { name: 'Whole words' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: 'Match case' }).click();
   await expect(count).toHaveText('1 page', { useInnerText: true });
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(blog.t);
+  await expect(page).toHaveURL(sorted);
+  await page.reload();
+  await expect(count).toHaveText('2 pages', { useInnerText: true });
+  await expect(rows.first()).toContainText(note.t);
+});
+
+test('menu sorting reads the initial order from the URL and keeps the address stable', async ({ page }) => {
+  const initial = '/tags/demo/?sort=title';
+  await page.goto(initial);
+  const titles = page.locator('[data-sort-list] h2');
+  await expect(titles.first()).toHaveText('Formatting & Layout Stress Test');
+  await page.getByRole('button', { name: 'Title', exact: true }).click();
+  await expect(titles.first()).toHaveText('Lorem Ipsum');
+  await expect(page).toHaveURL(initial);
 });
 
 test('empty Semantic browses eligible pages and empty Pattern waits for text', async ({ page }) => {
-  await page.goto('/search/?mode=semantic');
+  const initial = '/search/?mode=semantic';
+  await page.goto(initial);
   const rows = page.locator('#sp-results > li');
   await expect(rows).toHaveCount(2);
   await page.getByRole('button', { name: 'Pattern', exact: true }).click();
   await expect(rows).toHaveCount(0);
   await expect(page.locator('#sp-results-bar')).toBeHidden();
+  await expect(page).toHaveURL(initial);
   await page.goto('/search/?mode=semantic&in=notes');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(note.t);
@@ -286,7 +307,8 @@ test.describe('phone layout', () => {
   });
 
   test('typing a filter, tapping a suggestion, and inserting a soft-keyboard space apply chips', async ({ page }) => {
-    await page.goto('/search/?mode=pattern&q=needle&view=flat&page=2');
+    const initial = '/search/?mode=pattern&q=needle&view=flat&page=2';
+    await page.goto(initial);
     const input = page.locator('#sp-input');
     const count = page.locator('#sp-count-value');
     await expect(count).toHaveText('2 pages', { useInnerText: true });
@@ -304,6 +326,7 @@ test.describe('phone layout', () => {
     await expect(page.getByRole('button', { name: 'Remove #tools' })).toBeVisible();
     await expect(page.getByRole('listbox', { name: 'Filter suggestions' })).toBeHidden();
     await expect(page.locator('#sp-results > li')).toContainText(note.t);
+    await expect(page).toHaveURL(initial);
     await page.setViewportSize({ width: 1200, height: 800 });
     await expect(page.getByRole('button', { name: 'Flat', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#sp-facets [data-value="tools"]')).toBeVisible();

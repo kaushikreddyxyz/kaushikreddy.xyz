@@ -30,7 +30,8 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   mode. In Pattern mode, **Aa** toggles case sensitivity, underlined **ab**
   toggles whole-word matching, and `.*` toggles regex. Lists paginate at
   100 rows. When the result count would crowd the toolbar, it appears below
-  the list, just before any page numbers.
+  the list, just before any page numbers. Search and listing pages read URL
+  arguments on load, and using the controls leaves the address as opened.
 
 ## Run Locally
 

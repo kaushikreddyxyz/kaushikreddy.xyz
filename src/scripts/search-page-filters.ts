@@ -391,7 +391,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
     const text = completingFilter
       ? (typed.slice(0, pending.start) + typed.slice(pending.end)).trim()
       : typed.trim();
-    return { typed, text, completingFilter };
+    return { text, completingFilter };
   }
 
   return { queryText, paintFacets, updateSearchLayout, measureFilterLabels };

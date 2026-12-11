@@ -2,7 +2,7 @@ import { index, loadIndex, modelState, onSearchUpdate } from '../lib/search-engi
 import type { SearchMode } from '../lib/search-matching';
 import {
   compactSearchUI, filterValues, grepOpts, modeBarHTML, searchMode, setMode,
-  wireModeBar, writeSearchMode, type Chip,
+  wireModeBar, type Chip,
 } from './search-controls';
 import { initPageFilters } from './search-page-filters';
 import { renderPageHits, searchPageResults } from './search-page-results';
@@ -65,21 +65,6 @@ export function initSearchPage() {
   }
   spInput.value = params.get('q') || '';
   let sortOrder = findSortOrder(params.get('sort'));
-  const syncUrl = (text: string) => {
-    const url = new URL(location.href);
-    const p = url.searchParams;
-    for (const key of ['q', 'in', 'tags', 'sort', 'view', 'page']) p.delete(key);
-    if (text.trim()) p.set('q', text);
-    const { scopes, tags } = filterValues(pageChips);
-    if (scopes.length) p.set('in', scopes.join(','));
-    if (tags.length) p.set('tags', tags.join(','));
-    if (sortOrder) p.set('sort', sortOrder.key);
-    const grouped = usingGroupedView();
-    if (grouped !== (searchMode === 'smart')) p.set('view', grouped ? 'grouped' : 'flat');
-    if (resultPage > 1) p.set('page', String(resultPage));
-    writeSearchMode(p);
-    if (url.href !== location.href) history.replaceState(null, '', url);
-  };
   let pageResultsMessage: SearchMessage | null = null;
   const paintPageMessage = () => {
     setSearchMessage(spMessage, pageResultsMessage ?? modelProgressMessage());
@@ -115,10 +100,7 @@ export function initSearchPage() {
   const resultSlice = <T>(rows: T[], unit: 'page' | 'result', flatTotal = rows.length): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
-    if (resultPage > pageCount) {
-      resultPage = pageCount;
-      syncUrl(spInput.value);
-    }
+    resultPage = Math.min(resultPage, pageCount);
     const start = (resultPage - 1) * RESULTS_PER_PAGE;
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
@@ -162,7 +144,7 @@ export function initSearchPage() {
       clearResults(indexMessage());
       return;
     }
-    const { typed, text, completingFilter } = filters.queryText();
+    const { text, completingFilter } = filters.queryText();
     const { scopes, tags } = filterValues(pageChips);
     const grouped = usingGroupedView();
     const context = JSON.stringify([text, scopes, tags, searchMode, grouped, sortOrder?.key,
@@ -175,8 +157,6 @@ export function initSearchPage() {
     for (const button of viewButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.view === (grouped ? 'grouped' : 'flat')));
     }
-    syncUrl(typed);
-
     const results = searchPageResults(index.entries, { text, scopes, tags, completingFilter, grouped });
     filters.paintFacets(results.facetEntries);
     if (!results.rows.length) {
