@@ -133,8 +133,10 @@ function apply(choice: Choice): void {
     const picked = choice[role.key] || role.def;
     if (role.weight) {
       const weight = pickedWeight(choice, role.weight.key, picked);
-      if (weight === HW_DEFAULT) root.removeProperty(role.weight.cssVar);
-      else root.setProperty(role.weight.cssVar, weight);
+      if (weight !== HW_DEFAULT) root.setProperty(role.weight.cssVar, weight);
+      else if (picked === 'Suisse Works' && picked !== role.def) {
+        root.setProperty(role.weight.cssVar, 'var(--serif-weight)');
+      } else root.removeProperty(role.weight.cssVar);
     }
     if (picked === role.def) {
       root.removeProperty(role.cssVar);
@@ -159,7 +161,8 @@ function roleHTML(role: Role, choice: Choice): string {
   ];
   const pickedStack =
     picked === SAME ? stackFor(choice['prose'] || DEFAULT_SANS) : stackFor(picked);
-  const weight = role.weight ? `font-weight:var(${role.weight.cssVar}, 400)` : '';
+  const defaultWeight = role.def === 'Suisse Works' ? 'var(--serif-weight)' : '400';
+  const weight = role.weight ? `font-weight:var(${role.weight.cssVar}, ${defaultWeight})` : '';
   return `<div class="fontlab-group" data-role="${role.key}">
     <p>${role.label}</p>
     <select name="${role.key}" aria-label="${role.label} font">

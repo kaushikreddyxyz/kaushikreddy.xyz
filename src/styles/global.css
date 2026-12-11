@@ -39,6 +39,7 @@
   --text-stretch: 1.07;
   --opaque-above-last-line: linear-gradient(to bottom, #000 calc(100% - 1lh), transparent 0);
   --serif: "Suisse Works", Georgia, serif;
+  --serif-weight: 450;
   --heading: var(--serif);
   --mono: "Suisse Intl Mono", "SF Mono", Menlo, monospace;
   --prose: #353535;
@@ -147,9 +148,11 @@ textarea {
 /* ── Headings ── */
 
 h1,
-.outline-title {
+.outline-title,
+.sp-group-title,
+.notfound-code {
   font-family: var(--heading);
-  font-weight: var(--title-weight, 400);
+  font-weight: var(--title-weight, var(--serif-weight));
 }
 
 h2,
@@ -530,7 +533,7 @@ a:hover {
 .sp-item .kbar-title {
   font-family: var(--subheading, var(--serif));
   font-size: 1.15rem;
-  font-weight: var(--subheading-weight, 400);
+  font-weight: var(--subheading-weight, var(--serif-weight));
   line-height: 1.4;
 }
 
@@ -1728,7 +1731,6 @@ a:hover {
 
 .kbar-crumb {
   color: var(--muted);
-  font-weight: var(--reading-weight);
 }
 
 .kbar-snippet {
@@ -1966,9 +1968,7 @@ a:hover {
 }
 
 .sp-group-title {
-  font-family: var(--heading);
   font-size: 1.1rem;
-  font-weight: 500;
   color: var(--text);
   text-decoration: none;
 }
@@ -2485,6 +2485,16 @@ a:hover {
   text-decoration-thickness: 1px;
 }
 
+.sort-controls button[aria-pressed="true"] {
+  text-decoration-line: none;
+}
+
+.sort-controls button[aria-pressed="true"] > .ui-text {
+  text-decoration-line: underline;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.32em;
+}
+
 .kbar-options .kbar-mode {
   display: grid;
   place-items: center;
@@ -2703,6 +2713,7 @@ a:hover {
     scale: 1 var(--text-stretch);
     margin-block-start: 0.2rem;
     font-family: var(--font);
+    font-weight: var(--reading-weight);
     font-size: 0.94rem;
     color: var(--search-muted);
     line-height: 1.4;
@@ -3116,17 +3127,14 @@ a:hover {
 }
 
 .notfound-code {
-  font-family: var(--heading);
   font-size: 4.6rem;
   line-height: 1;
   color: var(--border);
   margin: 0 0 0.6rem;
-  font-weight: 500;
 }
 
 .notfound h1 {
   font-size: 1.7rem;
-  font-weight: var(--title-weight, 500);
   margin: 0 0 0.8rem;
 }
 

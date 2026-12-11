@@ -55,6 +55,7 @@ Open `?fonts` on the development server to compare typefaces. Add
 `?prose=airy` or `?prose=light` to compare body text at its natural proportions.
 
 Fragment Sans uses weight 375 for ordinary text and a 7% vertical stretch.
+Suisse Works uses Book (450) for page titles, article outline titles, and menu and search result titles.
 Prose blocks and standard controls share these styles. In custom controls,
 wrap the label in a `span.ui-text` so the stretch applies once to the text
 and the surrounding hit target keeps its dimensions.
@@ -130,7 +131,7 @@ for font in public/fonts/*.otf public/fonts/*.ttf; do
   [ -f "$font" ] || continue
   [ -f "${font%.*}.woff2" ] || uvx --from 'fonttools[woff]' fonttools ttLib.woff2 compress "$font"
 done
-for font in SuisseWorks-Regular SuisseIntlMono-Regular; do
+for font in SuisseWorks-Book SuisseIntlMono-Regular; do
   uvx --from 'fonttools[woff]' pyftsubset "public/fonts/$font.woff2" \
     --flavor=woff2 --layout-features='*' \
     --unicodes='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' \
