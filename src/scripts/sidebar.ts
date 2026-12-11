@@ -92,7 +92,8 @@ function initOutline(nav: HTMLElement): void {
     const bottom = Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
     const target = bottom ? sections.findIndex(section => section.link.hash === location.hash) : -1;
     const targetInView = target >= 0 && sections[target].heading.getBoundingClientRect().top >= threshold - 3;
-    activate(bottom ? (targetInView ? target : sections.length - 1) : start - 1);
+    const readingSection = bottom && window.scrollY > 0 ? sections.length - 1 : start - 1;
+    activate(targetInView ? target : readingSection);
   }
 
   let frame = 0;

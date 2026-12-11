@@ -5,13 +5,22 @@ test('the desktop outline aligns with its first heading and the mobile outline s
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const outline = page.getByRole('navigation', { name: 'Article outline' });
-    const first = page.locator(await outline.locator('.outline-row a').first().getAttribute('href'));
+    const firstLink = outline.locator('.outline-row a').first();
+    await expect(outline.locator('a[aria-current]')).toHaveCount(0);
+    const title = outline.locator('summary span');
+    const normalColor = await outline.evaluate(el => getComputedStyle(el).color);
+    await expect(title).not.toHaveCSS('color', normalColor);
+    const first = page.locator(await firstLink.getAttribute('href'));
     const offset = async () => {
       const heading = await first.boundingBox();
       const nav = await outline.boundingBox();
       return nav.y - heading.y;
     };
     await expect.poll(() => offset()).toBeCloseTo(0, 0);
+    await first.evaluate(el => el.scrollIntoView());
+    await expect(firstLink).toHaveAttribute('aria-current', 'location');
+    await expect(title).toHaveCSS('color', normalColor);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 390, height: 812 });
     await expect(outline).toBeHidden();
     await expect(page.locator('.post-content .article-outline')).toHaveCount(0);

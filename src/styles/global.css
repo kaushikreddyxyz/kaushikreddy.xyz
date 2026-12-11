@@ -1087,10 +1087,11 @@ a:hover {
 
 .post-content :is(a[data-footnote-backref], .sidenote-number) {
   display: inline-block;
+  justify-self: start;
   font-size: var(--note-marker-size);
   padding: 0.08em 0.4em;
-  border-inline-start: var(--highlight-rule-width) solid var(--accent);
-  background: var(--ruled-highlight);
+  border-inline-start: var(--highlight-rule-width) solid transparent;
+  background: none;
   color: var(--text);
   font-family: var(--font);
   font-variant-numeric: tabular-nums;
@@ -1168,29 +1169,10 @@ a:hover {
   overflow-wrap: break-word;
 }
 
-.sidenote-number > span {
-  min-inline-size: var(--note-number-width);
-}
-
-.has-sidenotes .sidenote[data-note-active] {
-  isolation: isolate;
-  color: var(--text);
-}
-
-/* Paint into the margin so highlighting a note never reflows its neighbors. */
-.has-sidenotes .sidenote[data-note-active]::before {
-  content: "";
-  position: absolute;
-  inset: -0.15rem -0.45rem -0.15rem 0;
-  z-index: -1;
-  pointer-events: none;
-  border-inline-start: var(--highlight-rule-width) solid var(--accent);
-  background: var(--ruled-highlight);
-}
-
-/* The active note supplies the chip's tint and shares its left rule. */
-.sidenote[data-note-active] .sidenote-number {
-  background-color: transparent;
+.post-content a[data-footnote-backref],
+.sidenote[data-note-active] > .sidenote-number {
+  border-inline-start-color: var(--accent);
+  background-color: var(--ruled-highlight);
 }
 
 .has-sidenotes section[data-footnotes],
@@ -1336,6 +1318,10 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
+  .article-outline:not(:has(.outline-row a[aria-current])) summary span {
+    color: var(--accent);
+  }
+
   .post:has(> .article-outline) {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;

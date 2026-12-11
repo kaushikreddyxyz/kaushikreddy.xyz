@@ -35,8 +35,8 @@ function linkHighlight(ref: HTMLAnchorElement, note: HTMLElement): void {
     ref.toggleAttribute('data-note-active', active);
     note.toggleAttribute('data-note-active', active);
   };
-  const hasFocus = (target: EventTarget | null) =>
-    target instanceof Node && (ref.contains(target) || note.contains(target));
+  const hasKeyboardFocus = (target: EventTarget | null) =>
+    target instanceof Element && target.matches(':focus-visible') && (ref.contains(target) || note.contains(target));
 
   for (const el of [ref, note]) {
     el.addEventListener('pointerenter', (event) => {
@@ -46,10 +46,10 @@ function linkHighlight(ref: HTMLAnchorElement, note: HTMLElement): void {
     });
     el.addEventListener('pointerleave', () => {
       hovered = false;
-      mark(hasFocus(document.activeElement));
+      mark(hasKeyboardFocus(document.activeElement));
     });
-    el.addEventListener('focusin', () => mark(true));
-    el.addEventListener('focusout', (event) => mark(hovered || hasFocus(event.relatedTarget)));
+    el.addEventListener('focusin', (event) => mark(hovered || hasKeyboardFocus(event.target)));
+    el.addEventListener('focusout', (event) => mark(hovered || hasKeyboardFocus(event.relatedTarget)));
   }
 }
 
@@ -74,7 +74,6 @@ function initSidenotes(): void {
   const rail = document.createElement('div');
   rail.className = 'sidenote-rail';
   rail.hidden = true;
-  rail.style.setProperty('--note-number-width', `${String(refs.length).length}ch`);
   content.append(rail);
 
   const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement }[] = [];

@@ -8,6 +8,10 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(marker).toHaveAttribute('aria-details', /.+/);
   const note = page.locator('#' + await marker.getAttribute('aria-details'));
   await expect(note).toBeVisible();
+  const number = note.getByRole('link', { name: /Copy link to footnote/ });
+  const transparent = 'rgba(0, 0, 0, 0)';
+  await expect(number).toHaveCSS('background-color', transparent);
+  await expect(number).toHaveCSS('border-inline-start-color', transparent);
   const height = await note.evaluate(el => el.offsetHeight);
   const proseColor = await marker.evaluate(el => getComputedStyle(el.parentElement).color);
   await expect(marker).toHaveCSS('color', proseColor);
@@ -18,20 +22,26 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   expect(await marker.evaluate(el => el.getBoundingClientRect().height)).toBe(markerHeight);
   await expect(note).toHaveAttribute('data-note-active', '');
   await expect(repeated.first()).not.toHaveAttribute('data-note-active', '');
-  expect(await note.evaluate(el => getComputedStyle(el, '::before').borderInlineStartWidth)).not.toBe('0px');
+  await expect(number).not.toHaveCSS('background-color', transparent);
+  await expect(note).toHaveCSS('background-color', transparent);
+  expect(await note.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
   expect(await note.evaluate(el => el.offsetHeight)).toBe(height);
 
   await page.mouse.move(0, 0);
   await expect(note).not.toHaveAttribute('data-note-active', '');
+  await expect(number).toHaveCSS('background-color', transparent);
   await note.hover();
   await expect(marker).toHaveAttribute('data-note-active', '');
-  const number = note.getByRole('link', { name: /Copy link to footnote/ });
   await number.hover();
   await expect(number).toHaveCSS('background-image', 'none');
-  await expect(number).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(marker).toHaveCSS('border-bottom-color', await note.evaluate(el => getComputedStyle(el, '::before').borderInlineStartColor));
-  await number.focus();
+  await expect(number).not.toHaveCSS('background-color', transparent);
+  await expect(marker).toHaveCSS('border-bottom-color', await number.evaluate(el => getComputedStyle(el).borderInlineStartColor));
+  await number.click();
   await page.mouse.move(0, 0);
+  await expect(number).toHaveCSS('background-color', transparent);
+  await page.keyboard.press('Tab');
+  await number.focus();
+  await expect(number).toBeFocused();
   await expect(marker).toHaveAttribute('data-note-active', '');
   await marker.focus();
   await expect(note).toHaveAttribute('data-note-active', '');
@@ -53,14 +63,16 @@ test('number chiplets match across the sidenote rail and endnote list', async ({
     return {
       number: el.textContent,
       width: Math.round(box.width), height: Math.round(box.height),
-      font: style.fontFamily, size: style.fontSize, tint: style.backgroundColor,
-      rule: style.borderInlineStart, stretch: getComputedStyle(el.firstElementChild).scale,
+      font: style.fontFamily, size: style.fontSize,
+      ruleWidth: style.borderInlineStartWidth, stretch: getComputedStyle(el.firstElementChild).scale,
     };
   };
   const count = await markers.count();
   expect(count).toBeGreaterThanOrEqual(100);
   const numbers = [0, 9, 99];
   const side = await Promise.all(numbers.map(i => markers.nth(i).evaluate(metrics)));
+  expect(side[0].width).toBeLessThan(side[1].width);
+  expect(side[1].width).toBeLessThan(side[2].width);
   const last = await rail.locator('.sidenote').last().boundingBox();
   expect(last.x + last.width).toBeLessThan(1200);
 
