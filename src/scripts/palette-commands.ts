@@ -4,7 +4,6 @@ import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL } 
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
-import { isLocalPreview } from './local-preview';
 
 interface PaletteCommand {
   name: string;
@@ -151,7 +150,7 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
       run: () => toast('Nice try. This incident will be reported.'),
     },
   ];
-  if (isLocalPreview) {
+  if (import.meta.env.DEV) {
     commands.push({ name: '/fonts', description: 'Open the font lab', run: toggleFontLab });
   }
   return commands;

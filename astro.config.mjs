@@ -4,6 +4,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeContentImages from "./scripts/rehype-content-images.mjs";
 import rehypeFootnotes from "./scripts/rehype-footnotes.mjs";
 import rehypeTableCells from "./scripts/rehype-table-cells.mjs";
+import { productionFontAssets } from "./scripts/site-fonts.mjs";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -74,5 +75,6 @@ export default defineConfig({
     },
   },
 
+  integrations: [productionFontAssets()],
   adapter: cloudflare()
 });

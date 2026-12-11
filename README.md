@@ -42,9 +42,17 @@ npm run dev
 
 Then open `http://localhost:4321/`.
 
-For the Fragment typography preview, copy `PPFragment-SansVariable.woff2` and
-`PPFragment-GlareVariable.woff2` into `public/fonts/`. Add `?prose=airy` or
-`?prose=light` to compare body text at its natural proportions.
+For local previews with the full font lab, initialize the private font
+submodule and copy its webfonts to the ignored development directory:
+
+```sh
+git submodule update --init private/site-fonts
+mkdir -p public/fonts
+cp private/site-fonts/web/*.woff2 public/fonts/
+```
+
+Open `?fonts` on the development server to compare typefaces. Add
+`?prose=airy` or `?prose=light` to compare body text at its natural proportions.
 
 Fragment Sans uses weight 375 for ordinary text and a 7% vertical stretch.
 Prose blocks and standard controls share these styles. In custom controls,
@@ -97,18 +105,22 @@ already being served, set `SEARCH_TEST_URL` to its local origin. Set
 ## Deployment
 
 Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
-`dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, restores the
-web fonts, and rebuilds the search index. A successful build runs
+`dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, verifies the
+production webfonts from the pinned `private/site-fonts` submodule, and
+rebuilds the search index. A successful build runs
 `npx wrangler deploy`. You can follow the Cloudflare check on the GitHub commit.
 
-For a manual dev deployment, run `npm run deploy`. Use a manual deployment
-when adding or replacing a licensed font so subsequent builds can restore it.
+For a manual dev deployment, run `npm run deploy`. To update a font,
+push it to the private font repository, then commit the new submodule
+revision in the site repository.
 Run `npm run deploy:public` to publish the separate landing page in
 `landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
-For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
-deploying to dev. Git excludes these licensed files. The deploy command checks
-that every font referenced by `src/styles/fonts.css` is present.
+Each production build stages the WOFF2 files declared in
+`src/styles/fonts.css` from the private submodule. Local builds can also
+use `public/fonts/` when the submodule is unavailable. The deployed site
+serves these webfonts to visitors. Desktop originals and font-lab candidates
+stay out of the build output.
 
 The site uses WOFF2. If your local package only has TTF or OTF files, generate
 the web versions next to them:

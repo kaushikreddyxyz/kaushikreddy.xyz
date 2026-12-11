@@ -1,0 +1,3 @@
+[submodule "private/site-fonts"]
+	path = private/site-fonts
+	url = https://github.com/kaushikreddyxyz/site-fonts.git

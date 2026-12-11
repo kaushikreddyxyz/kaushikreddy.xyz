@@ -1,8 +1,6 @@
 // Local font A/B lab: Cmd/Ctrl+Shift+F (or ?fonts, or the /fonts command).
 // Prose, titles, subheadings, UI, and code each get a typeface,
 // applied live via CSS custom properties and persisted until Reset.
-import { isLocalPreview } from './local-preview';
-
 interface Face {
   name: string;
   stack: string;
@@ -201,7 +199,7 @@ function paintPanel(): void {
 }
 
 export function toggleFontLab(): void {
-  if (!isLocalPreview) return;
+  if (!import.meta.env.DEV) return;
   if (panel) {
     panel.remove();
     panel = null;
@@ -236,7 +234,8 @@ export function toggleFontLab(): void {
   });
 }
 
-if (isLocalPreview) {
+if (import.meta.env.DEV) {
+  void import('../styles/font-lab.css');
   apply(stored());
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
