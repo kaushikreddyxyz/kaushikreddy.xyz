@@ -19,6 +19,23 @@ test('WordPress discovery provides a fallback link and sandbox-compatible card',
   const src = new URL(html.frame);
   expect(src.pathname).toBe('/embed/wordpress/blog/stress-test/');
   expect(src.searchParams.get('shape')).toBe('square');
-  await page.goto(new URL(src.pathname + src.search, baseURL).href);
-  await expect(page.getByRole('link', { name: card.title })).toBeVisible();
+  const frameURL = new URL(src.pathname + src.search, baseURL);
+  frameURL.hash = '?secret=wpTest72';
+  // WordPress uses an opaque sandbox and handles navigation in the reader page.
+  await page.setContent(`<iframe width="320" height="320" sandbox="allow-scripts" src="${frameURL.href}"></iframe>`);
+  const link = page.frameLocator('iframe').getByRole('link', { name: card.title });
+  await expect(link).toBeVisible();
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe').contentWindow;
+    window.wpReplies = {};
+    window.addEventListener('message', event => {
+      if (event.source === frame && event.data?.secret === 'wpTest72') {
+        window.wpReplies[event.data.message] = event.data.value;
+      }
+    });
+    frame.postMessage({ message: 'ready', secret: 'wpTest72' }, '*');
+  });
+  await expect.poll(() => page.evaluate(() => window.wpReplies.height)).toBe(320);
+  await link.click();
+  await expect.poll(() => page.evaluate(() => window.wpReplies.link)).toBe(new URL('/blog/stress-test/', baseURL).href);
 });
