@@ -87,14 +87,15 @@ already being served, set `SEARCH_TEST_URL` to its local origin. Set
 
 ## Deployment
 
-Run `npm run deploy` to build the draft site and publish it at
-`dev.kaushikreddy.xyz`. Run `npm run deploy:public` to publish the separate
-landing page in `landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
+Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
+`dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, restores the
+web fonts, and rebuilds the search index. A successful build runs
+`npx wrangler deploy`. You can follow the Cloudflare check on the GitHub commit.
 
-Cloudflare Workers Builds uses `npm run build:dev-ci` on `main` and
-`npx wrangler deploy` for the dev site. A clean CI build restores missing web
-fonts from dev before it builds. When adding or replacing a licensed font,
-deploy it from your local copy first.
+For a manual dev deployment, run `npm run deploy`. Use a manual deployment
+when adding or replacing a licensed font so subsequent builds can restore it.
+Run `npm run deploy:public` to publish the separate landing page in
+`landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
 For a fresh checkout, copy the draft’s web fonts into `public/fonts/` before
 deploying to dev. Git excludes these licensed files. The deploy command checks
