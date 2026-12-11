@@ -1,5 +1,21 @@
 import { expect, test } from '@playwright/test';
 
+test('profile icons render with the homepage before external icon requests', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+  try {
+    await page.route('**/icons/**', route => route.abort());
+    await page.goto('/');
+    const row = page.locator('.home-links');
+    for (const name of ['Cal', 'GitHub', 'Hugging Face', 'X', 'LessWrong', 'Scholar', 'LinkedIn']) {
+      const svg = row.getByRole('link', { name, exact: true }).locator('svg');
+      await expect(svg).toBeVisible();
+      await expect(svg).toHaveAttribute('aria-hidden', 'true');
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 test('crosspost icons follow mobile footnotes and reveal their colors without a tooltip', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/blog/localizing-factual-recall/');

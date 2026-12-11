@@ -1,5 +1,11 @@
 ---
-// The same local icons are used for profile links and article crossposts.
+import type { SvgComponent } from "astro/types";
+import Cal from "../../public/icons/cal.svg";
+import HuggingFace from "../../public/icons/huggingface.svg";
+import LessWrong from "../../public/icons/lesswrong.svg";
+import LinkedIn from "../../public/icons/linkedin.svg";
+import Scholar from "../../public/icons/scholar.svg";
+
 interface Props {
   links: { label: string; url: string }[];
   size?: number;
@@ -31,14 +37,13 @@ const colors: Record<string, string> = {
   substack: "#ff6719",
 };
 
-// These assets carry their own brand colors.
-const brandIcons: Record<string, string> = {
-  cal: "/icons/cal.svg",
-  googlescholar: "/icons/scholar.svg",
-  scholar: "/icons/scholar.svg",
-  lesswrong: "/icons/lesswrong.svg",
-  linkedin: "/icons/linkedin.svg",
-  huggingface: "/icons/huggingface.svg",
+const brandIcons: Record<string, SvgComponent | undefined> = {
+  cal: Cal,
+  googlescholar: Scholar,
+  scholar: Scholar,
+  lesswrong: LessWrong,
+  linkedin: LinkedIn,
+  huggingface: HuggingFace,
 };
 ---
 
@@ -46,6 +51,7 @@ const brandIcons: Record<string, string> = {
   {
     links.map((l) => {
       const key = l.label.toLowerCase().replace(/\s/g, "");
+      const BrandIcon = brandIcons[key];
       const ink = colors[key] || "currentColor";
       const svgClass = colors[key] ? "brand-icon" : undefined;
       return (
@@ -57,15 +63,8 @@ const brandIcons: Record<string, string> = {
           aria-label={l.label}
           data-tooltip={crosspost ? undefined : l.label}
         >
-          {brandIcons[key] ? (
-            <img
-              class="brand-icon"
-              src={brandIcons[key]}
-              width={size}
-              height={size}
-              alt=""
-              loading="lazy"
-            />
+          {BrandIcon ? (
+            <BrandIcon class="brand-icon" width={size} height={size} aria-hidden="true" />
           ) : textMarks[key] ? (
             <svg class={svgClass} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
               <text

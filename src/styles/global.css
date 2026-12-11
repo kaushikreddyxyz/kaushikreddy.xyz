@@ -3267,10 +3267,12 @@ a:hover {
   }
 
   .post-content .katex:not(.katex-display > .katex) {
-    display: inline-block;
+    /* Use the equation’s text baseline even when it needs horizontal scrolling. */
+    display: inline-grid;
     max-width: 100%;
     overflow-x: auto;
-    vertical-align: -0.15em;
+    overflow-y: hidden;
+    vertical-align: baseline;
   }
 
   .blog-entry header {
