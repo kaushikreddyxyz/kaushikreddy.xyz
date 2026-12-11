@@ -55,8 +55,8 @@ test('the title divider tracks the article while its outline is closed or open',
   const title = page.locator('.post-header h1');
   await expect(summary).toHaveText(await title.innerText());
   const heading = page.locator('#rank-one-model-editing');
-  await expect(summary).toHaveCSS('font-family', await heading.evaluate(el => getComputedStyle(el).fontFamily));
-  await expect(summary).toHaveCSS('font-weight', await heading.evaluate(el => getComputedStyle(el).fontWeight));
+  await expect(summary).toHaveCSS('font-family', await title.evaluate(el => getComputedStyle(el).fontFamily));
+  await expect(summary).toHaveCSS('font-weight', await title.evaluate(el => getComputedStyle(el).fontWeight));
   await expect(nav).toBeHidden();
   await expect(progress).toHaveJSProperty('value', 0);
 

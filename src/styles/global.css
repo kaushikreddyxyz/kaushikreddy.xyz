@@ -70,7 +70,7 @@ textarea {
 /* Scale compact UI text vertically without changing horizontal layout. */
 :where(
   button:not(:has(svg), .sp-facet), input, select, textarea,
-  .nav-links > a, .nav-search kbd,
+  .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p,
   .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
@@ -96,7 +96,8 @@ textarea {
 
 /* ── Headings ── */
 
-h1 {
+h1,
+.article-outline summary {
   font-family: var(--heading);
   font-weight: var(--title-weight, 400);
 }
@@ -105,8 +106,7 @@ h2,
 h3,
 h4,
 h5,
-h6,
-.article-outline summary {
+h6 {
   font-family: var(--subheading, "PP Fragment Glare", Georgia, serif);
 }
 
@@ -156,10 +156,8 @@ main > * {
 }
 
 .site-name {
-  font-family: var(--serif);
-  font-size: clamp(0.9rem, 4.1vw, 1.25rem);
+  font-size: 0.95rem;
   font-weight: 400;
-  white-space: nowrap;
   color: #fff;
   text-decoration: none;
   letter-spacing: 0;
@@ -1198,7 +1196,6 @@ a:hover {
 
 .article-outline summary {
   font-size: 1.125em;
-  font-weight: var(--subheading-weight, 400);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3073,9 +3070,13 @@ a:hover {
     gap: 0.4rem;
   }
 
+  .site-name,
   .nav-links {
     font-size: clamp(0.85rem, 3.5vw, 0.97rem);
     white-space: nowrap;
+  }
+
+  .nav-links {
     gap: 0.65rem;
   }
 
