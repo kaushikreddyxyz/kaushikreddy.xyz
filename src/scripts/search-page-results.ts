@@ -14,7 +14,6 @@ type PageHit = Result | PatternHit;
 
 interface PageResults {
   rows: PageHit[];
-  passageCount: number;
   facetEntries: Entry[];
   message: SearchMessage | null;
   regexes: RegExp[];
@@ -29,7 +28,7 @@ interface PageQuery {
 }
 
 function emptyPageResults(message: SearchMessage | null, facetEntries: Entry[] = []): PageResults {
-  return { rows: [], passageCount: 0, facetEntries, message, regexes: [] };
+  return { rows: [], facetEntries, message, regexes: [] };
 }
 
 function groupPatternHits(hits: PatternHit[]): PatternHit[] {
@@ -65,7 +64,6 @@ export function searchPageResults(entries: Entry[], query: PageQuery): PageResul
     const hits = patternHits(pool, regex);
     return {
       rows: grouped ? groupPatternHits(hits) : hits,
-      passageCount: hits.length,
       facetEntries: hits.map(({ entry }) => entry),
       message: hits.length || completingFilter ? null : noResults(text),
       regexes: [regex],
@@ -80,7 +78,6 @@ export function searchPageResults(entries: Entry[], query: PageQuery): PageResul
   }
   return {
     rows: grouped ? bestPassages(hits) : hits,
-    passageCount: hits.length,
     facetEntries: text ? hits.map(({ entry }) => entry) : filteredEntries(entries, scopes, tags),
     message: completingFilter && message?.kind === 'weak' ? null : message,
     regexes: termRegexes(terms(text)),

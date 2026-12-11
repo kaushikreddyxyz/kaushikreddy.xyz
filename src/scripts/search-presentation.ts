@@ -151,10 +151,12 @@ export function indexMessage(): SearchMessage {
     : { kind: 'loading', text: 'Loading search…' };
 }
 
+export const NO_RESULTS: SearchMessage = { kind: 'empty', text: 'No results.' };
+
 export function noResults(text: string): SearchMessage {
-  return {
+  return text ? NO_RESULTS : {
     kind: 'empty',
-    text: text ? 'No results.' : 'No results with these filters.',
+    text: 'No results with these filters.',
   };
 }
 

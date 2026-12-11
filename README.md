@@ -83,7 +83,8 @@ index and model, requests cloud scores, and publishes updates. The palette
 subscribe independently. They share mode controls, filter completion, and
 result formatting. Change full-page grouping and result eligibility in
 `search-page-results.ts`, which supplies both the displayed rows and the
-entries counted by the sidebar.
+entries counted by the sidebar. The sidebar keeps the full index’s section
+and tag order while each count tracks the distinct matching pages.
 
 The Web Worker caches the embedding model after initial page load, or when
 the search palette opens if that happens first. Semantic search shows keyword

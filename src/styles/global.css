@@ -1867,7 +1867,7 @@ a:hover {
   justify-content: flex-end;
 }
 
-.sp-results-bar:has(+ .sp-results:empty) {
+.sp-results-bar[hidden] {
   display: none;
 }
 
@@ -1996,7 +1996,7 @@ a:hover {
   margin-top: 0.9rem;
 }
 
-.sp-layout:has(.sp-item) {
+.sp-layout:has(.sp-results-bar:not([hidden])) {
   align-items: baseline;
 }
 
@@ -2206,7 +2206,7 @@ a:hover {
   justify-content: flex-end;
 }
 
-.sp-results:empty + .sp-results-footer,
+.sp-results-bar[hidden] ~ .sp-results-footer,
 .sp-results-footer:not(:has(.sp-status)):has(.sp-pagination[hidden]) {
   display: none;
 }
@@ -2405,7 +2405,7 @@ a:hover {
   gap: 0.8rem;
 }
 
-.search-page:has(.sp-results-footer #sp-count-value:not(:empty)) .sp-filter-shortcuts {
+.search-page:has(.sp-results-footer .sp-status) .sp-filter-shortcuts {
   margin-inline-start: auto;
 }
 

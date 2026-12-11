@@ -1,33 +1,27 @@
 import { indexFacets } from '../lib/search-engine';
 import { collectFacetPages, type Entry } from '../lib/search-matching';
 import {
-  chipLabel, filterSuggestions, hasChip, INTERNAL_SCOPES, isFilterCompletionKey, knownTags,
+  chipLabel, filterSuggestions, hasChip, INTERNAL_SCOPES, isFilterCompletionKey,
   pendingToken, wireSearchInput, type Chip,
 } from './search-controls';
 import { chipHTML, esc, pageCountHeading, pageCountHTML, pageUnitHTML } from './search-presentation';
 
-function sidebarGroup(
-  kind: 'scope' | 'tag',
-  facets: Map<string, Set<string>>,
-  selectedLabels: Set<string>,
-  matchingLabels: Set<string>,
-): string {
-  if (!facets.size) return '';
+function sidebarValues(catalog: Map<string, Set<string>> | undefined, extra: string[]): string[] {
+  const indexed = [...(catalog ?? [])]
+    .sort((a, b) => b[1].size - a[1].size)
+    .map(([value]) => value);
+  return [...new Set([...indexed, ...extra])];
+}
+
+function sidebarGroup(kind: 'scope' | 'tag', values: string[]): string {
   const isTag = kind === 'tag';
-  const rows = [...facets].sort((a, b) => b[1].size - a[1].size);
-  let hasCounts = false;
-  const buttons = rows.map(([value, pages]) => {
-    const label = chipLabel({ kind, value });
-    const selected = selectedLabels.has(label);
-    const highlighted = matchingLabels.has(label);
-    const showCount = pages.size > 0 || selected;
-    hasCounts ||= showCount;
-    return `<button type="button" class="sp-facet${selected ? ' active' : ''}${highlighted ? ' prefix-match' : ''}" aria-pressed="${selected}"
+  const buttons = values.map(value =>
+    `<button type="button" class="sp-facet" aria-pressed="false"
       id="sp-facet-${kind}-${esc(encodeURIComponent(value))}" data-kind="${kind}" data-value="${esc(value)}">
-      <span>${isTag ? '#' : ''}${esc(value)}</span>${showCount ? pageCountHTML(pages.size) : ''}</button>`;
-  }).join('');
+      <span>${isTag ? '#' : ''}${esc(value)}</span>${pageCountHTML(0)}</button>`
+  ).join('');
   const heading = `<p class="count-heading"><button type="button" class="sp-facet-label" data-filter-prefix="${isTag ? '#' : '@'}"
-    aria-label="Filter by ${isTag ? 'tag' : 'section'}"><span class="ui-text">${isTag ? 'Tags' : 'Section'}</span></button>${hasCounts ? pageCountHeading('Matching pages') : ''}</p>`;
+    aria-label="Filter by ${isTag ? 'tag' : 'section'}"><span class="ui-text">${isTag ? 'Tags' : 'Section'}</span></button>${pageCountHeading('Matching pages')}</p>`;
   return `<div class="sp-facet-group" data-facet-group="${kind}" role="group" aria-label="${isTag ? 'Tags' : 'Sections'}">${heading}${buttons}</div>`;
 }
 
@@ -91,14 +85,18 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
     spInput.setSelectionRange(before.length, before.length);
   };
 
-  // Use the full roster so filtering to a shorter subset cannot make the rail jump.
+  let sidebarHTML = '';
+  let renderedSidebar: string | undefined;
+  // Build and measure the roster from the index. Only counts depend on the query.
   const measureFilterLabels = () => {
-    const allLabels = new Set([
+    const sections = sidebarValues(indexFacets?.docsBySection, [
       ...INTERNAL_SCOPES,
-      ...knownTags().map((tag) => '#' + tag),
+      ...pageChips.filter(chip => chip.kind === 'scope').map(chip => chip.value),
     ]);
-    for (const chip of pageChips) allLabels.add(chip.kind === 'tag' ? '#' + chip.value : chip.value);
-    measureRow.querySelector('.sp-measure-labels')!.innerHTML = [...allLabels]
+    const tags = sidebarValues(indexFacets?.docsByTag,
+      pageChips.filter(chip => chip.kind === 'tag').map(chip => chip.value));
+    sidebarHTML = indexFacets ? sidebarGroup('scope', sections) + sidebarGroup('tag', tags) : '';
+    measureRow.querySelector('.sp-measure-labels')!.innerHTML = [...sections, ...tags.map(tag => '#' + tag)]
       .map((label) => `<span>${esc(label)}</span>`).join('');
     let largest = 0;
     if (indexFacets) {
@@ -113,7 +111,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
     measureFilterLabels();
   };
 
-  // Keep current result counts and retain the filter roster while a prefix is typed.
+  // Typing a filter prefix reuses the latest result counts.
   let facetResults: Entry[] = [];
   let filterPrefix = '';
   let dismissedPrefix = '';
@@ -136,6 +134,7 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
     root.toggleAttribute('data-tag-active', editingPrefix === '#' || pageChips.some((chip) => chip.kind === 'tag'));
     const candidate = token && document.activeElement === spInput ? chosenFilter(token.prefix) : undefined;
     if (inlineFilters) {
+      renderedSidebar = undefined;
       const show = Boolean(candidate && filterPrefix !== dismissedPrefix);
       const suggestions = show ? matches : [];
       const key = JSON.stringify(suggestions);
@@ -161,24 +160,26 @@ export function initPageFilters(root: HTMLElement, spInput: HTMLInputElement, pa
       spInput.setAttribute('aria-expanded', String(show));
     } else {
       suggestionKey = undefined;
-      if (token) {
-        for (const section of INTERNAL_SCOPES) {
-          if (!docsBySection.has(section)) docsBySection.set(section, new Set());
-        }
-        for (const tag of knownTags()) {
-          if (!docsByTag.has(tag)) docsByTag.set(tag, new Set());
-        }
+      if (renderedSidebar !== sidebarHTML) {
+        facetList.innerHTML = sidebarHTML;
+        renderedSidebar = sidebarHTML;
       }
-      // Keep applied filters removable even when the query returns no pages.
-      for (const chip of pageChips) {
-        const counts = chip.kind === 'scope' ? docsBySection : docsByTag;
-        if (!counts.has(chip.value)) counts.set(chip.value, new Set());
-      }
+      spFacets.hidden = !sidebarHTML;
       const selected = new Set(pageChips.map(chipLabel));
-      facetList.innerHTML = sidebarGroup('scope', docsBySection, selected, matchingLabels)
-        + sidebarGroup('tag', docsByTag, selected, matchingLabels);
-      spFacets.hidden = !docsBySection.size && !docsByTag.size;
-      if (focused) {
+      for (const button of facetList.querySelectorAll<HTMLButtonElement>('.sp-facet')) {
+        const label = facetLabel(button);
+        const active = selected.has(label);
+        button.classList.toggle('active', active);
+        button.classList.toggle('prefix-match', matchingLabels.has(label));
+        button.setAttribute('aria-pressed', String(active));
+        const { kind, value } = button.dataset;
+        const pages = (kind === 'scope' ? docsBySection : docsByTag).get(value!)?.size ?? 0;
+        if (button.dataset.pages !== String(pages)) {
+          button.lastElementChild!.outerHTML = pageCountHTML(pages);
+          button.dataset.pages = String(pages);
+        }
+      }
+      if (focused && !facetList.contains(document.activeElement)) {
         const next = Array.from(spFacets.querySelectorAll<HTMLButtonElement>('button'))
           .find((button) => focused.filterPrefix
             ? button.dataset.filterPrefix === focused.filterPrefix

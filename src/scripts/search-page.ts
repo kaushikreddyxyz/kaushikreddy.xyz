@@ -6,7 +6,7 @@ import {
 } from './search-controls';
 import { initPageFilters } from './search-page-filters';
 import { renderPageHits, searchPageResults } from './search-page-results';
-import { indexMessage, modelProgressMessage, pageUnitHTML, setSearchMessage, type SearchMessage } from './search-presentation';
+import { indexMessage, modelProgressMessage, NO_RESULTS, pageUnitHTML, setSearchMessage, type SearchMessage } from './search-presentation';
 import { findSortOrder, sortRows, wireSortControls } from './sort-controls';
 
 const RESULTS_PER_PAGE = 100;
@@ -15,6 +15,17 @@ function resultPageNumbers(current: number, total: number): number[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
   const start = Math.max(2, Math.min(current - 1, total - 4));
   return [1, start, start + 1, start + 2, start + 3, total];
+}
+
+function resultCountHTML(total: number, unit: 'page' | 'result', page: number): string {
+  const start = (page - 1) * RESULTS_PER_PAGE + 1;
+  const end = Math.min(page * RESULTS_PER_PAGE, total);
+  const range = start === end ? String(end) : `${start}–${end}`;
+  const count = total > RESULTS_PER_PAGE
+    ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>`
+    : String(total);
+  const label = unit === 'page' ? pageUnitHTML(total) : total === 1 ? 'result' : 'results';
+  return `${count} ${label}`;
 }
 
 export function initSearchPage() {
@@ -73,13 +84,6 @@ export function initSearchPage() {
     pageResultsMessage = message;
     paintPageMessage();
   };
-  const clearResults = (message: SearchMessage | null) => {
-    showResultsMessage(message);
-    countValue.textContent = '';
-    countMeasure.textContent = '';
-    spResults.innerHTML = '';
-    spPagination.hidden = true;
-  };
 
   let paginationHTML = '';
   const paintPagination = (total: number) => {
@@ -97,41 +101,38 @@ export function initSearchPage() {
     }
   };
 
-  const resultSlice = <T>(rows: T[], unit: 'page' | 'result', flatTotal = rows.length): T[] => {
+  // Reserve the widest count the index can produce at this breakpoint.
+  // Query edits and ranking updates can then change the count in place.
+  let indexedPageCount = 0;
+  const measureResultCount = () => {
+    if (!index) return;
+    const mobile = narrowSearch.matches;
+    const total = Math.max(2, mobile ? indexedPageCount : index.entries.length);
+    const lastPage = Math.ceil(total / RESULTS_PER_PAGE);
+    const widestPage = lastPage > 1 && total % RESULTS_PER_PAGE === 1 ? lastPage - 1 : lastPage;
+    countMeasure.innerHTML = resultCountHTML(total, mobile ? 'page' : 'result', widestPage);
+  };
+
+  const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
     resultPage = Math.min(resultPage, pageCount);
     const start = (resultPage - 1) * RESULTS_PER_PAGE;
     const end = Math.min(total, start + RESULTS_PER_PAGE);
-    const range = start + 1 === end ? String(end) : `${start + 1}–${end}`;
-    const count = pageCount > 1 ? `<span class="sp-status-range">${range} <span class="sp-status-total">/ ${total}</span></span>` : String(total);
-    const unitLabel = `${unit}${total === 1 ? '' : 's'}`;
-    const unitHTML = unit === 'page' ? pageUnitHTML(total) : unitLabel;
-    const countHTML = `${count} ${unitHTML}`;
-    countValue.innerHTML = countHTML;
-    if (narrowSearch.matches) {
-      // Measure the toolbar wording even when the footer spells the unit out.
-      countMeasure.innerHTML = countHTML;
-    } else {
-      // Use the widest real Flat count so switching views keeps the buttons steady.
-      const lastRangeEnd = flatTotal % RESULTS_PER_PAGE === 1 ? flatTotal - 1 : flatTotal;
-      const lastRangeStart = Math.floor((lastRangeEnd - 1) / RESULTS_PER_PAGE) * RESULTS_PER_PAGE + 1;
-      countMeasure.textContent = flatTotal > RESULTS_PER_PAGE
-        ? `${lastRangeStart}–${lastRangeEnd} / ${flatTotal} results`
-        : `${flatTotal} result${flatTotal === 1 ? '' : 's'}`;
-    }
+    const count = spResultsBar.hidden || (!total && pageResultsMessage?.kind === 'loading')
+      ? '' : resultCountHTML(total, unit, resultPage);
+    if (countValue.innerHTML !== count) countValue.innerHTML = count;
     paintPagination(pageCount);
     return rows.slice(start, end);
   };
 
   const placeResultCount = () => {
     const available = spResultsBar.getBoundingClientRect().width;
-    if (!available || !countValue.textContent) return;
+    if (!available || !countMeasure.textContent) return;
     const viewWidth = spView.getBoundingClientRect().width;
     const gap = parseFloat(getComputedStyle(spResultsBar).columnGap);
     const measuredWidth = countMeasure.getBoundingClientRect().width;
-    const countWidth = narrowSearch.matches ? measuredWidth : Math.max(spStatus.getBoundingClientRect().width, measuredWidth);
-    const required = viewWidth + spOrders.getBoundingClientRect().width + countWidth + gap * (viewWidth ? 2 : 1);
+    const required = viewWidth + spOrders.getBoundingClientRect().width + measuredWidth + gap * (viewWidth ? 2 : 1);
     if (required <= available && spStatus.parentElement !== spResultsBar) {
       spView.before(spStatus);
     } else if (required > available && spStatus.parentElement !== spResultsFooter) {
@@ -141,7 +142,7 @@ export function initSearchPage() {
 
   const paint = () => {
     if (!index) {
-      clearResults(indexMessage());
+      showResultsMessage(indexMessage());
       return;
     }
     const { text, completingFilter } = filters.queryText();
@@ -159,22 +160,19 @@ export function initSearchPage() {
     }
     const results = searchPageResults(index.entries, { text, scopes, tags, completingFilter, grouped });
     filters.paintFacets(results.facetEntries);
-    if (!results.rows.length) {
-      clearResults(results.message);
-      return;
-    }
-    showResultsMessage(results.message);
+    const toolbarWasHidden = spResultsBar.hidden;
+    spResultsBar.hidden = searchMode === 'grep' && !text;
+    showResultsMessage(results.message?.kind === 'empty' ? NO_RESULTS : results.message);
     const sorted = sortRows(results.rows, sortOrder, ({ entry }) => ({
       title: entry.t,
       heading: grouped ? null : entry.h,
       date: entry.d,
       length: grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0),
     }));
-    const shown = resultSlice(sorted, grouped ? 'page' : 'result', results.passageCount);
-    const firstRows = !spResults.firstElementChild;
+    const shown = resultSlice(sorted, grouped ? 'page' : 'result');
     spResults.innerHTML = renderPageHits(shown, results.regexes, text, grouped, expandedExcerpts);
     // Place the count before the first populated frame can wrap the toolbar.
-    if (firstRows) placeResultCount();
+    if (toolbarWasHidden) placeResultCount();
   };
 
   const filters = initPageFilters(root, spInput, pageChips, narrowSearch, paint);
@@ -212,6 +210,10 @@ export function initSearchPage() {
 
   const countObserver = new ResizeObserver(placeResultCount);
   for (const element of [spResultsBar, spView, spOrders, spStatus, countMeasure]) countObserver.observe(element);
+  narrowSearch.addEventListener('change', () => {
+    measureResultCount();
+    placeResultCount();
+  });
   onSearchUpdate((event) => {
     if (event.kind !== 'model') {
       if (event.surface === 'page') paint();
@@ -223,6 +225,8 @@ export function initSearchPage() {
   });
   filters.updateSearchLayout();
   void loadIndex().then(() => {
+    indexedPageCount = new Set(index?.entries.map(entry => entry.u.split('#')[0])).size;
+    measureResultCount();
     filters.measureFilterLabels();
     filters.updateSearchLayout();
     paint();

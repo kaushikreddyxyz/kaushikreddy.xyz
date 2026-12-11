@@ -149,7 +149,18 @@ test('search previews fade only when more lines exist than fit', async ({ page }
   await expect(short).toHaveText(note.o);
 });
 
-test('a rejected semantic result also disappears from the sidebar counts', async ({ page }) => {
+async function searchControlPositions(page) {
+  const controls = page.locator([
+    '#sp-facet-list .count-heading', '#sp-facet-list button[data-kind]',
+    '.sp-filter-shortcuts button', '#sp-results-bar #sp-status', '#sp-results-bar button',
+  ].join(', '));
+  return controls.evaluateAll(elements => elements.filter(el => el.getClientRects().length).map(el => {
+    const { x, y } = el.getBoundingClientRect();
+    return [el.id || el.getAttribute('aria-label') || el.textContent.trim(), Math.round(x), Math.round(y)];
+  }));
+}
+
+test('semantic reranking updates the counts without moving the search controls', async ({ page }) => {
   let releaseScores;
   const gate = new Promise((resolve) => { releaseScores = resolve; });
   await page.route('**/api/rerank', async (route) => {
@@ -158,17 +169,36 @@ test('a rejected semantic result also disappears from the sidebar counts', async
     await route.fulfill({ json: { scores: docs.map(() => 0.001) } });
   });
 
-  await page.goto('/search/?mode=semantic&q=beacon');
+  await page.goto('/search/?mode=semantic');
+  const rows = page.locator('#sp-results > li');
+  const count = page.locator('#sp-count-value');
+  const toolsFacet = page.locator('#sp-facet-tag-tools');
+  await expect(rows).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await searchControlPositions(page);
   try {
-    await expect(page.locator('#sp-results > li')).toHaveCount(1);
-    await expect(page.locator('#sp-facets [data-value="tools"]')).toContainText('1 page');
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('beacon');
+    await expect(rows).toHaveCount(1);
+    await expect(toolsFacet).toContainText('1 page');
+    await expect(page.locator('#sp-facet-tag-math')).toContainText('0 pages');
+    expect(await searchControlPositions(page)).toEqual(initial);
+    await toolsFacet.focus();
   } finally {
     releaseScores();
   }
-  await expect(page.locator('#sp-message')).toHaveText('No results.');
-  await expect(page.locator('#sp-results > li')).toHaveCount(0);
-  await expect(page.locator('#sp-facets')).toBeHidden();
-  await expect(page.locator('#sp-results-bar')).toBeHidden();
+  const message = page.locator('#sp-message');
+  await expect(message).toHaveText('No results.');
+  await expect(rows).toHaveCount(0);
+  await expect(count).toHaveText('0 pages', { useInnerText: true });
+  await expect(toolsFacet).toContainText('0 pages');
+  await expect(toolsFacet).toBeEnabled();
+  await expect(toolsFacet).toBeFocused();
+  expect(await searchControlPositions(page)).toEqual(initial);
+  const toolbar = await page.locator('#sp-results-bar').boundingBox();
+  expect((await message.boundingBox()).y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+  await page.getByRole('button', { name: 'Flat', exact: true }).click();
+  await expect(count).toHaveText('0 results');
+  expect(await searchControlPositions(page)).toEqual(initial);
 });
 
 test('semantic grouping links to the best passage and flat results keep their relevance order', async ({ page }) => {
@@ -240,7 +270,12 @@ test('Semantic resolves a title typo while Pattern stays literal', async ({ page
   });
   await page.goto('/search/?mode=semantic&q=frmatting');
   await expect(page.locator('#sp-results .sp-item-link')).toHaveAttribute('href', formatting.u);
-  await expect(page.locator('#sp-message')).toHaveText('No strong matches. Here are some possibly related results.');
+  const notice = page.locator('#sp-message');
+  await expect(notice).toHaveText('No strong matches. Here are some possibly related results.');
+  const toolbar = await page.locator('#sp-results-bar').boundingBox();
+  const box = await notice.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+  expect((await page.locator('#sp-results').boundingBox()).y).toBeGreaterThanOrEqual(box.y + box.height);
   expect(batches).toHaveLength(1);
   expect(batches[0].q).toBe('formatting');
   await expect(page.locator('#sp-results .kbar-conf')).toHaveCount(0);
@@ -281,6 +316,39 @@ test('Tab takes the hovered palette filter and Full search carries it to the pag
 
 test.describe('phone layout', () => {
   test.use({ viewport: { width: 390, height: 812 }, hasTouch: true, isMobile: true });
+
+  test('Pattern keeps the mobile controls in place through an empty search and recovery', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 730 });
+    await page.goto('/search/?mode=pattern&q=needle&sort=newest');
+    const field = page.locator('#sp-input');
+    const rows = page.locator('#sp-results > li');
+    const count = page.locator('#sp-count-value');
+    const date = page.getByRole('button', { name: 'Date', exact: true });
+    await expect(rows).toHaveCount(2);
+    await expect(date).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => document.fonts.ready);
+    const populated = await searchControlPositions(page);
+
+    await field.fill('xyz');
+    await expect(page.locator('#sp-message')).toHaveText('No results.');
+    await expect(rows).toHaveCount(0);
+    await expect(count).toBeVisible();
+    await expect(count).toHaveText('0 pages', { useInnerText: true });
+    await expect(page.getByRole('button', { name: 'Grouped', exact: true })).toBeHidden();
+    expect(await searchControlPositions(page)).toEqual(populated);
+
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(page.locator('#sp-results-bar #sp-count-value')).toHaveText('0 results');
+    await expect(page.locator('#sp-facet-tag-tools')).toContainText('0 pages');
+    await page.setViewportSize({ width: 320, height: 730 });
+    await expect(page.locator('#sp-results-footer #sp-count-value')).toHaveText('0 pages', { useInnerText: true });
+
+    await field.fill('beacon');
+    await expect(rows).toHaveCount(1);
+    await expect(count).toHaveText('1 page', { useInnerText: true });
+    await expect(date).toHaveAttribute('aria-pressed', 'true');
+    expect(await searchControlPositions(page)).toEqual(populated);
+  });
 
   test('the first results keep the layout top and put an overflowing count below the list', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 730 });
