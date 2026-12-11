@@ -70,7 +70,7 @@ textarea {
 /* Scale compact UI text vertically without changing horizontal layout. */
 :where(
   button:not(:has(svg), .sp-facet), input, select, textarea,
-  .site-name, .nav-links > a, .nav-search kbd,
+  .nav-links > a, .nav-search kbd,
   .site-footer p,
   .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
@@ -156,6 +156,7 @@ main > * {
 }
 
 .site-name {
+  font-family: var(--serif);
   font-size: 0.95rem;
   font-weight: 400;
   color: #fff;
