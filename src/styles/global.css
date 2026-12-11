@@ -1048,9 +1048,14 @@ a:hover {
 
 /* ── Footnotes ── */
 
+.post-content {
+  --note-marker-size: 0.92rem;
+  --note-column-gap: calc(0.6 * var(--note-marker-size));
+}
+
 .post-content section[data-footnotes],
 .post-content section.footnotes {
-  --reading-size: 0.92rem;
+  --reading-size: var(--note-marker-size);
   --reading-leading: calc(var(--reading-size) * 1.4);
   margin-top: 3rem;
   padding-top: 1rem;
@@ -1062,7 +1067,7 @@ a:hover {
 .post-content :is(section[data-footnotes], section.footnotes) > ol {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.8em 0.6em;
+  gap: 0.8em var(--note-column-gap);
   padding: 0;
   list-style: none;
 }
@@ -1080,8 +1085,9 @@ a:hover {
 .footnote-body > :first-child { margin-block-start: 0; }
 .footnote-body > :last-child { margin-block-end: 0; }
 
-.post-content a[data-footnote-backref] {
+.post-content :is(a[data-footnote-backref], .sidenote-number) {
   display: inline-block;
+  font-size: var(--note-marker-size);
   padding: 0.08em 0.4em;
   border-inline-start: var(--highlight-rule-width) solid var(--accent);
   background: var(--ruled-highlight);
@@ -1093,7 +1099,7 @@ a:hover {
   text-decoration: none;
 }
 
-.post-content a[data-footnote-backref]:is(:hover, :focus-visible) {
+.post-content :is(a[data-footnote-backref], .sidenote-number):is(:hover, :focus-visible) {
   text-decoration: underline;
 }
 
@@ -1136,22 +1142,34 @@ a:hover {
 
 /* ── Sidenotes ── */
 
+.sidenote-rail {
+  --note-gutter: 1.5rem;
+  --note-edge: 1rem;
+  /* Include both gutters in the width used by the fit check. */
+  width: calc(var(--note-gutter) + 15rem + var(--note-edge));
+  position: absolute;
+  inset: 0 auto auto 100%;
+}
+
 .sidenote {
   --reading-size: 0.78rem;
   --reading-leading: calc(var(--reading-size) * 1.5);
   position: absolute;
-  left: calc(100% + 1.5rem);
-  width: 12rem;
+  left: var(--note-gutter);
+  right: var(--note-edge);
   font-family: var(--prose-font);
   font-size: 0.78rem;
   line-height: 1.5;
   color: var(--muted);
-  display: none;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--note-column-gap);
   overflow-wrap: break-word;
 }
 
-.has-sidenotes .sidenote {
-  display: block;
+.sidenote-number > span {
+  min-inline-size: var(--note-number-width);
 }
 
 .has-sidenotes .sidenote[data-note-active] {
@@ -1163,11 +1181,16 @@ a:hover {
 .has-sidenotes .sidenote[data-note-active]::before {
   content: "";
   position: absolute;
-  inset: -0.15rem -0.45rem -0.15rem -0.65rem;
+  inset: -0.15rem -0.45rem -0.15rem 0;
   z-index: -1;
   pointer-events: none;
   border-inline-start: var(--highlight-rule-width) solid var(--accent);
   background: var(--ruled-highlight);
+}
+
+/* The active note supplies the chip's tint and shares its left rule. */
+.sidenote[data-note-active] .sidenote-number {
+  background-color: transparent;
 }
 
 .has-sidenotes section[data-footnotes],
@@ -1181,16 +1204,6 @@ a:hover {
 
 .sidenote p:first-child {
   margin-top: 0;
-}
-
-.sidenote .sidenote-number {
-  cursor: pointer;
-  text-decoration: none;
-  background: none;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 400;
-  color: inherit;
 }
 
 .sidenote pre {

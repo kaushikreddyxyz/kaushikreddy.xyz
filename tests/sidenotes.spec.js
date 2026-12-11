@@ -39,6 +39,43 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(note).not.toHaveAttribute('data-note-active', '');
 });
 
+test('number chiplets match across the sidenote rail and endnote list', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto('/blog/stress-test/');
+  const rail = page.locator('.sidenote-rail');
+  const markers = rail.locator('.sidenote-number');
+  const list = page.locator('section[data-footnotes]');
+  await expect(markers.first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const metrics = el => {
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return {
+      number: el.textContent,
+      width: Math.round(box.width), height: Math.round(box.height),
+      font: style.fontFamily, size: style.fontSize, tint: style.backgroundColor,
+      rule: style.borderInlineStart, stretch: getComputedStyle(el.firstElementChild).scale,
+    };
+  };
+  const count = await markers.count();
+  expect(count).toBeGreaterThanOrEqual(100);
+  const numbers = [0, 9, 99];
+  const side = await Promise.all(numbers.map(i => markers.nth(i).evaluate(metrics)));
+  const last = await rail.locator('.sidenote').last().boundingBox();
+  expect(last.x + last.width).toBeLessThan(1200);
+
+  await page.setViewportSize({ width: 1150, height: 900 });
+  await expect(list).toBeVisible();
+  await expect(markers.first()).toBeHidden();
+  const end = await Promise.all(numbers.map(i => list.locator('a[data-footnote-backref]').nth(i).evaluate(metrics)));
+  expect(side).toEqual(end);
+
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(list).toBeHidden();
+  await expect(markers.first()).toBeVisible();
+  await expect(markers).toHaveCount(count);
+});
+
 test.describe('with JavaScript disabled', () => {
   test.use({ javaScriptEnabled: false });
 

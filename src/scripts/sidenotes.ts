@@ -71,6 +71,11 @@ function initSidenotes(): void {
   if (refs.length === 0) return;
 
   content.style.position = 'relative';
+  const rail = document.createElement('div');
+  rail.className = 'sidenote-rail';
+  rail.hidden = true;
+  rail.style.setProperty('--note-number-width', `${String(refs.length).length}ch`);
+  content.append(rail);
 
   const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement }[] = [];
 
@@ -84,28 +89,20 @@ function initSidenotes(): void {
       if (!footnote) return;
 
       const body = footnote.querySelector(':scope > .footnote-body');
-      if (!body) return;
+      const back = footnote.querySelector<HTMLAnchorElement>(':scope > a[data-footnote-backref]');
+      if (!body || !back) return;
       const clone = body.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 
       const aside = document.createElement('aside');
       aside.className = 'sidenote';
       aside.setAttribute('role', 'note');
-      aside.append(...clone.childNodes);
-
-      // Prepend footnote number into first paragraph (or directly)
       const num = ref.textContent || '';
-      const refAnchor = ref.id || ref.closest('sup')?.id || '';
-      const number = document.createElement(refAnchor ? 'a' : 'span');
+      const refAnchor = ref.id || ref.closest('sup')?.id || back.hash.slice(1);
+      const number = back.cloneNode(true) as HTMLAnchorElement;
+      number.removeAttribute('data-footnote-backref');
       number.className = 'sidenote-number';
-      number.textContent = `${num}.`;
-
-      const firstP = aside.querySelector('p');
-      if (firstP) {
-        firstP.prepend(number, ' ');
-      } else {
-        aside.prepend(number, ' ');
-      }
+      aside.append(number, clone);
 
       // Clicking the sidenote's NUMBER — or its superscript marker in the
       // text — copies a deep link to the reference point. The note's text
@@ -133,17 +130,16 @@ function initSidenotes(): void {
       fragment.appendChild(aside);
       sidenotes.push({ ref, aside });
     });
-    content.appendChild(fragment);
+    rail.appendChild(fragment);
   }
 
   function layout(): void {
-    const vw = window.innerWidth;
     const contentRect = content!.getBoundingClientRect();
-    const rightSpace = vw - contentRect.right;
-    // Need ~14rem (224px) for sidenote column + gap
-    const isWide = rightSpace >= 224;
+    const rightSpace = document.documentElement.clientWidth - contentRect.right;
+    const isWide = rightSpace >= parseFloat(getComputedStyle(rail).width);
 
     if (isWide && !sidenotes.length) buildSidenotes(content!);
+    rail.hidden = !isWide;
     if (isWide !== content!.classList.contains('has-sidenotes')) {
       content!.classList.toggle('has-sidenotes', isWide);
       for (const { ref, aside } of sidenotes) {
