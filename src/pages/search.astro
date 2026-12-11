@@ -51,7 +51,9 @@ import Base from "../layouts/Base.astro";
           </span>
           <div id="sp-orders"><SortControls resetLabel="Relevance" /></div>
         </div>
-        <p class="search-message" id="sp-message" role="status" hidden><span class="ui-text"></span></p>
+        <div id="sp-message" role="status" hidden>
+          <p class="search-message"><span class="ui-text"></span></p>
+        </div>
         <ul class="sp-results" id="sp-results"></ul>
         <div class="sp-results-footer" id="sp-results-footer">
           <nav class="sp-pagination" id="sp-pagination" aria-label="Result pages" hidden></nav>

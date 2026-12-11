@@ -2143,6 +2143,7 @@ a:hover {
   border-block-end: 1px solid var(--border);
 }
 
+#sp-message,
 .sp-item:first-child,
 .blog-entry:first-of-type {
   border-block-start: 1px solid var(--border);
