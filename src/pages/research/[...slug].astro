@@ -25,6 +25,7 @@ const { Content, headings } = await render(post);
   paper={publication(post.data)}
   wordCount={countWords(post.body || "")}
   headings={headings}
+  outline={post.data.outline}
   backHref="/research"
   backLabel="Research"
 >

@@ -148,7 +148,6 @@ textarea {
 /* ── Headings ── */
 
 h1,
-.outline-title,
 .outline-caption,
 .sp-group-title,
 .notfound-code {
@@ -1406,50 +1405,24 @@ a:hover {
   font-family: var(--font);
   font-size: var(--reading-size);
   line-height: 1.45;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.article-outline[hidden] { display: none; }
-@media (scripting: enabled) {
-  .article-outline[data-short]:not([data-ready]) { display: none; }
-}
-.article-outline details { display: contents; }
-.article-outline details::details-content { grid-column: 1 / -1; }
-
-.outline-title,
 .article-outline summary {
-  grid-row: 1;
   display: grid;
-  align-items: center;
-  min-height: 40px;
-  border-block: 1px solid var(--border);
-  background-color: var(--outline-header-fill, transparent);
-}
-.article-outline:not([data-ready]),
-.article-outline:has(> .outline-title:is([aria-current], :hover, :focus-visible), > details > summary:is(:hover, :focus-visible)) {
-  --outline-header-fill: var(--ruled-highlight);
-  --outline-header-rule: var(--accent);
-}
-.outline-title {
-  grid-column: 1;
-}
-.outline-title, .outline-caption {
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0.35rem 0.5rem;
-  border-inline-start: var(--highlight-rule-width) solid var(--outline-header-rule, transparent);
-  color: var(--text);
-  font-size: 1.43em;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.article-outline summary {
-  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) 36px;
-  min-inline-size: 36px;
+  align-items: center;
+  min-height: var(--outline-bar-height, 44px);
+  border-block: 1px solid var(--border);
+  background: var(--bg);
   cursor: pointer;
   list-style: none;
+}
+
+.outline-caption {
+  min-inline-size: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 1.43em;
+  overflow-wrap: anywhere;
 }
 
 .article-outline summary::-webkit-details-marker { display: none; }
@@ -1474,7 +1447,6 @@ a:hover {
 .article-outline progress::-moz-progress-bar { background: var(--accent); }
 
 .outline-scroll {
-  grid-column: 1 / -1;
   max-height: min(50dvh, calc(100dvh - var(--chrome-h) - var(--outline-header-height, 40px)));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1530,7 +1502,6 @@ a:hover {
   color: var(--text);
 }
 .outline-row:is(:hover, :focus-within) a,
-.outline-title:is(:hover, :focus-visible),
 .outline-row a[aria-current] { color: var(--text); }
 .article-outline :is(button, a, summary):focus-visible {
   outline: 1px solid var(--accent);
@@ -1538,16 +1509,7 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
-  /* Only an expanded desktop outline has a separate return-to-title link. */
-  .article-outline:not(:has(details[open])) .outline-title,
-  .article-outline details[open] .outline-caption { display: none; }
-  .article-outline details[open] summary {
-    grid-column: 2;
-    grid-template-columns: 1fr;
-  }
-  /* Keep the same paragraph margins when the grid is removed. */
-  .article-outline[hidden] + .post-content { display: flow-root; }
-  .post:has(> .article-outline:not([hidden])) {
+  .post:has(> .article-outline) {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;
     display: grid;
@@ -1555,16 +1517,21 @@ a:hover {
     column-gap: var(--outline-gap);
     margin-inline-start: calc(-1 * var(--outline-space));
   }
-  .post:has(> .article-outline:not([hidden])) > :not(.article-outline) { grid-column: 2; }
+  .post:has(> .article-outline) > :not(.article-outline) { grid-column: 2; }
   .article-outline {
     grid-area: 2 / 1;
     align-self: start;
     margin-block-start: var(--outline-start, 0px);
     top: calc(var(--chrome-h) + 1.5rem);
   }
-  .outline-title, .article-outline summary {
+  .article-outline summary {
+    border-inline-start: var(--highlight-rule-width) solid transparent;
     min-height: 2.1rem;
     border-block-start: 0;
+  }
+  .article-outline summary:is(:hover, :focus-visible) {
+    background: var(--ruled-highlight);
+    border-inline-start-color: var(--accent);
   }
   .outline-scroll {
     position: static;
@@ -1574,13 +1541,7 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .article-outline .outline-title { display: none; }
-  .article-outline summary {
-    background: var(--bg);
-    min-height: 44px;
-  }
-  .outline-caption {
-    border-inline-start-color: transparent;
+  .article-outline details:not([open]) .outline-caption {
     white-space: nowrap;
     overflow: hidden;
   }
@@ -1596,19 +1557,19 @@ a:hover {
     inset-block-start: var(--outline-header-height, 40px);
   }
 
-  /* Update height and negative margin together so toggling never moves the prose. */
+  /* The expanded title may wrap. Keep the activation line and anchor offsets
+     at the height of the collapsed bar so the active section stays put. */
+  .post { --outline-bar-height: 44px; }
   .article-outline[data-ready] {
-    align-content: start;
-    grid-template-rows: max-content;
-    block-size: var(--outline-header-height, 40px);
-    margin-block-end: calc(-1 * var(--outline-header-height, 40px));
+    block-size: var(--outline-bar-height);
+    margin-block-end: calc(-1 * var(--outline-bar-height));
   }
-  .article-outline[data-short] { margin-block-end: 1rem; }
+  .article-outline[data-pinned] { margin-block-end: 1rem; }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
   .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
-  .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]),
-  .article-outline[data-short]:not([hidden]) + .post-content [data-outline-first] {
-    scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
+  .article-outline + .post-content [id]:not([data-outline-first]),
+  .article-outline[data-pinned] + .post-content [data-outline-first] {
+    scroll-margin-top: calc(var(--chrome-h) + var(--outline-bar-height) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
 }

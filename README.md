@@ -8,7 +8,7 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
 - Hover-expand long sidenotes on desktop or tap a reference on mobile to read it below the paragraph.
-- On phones, the current section appears beneath the site header after you scroll past the first heading. Tap anywhere on that bar to open the outline in place. The current section is highlighted. Tap a heading to jump to it. Articles under 400 words start with the outline hidden. **Show outline** enables it for that article in this browser.
+- On phones, the current section appears beneath the site header after you scroll past the first heading. Tap anywhere on that bar to open the outline in place. The current section is highlighted. Tap a heading to jump to it. Tap the article title to collapse the outline without leaving the section.
 - Article tags link to their tag pages. Listings and grouped search show article word counts. Flat search shows the length of each passage.
 - Each published article has a PDF link in its metadata.
 - Figure utilities with captions, alignment, and easy size control
@@ -200,6 +200,12 @@ tags: ["example"]
 ```
 
 3. Write normal Markdown.
+
+### Article outlines
+
+Blog, Notes and Research articles with section headings get an outline at
+400 words or more. Add `outline: true` or `outline: false` to Markdown frontmatter
+to override that default. Articles without section headings omit the outline.
 
 ### Selected Writing
 

@@ -23,6 +23,7 @@ interface Props {
   paper?: ReturnType<typeof publication>;
   wordCount?: number;
   headings: MarkdownHeading[];
+  outline?: boolean;
   backHref?: string;
   backLabel?: string;
 }
@@ -38,10 +39,11 @@ const {
   paper,
   wordCount = 0,
   headings,
+  outline: showOutline = wordCount >= 400,
   backHref = "/blog",
   backLabel = "Blog",
 } = Astro.props;
-const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
+const outline = showOutline ? headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label") : [];
 const minutes = readingMinutes(wordCount);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
@@ -86,13 +88,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
           </span>
         )}
         <ArticleLinks path={Astro.url.pathname} pdf={pdf} code={paper?.code} />
-        {outline.length > 0 && wordCount < 400 && (
-          <span class="show-outline" hidden>
-            <button type="button" class="post-action" aria-controls="article-outline">
-              Show outline
-            </button>
-          </span>
-        )}
       </div>
       {uniqueTags.length > 0 && (
         <div class="tags">
@@ -105,11 +100,10 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       )}
     </header>
     {outline.length > 0 && (
-      <nav id="article-outline" class="article-outline" aria-label="Article outline" data-short={wordCount < 400 || undefined}>
-        <a class="outline-title" href="#article:title"><span class="fade-overflow">{title}</span></a>
+      <nav id="article-outline" class="article-outline" aria-label="Article outline" data-pinned={wordCount < 400 || undefined}>
         <details>
-          <summary aria-label="Toggle article outline">
-            <span class="outline-caption fade-overflow">Article outline</span>
+          <summary>
+            <span class="outline-caption fade-overflow">{title}</span>
             <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
           </summary>
           <div class="outline-scroll"><OutlineList headings={outline} /></div>

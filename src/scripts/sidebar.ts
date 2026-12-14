@@ -3,11 +3,11 @@
 function initOutline(nav: HTMLElement): void {
   const panel = nav.querySelector('details')!;
   const summary = panel.querySelector('summary')!;
-  const titleLink = nav.querySelector<HTMLAnchorElement>('.outline-title')!;
   const caption = summary.querySelector('.outline-caption')!;
+  const title = caption.textContent;
+  const pinned = nav.hasAttribute('data-pinned');
   const progress = nav.querySelector('progress')!;
   const article = nav.closest('article')!;
-  const showControl = article.querySelector<HTMLElement>('.show-outline');
   const content = article.querySelector<HTMLElement>('.post-content')!;
   const scrollArea = nav.querySelector<HTMLElement>('.outline-scroll')!;
   const links = [...nav.querySelectorAll<HTMLAnchorElement>('.outline-row a')];
@@ -29,10 +29,7 @@ function initOutline(nav: HTMLElement): void {
 
   function updateCaption(): void {
     const section = sections[current]?.link.textContent;
-    caption.textContent = wide.matches ? titleLink.textContent :
-      panel.open || !section ? 'Article outline' : section;
-    if (wide.matches && current < 0) titleLink.setAttribute('aria-current', 'location');
-    else titleLink.removeAttribute('aria-current');
+    caption.textContent = !wide.matches && !panel.open && section ? section : title;
   }
 
   function showBranch(branch: typeof branches[number], open: boolean): void {
@@ -78,15 +75,14 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function updateFromScroll(): void {
-    if (nav.hidden) return;
     if (!wide.matches) {
-      const docked = !!showControl ||
+      const docked = pinned ||
         firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
       nav.toggleAttribute('data-docked', docked);
       if (!docked) panel.open = false;
     }
     const readingTop = parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
-      + (!showControl && nav.hasAttribute('data-docked') ? summary.offsetHeight : 0);
+      + (!pinned && nav.hasAttribute('data-docked') ? nav.offsetHeight : 0);
     const body = content.getBoundingClientRect();
     // Start at the first line and finish when the last line enters the viewport.
     const travel = body.height - (window.innerHeight - readingTop);
@@ -122,13 +118,11 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function measureHeader(): void {
-    if (nav.hidden) return;
     article.style.setProperty('--outline-header-height', `${summary.getBoundingClientRect().height}px`);
     scheduleUpdate();
   }
 
   function updatePosition(): void {
-    if (nav.hidden) return;
     if (wide.matches) {
       const offset = firstHeading.getBoundingClientRect().top - content.getBoundingClientRect().top;
       nav.style.setProperty('--outline-start', `${offset}px`);
@@ -137,26 +131,11 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function setLayout(): void {
-    panel.open = !nav.hidden && wide.matches;
-    nav.toggleAttribute('data-docked', !wide.matches && !!showControl);
+    panel.open = wide.matches;
+    nav.toggleAttribute('data-docked', !wide.matches && pinned);
     updateCaption();
     updatePosition();
     measureHeader();
-  }
-
-  if (showControl) {
-    const key = `outline:${location.pathname}`;
-    nav.hidden = true;
-    try { nav.hidden = localStorage.getItem(key) !== 'true'; } catch { /* Storage may be disabled. */ }
-    showControl.hidden = !nav.hidden;
-    showControl.querySelector('button')!.addEventListener('click', () => {
-      showControl.hidden = true;
-      nav.hidden = false;
-      setLayout();
-      panel.open = true;
-      summary.focus({ preventScroll: true });
-      try { localStorage.setItem(key, 'true'); } catch { /* Keep the in-page choice. */ }
-    });
   }
 
   nav.setAttribute('data-ready', '');

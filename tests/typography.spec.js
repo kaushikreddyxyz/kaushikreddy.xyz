@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('menu and article titles use the registered Suisse Works Book face', async ({ page }) => {
   for (const [path, selector] of [
     ['/blog/', '.blog-entry h2'],
-    ['/blog/localizing-factual-recall/', '.outline-title'],
+    ['/blog/localizing-factual-recall/', '.outline-caption'],
   ]) {
     await page.goto(path);
     for (const title of [page.locator('h1').first(), page.locator(selector).first()]) {

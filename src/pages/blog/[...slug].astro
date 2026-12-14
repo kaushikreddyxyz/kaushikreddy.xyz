@@ -27,6 +27,7 @@ const { Content, headings } = await render(post);
   pdf={post.data.pdf}
   wordCount={countWords(post.body || "")}
   headings={headings}
+  outline={post.data.outline}
   backHref="/blog"
   backLabel="Blog"
 >
