@@ -49,6 +49,32 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(note).not.toHaveAttribute('data-note-active', '');
 });
 
+test('inline footnote markers match desktop at rest and on hover', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/blog/localizing-factual-recall/');
+  const marker = page.locator('a[data-footnote-ref]').first();
+  const style = () => marker.evaluate(el => {
+    const { color, fontSize, borderBottom, backgroundColor } = getComputedStyle(el);
+    return { color, fontSize, borderBottom, backgroundColor };
+  });
+  await expect(marker).toHaveAttribute('aria-details', /.+/);
+  const plain = await style();
+  await marker.hover();
+  await expect(marker).toHaveCSS('color', await page.locator('.post-content').evaluate(el => getComputedStyle(el).color));
+  const chip = await style();
+  expect(chip.backgroundColor).not.toBe(plain.backgroundColor);
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(marker).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(style).toEqual(plain);
+  await marker.hover();
+  await expect.poll(style).toEqual(chip);
+  await marker.click();
+  await page.mouse.move(0, 0);
+  await expect(marker).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(style).toEqual(plain);
+});
+
 test('number chiplets match across the sidenote rail and endnote list', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.goto('/blog/stress-test/');

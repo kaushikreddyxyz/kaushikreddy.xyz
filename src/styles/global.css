@@ -1246,6 +1246,7 @@ a:hover {
 }
 
 .post-content a[data-footnote-ref] {
+  position: relative;
   font-size: 0.75em;
   font-family: var(--font);
   font-weight: 500;
@@ -1264,22 +1265,11 @@ a:hover {
   border-block-end-color: var(--accent);
 }
 
-.post-content a[data-footnote-ref][aria-expanded] {
-  position: relative;
-  font-size: 1em;
-  color: var(--accent);
-  border-block-end: 1px solid;
-}
-
 /* Enlarge the tap target without shifting the surrounding line. */
 .post-content a[data-footnote-ref][aria-expanded]::after {
   content: "";
   position: absolute;
   inset: -0.4rem;
-}
-
-.post-content a[data-footnote-ref][aria-expanded="true"] {
-  background-color: var(--ruled-highlight);
 }
 
 .inline-note {
