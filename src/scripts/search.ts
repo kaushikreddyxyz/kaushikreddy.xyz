@@ -705,8 +705,7 @@ const platform = (navigator as Navigator & { userAgentData?: { platform: string 
 const appleKeyboard = /Mac|iPhone|iPad|iPod/i.test(platform || navigator.userAgent);
 document.querySelectorAll<HTMLButtonElement>('.nav-search').forEach((button) => {
   button.setAttribute('aria-keyshortcuts', appleKeyboard ? 'Meta+K' : 'Control+K');
-  const hint = button.querySelector('kbd');
-  if (hint) hint.textContent = appleKeyboard ? '⌘K' : 'Ctrl+K';
+  button.title = `Search (${appleKeyboard ? '⌘K' : 'Ctrl+K'} or /)`;
 });
 
 const repaintSearchPage = initSearchPage();

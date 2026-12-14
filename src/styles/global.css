@@ -105,7 +105,7 @@ textarea {
 /* Scale compact UI text vertically without changing horizontal layout. */
 :where(
   .ui-text, button:not(:has(svg, .ui-text), .sp-facet), input, select, textarea,
-  .site-name, .nav-links > a, .nav-search kbd,
+  .site-name, .nav-links > a,
   .site-footer p,
   .page-updated, .blog-entry-meta, .search-result-date, .search-result-length, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
@@ -206,39 +206,29 @@ main > * {
   padding: 0 20px;
   background: var(--accent);
   z-index: 60;
-}
-
-.site-name {
-  font-size: 0.95rem;
-  color: #fff;
-  text-decoration: none;
-  letter-spacing: 0;
-}
-
-.site-name:hover {
-  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
   gap: 1.4rem;
-  font-size: 0.95rem;
 }
 
-.nav-links a,
+.topbar a,
+.topbar a:hover,
 .nav-search {
-  color: rgba(255, 255, 255, 0.92);
+  color: #fff;
   text-decoration: none;
-  transition: color 120ms;
 }
 
-.nav-links a:hover {
-  color: #fff;
-}
-
-.nav-links a[aria-current] {
-  color: #fff;
+.topbar a:is(:hover, :focus-visible, [aria-current]),
+.nav-search:is(:hover, :focus-visible) .ui-text {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
 .site-footer {
@@ -254,8 +244,9 @@ main > * {
   padding: 0 20px;
   margin-top: var(--footer-gap);
   background: var(--accent);
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 0.78rem;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 400;
 }
 
 .site-footer p {
@@ -263,12 +254,8 @@ main > * {
 }
 
 .site-footer p a {
-  color: rgba(255, 255, 255, 0.9);
+  color: inherit;
   text-decoration-thickness: 1px;
-}
-
-.site-footer p a:hover {
-  color: #fff;
 }
 
 /* ── Links ── */
@@ -361,7 +348,7 @@ a:hover {
   }
 
   .home .portrait {
-    width: min(62vw, 18rem, 100%);
+    width: min(49.6vw, 14.4rem, 100%);
     justify-self: center;
   }
 
@@ -417,19 +404,30 @@ a:hover {
 
 .site-footer .icon-link {
   justify-content: center;
-  inline-size: 2.25rem;
-  min-block-size: 2.25rem;
+  inline-size: 2.5rem;
+  min-block-size: 2.5rem;
   border-radius: var(--radius-small);
-  color: rgb(255 255 255 / 90%);
+  color: #fff;
 }
 
-.site-footer .icon-link:not(:hover, :focus-visible) .brand-icon {
-  filter: grayscale(1) invert(1) brightness(1.5);
-  opacity: 0.9;
+/* Square marks carry more weight than circles and open linework. */
+.site-footer :is([aria-label="Cal"], [aria-label="LinkedIn"]) svg { width: 17px; height: 17px; }
+.site-footer [aria-label="Hugging Face"] svg { width: 22px; height: 22px; }
+.site-footer [aria-label="LessWrong"] svg { width: 24px; height: 24px; }
+
+.site-footer .icon-link .brand-icon {
+  filter: none;
+  opacity: 1;
 }
 
-.site-footer :is([aria-label="Hugging Face"], [aria-label="Scholar"]):not(:hover, :focus-visible) .brand-icon {
-  filter: grayscale(1) brightness(1.6);
+.site-footer .icon-link:not(:hover, :focus-visible) .brand-icon path {
+  fill: currentColor;
+}
+
+/* Keep the Cal lettering and Hugging Face features cut out of the white mark. */
+.site-footer [aria-label="Cal"]:not(:hover, :focus-visible) .brand-icon path:last-child,
+.site-footer [aria-label="Hugging Face"]:not(:hover, :focus-visible) .brand-icon :is([fill="#FF9D00"], [fill="#32343D"], [fill="#FFAD03"]) {
+  fill: var(--accent);
 }
 
 .site-footer .icon-link:is(:hover, :focus-visible) {
@@ -649,9 +647,9 @@ a:hover {
 }
 
 .post-meta {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-family: var(--font);
-  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  color: var(--muted);
 }
 
 .post-collection {
@@ -663,11 +661,16 @@ a:hover {
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.45rem;
 }
 
 .tags a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 
@@ -851,9 +854,14 @@ a:hover {
 
 /* ── Code ── */
 
-.post-content :not(pre)>code {
+.post-content code {
   font-family: var(--mono);
-  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.post-content :not(pre)>code {
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
   padding: 0.12rem 0.3rem;
   background: var(--code-bg);
   border-radius: var(--radius-small);
@@ -865,7 +873,7 @@ a:hover {
   border-radius: var(--radius-medium);
   background-color: var(--bg) !important; /* shiki inlines its own */
   border: 1px solid var(--accent);
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   line-height: 1.55;
   overflow-x: auto;
   margin: 0;
@@ -889,10 +897,6 @@ a:hover {
   position: relative;
   padding-right: 2.5rem;
   margin: 1.2rem 0;
-}
-
-.post-content pre code {
-  font-family: var(--mono);
 }
 
 /* Sticky rail: zero-height strip that rides the page scroll so the copy
@@ -995,10 +999,10 @@ a:hover {
 }
 
 .post-content figcaption {
-  --reading-size: 0.8rem;
+  --reading-size: 0.9rem;
   --reading-leading: calc(var(--reading-size) * 1.5);
   font-family: var(--font);
-  font-size: 0.8rem;
+  font-size: var(--reading-size);
   line-height: 1.5;
   color: var(--muted);
   text-align: center;
@@ -1030,6 +1034,16 @@ a:hover {
 }
 
 /* ── Math ── */
+
+/* Keep wide formulas scrollable in place, including in the narrow sidenote rail.
+   An inline grid keeps the equation's own baseline aligned with the prose. */
+.post-content .katex:not(.katex-display > .katex) {
+  display: inline-grid;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: baseline;
+}
 
 .post-content .katex-display {
   position: relative;
@@ -1223,13 +1237,13 @@ a:hover {
 }
 
 .sidenote {
-  --reading-size: 0.78rem;
+  --reading-size: 0.875rem;
   --reading-leading: calc(var(--reading-size) * 1.5);
   position: absolute;
   left: var(--note-gutter);
   right: var(--note-edge);
   font-family: var(--prose-font);
-  font-size: 0.78rem;
+  font-size: var(--reading-size);
   line-height: 1.5;
   color: var(--muted);
   display: grid;
@@ -1259,15 +1273,11 @@ a:hover {
 }
 
 .sidenote pre {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   padding: 0.4rem;
   margin: 0.3rem 0;
   border-radius: var(--radius-small);
   line-height: 1.4;
-}
-
-.sidenote :not(pre)>code {
-  font-size: 0.7rem;
 }
 
 .sidenote .katex {
@@ -1481,31 +1491,9 @@ a:hover {
   gap: 0.35rem;
   background: none;
   border: none;
-  font-family: var(--font);
-  font-size: 0.95rem;
+  font-size: inherit;
   padding: 0;
   cursor: pointer;
-}
-
-.nav-search:hover {
-  color: #fff;
-}
-
-.nav-search kbd {
-  font-family: var(--font);
-  font-size: 0.88rem;
-}
-
-.nav-search kbd:empty {
-  display: none;
-}
-
-/* Touch devices: keep the icon (it is the ONLY search entry point on
-   mobile — it opens the palette); hide just the keyboard badge. */
-@media (hover: none), (pointer: coarse) {
-  .nav-search kbd {
-    display: none;
-  }
 }
 
 .kbar-overlay {
@@ -1546,8 +1534,7 @@ a:hover {
 }
 
 .kbar,
-.search-page,
-.tags {
+.search-page {
   --search-input-size: max(16px, 1.125rem);
 }
 
@@ -3210,31 +3197,21 @@ a:hover {
 
 @media (max-width: 640px) {
   .topbar {
-    padding-inline: clamp(0.85rem, 4.8vw, 1.5rem);
-    gap: 0.4rem;
-  }
-
-  .site-name,
-  .nav-links {
-    font-size: clamp(0.85rem, 3.5vw, 0.97rem);
-    white-space: nowrap;
+    padding-inline: min(3vw, 1.5rem);
+    gap: 0.5rem;
+    font-size: clamp(0.9rem, 3.95vw, 1.125rem);
   }
 
   .nav-links {
-    gap: 0.65rem;
+    gap: min(2.4vw, 1.25rem);
   }
 
-  .nav-links a[aria-current] {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-  }
-
-  .nav-search kbd {
-    display: none;
+  .nav-search {
+    gap: 0.15rem;
   }
 
   .site-footer {
-    padding: 0.75rem clamp(0.85rem, 4.8vw, 1.5rem);
+    padding: 0.75rem min(3vw, 1.5rem);
     flex-direction: column;
     align-items: flex-start;
   }
@@ -3289,15 +3266,6 @@ a:hover {
 
   .blog-entry h2 {
     overflow-wrap: anywhere;
-  }
-
-  .post-content .katex:not(.katex-display > .katex) {
-    /* Use the equation’s text baseline even when it needs horizontal scrolling. */
-    display: inline-grid;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    vertical-align: baseline;
   }
 
   .blog-entry header {
