@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { countWords, formatDate } from "../lib/format";
+import { countWords, formatDate, formatWordCount } from "../lib/format";
 
 type Collection = "blog" | "notes" | "research";
 
@@ -11,6 +11,7 @@ interface Props {
 
 const { collection, post } = Astro.props;
 const { title, pubDate, description } = post.data;
+const wordCount = countWords(post.body ?? "");
 const slug = post.id.replace(/\.mdx?$/, "");
 const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
 ---
@@ -19,12 +20,16 @@ const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
   class="blog-entry"
   data-sort-title={title}
   data-sort-date={pubDate.toISOString()}
-  data-sort-length={countWords(post.body ?? "")}
+  data-sort-length={wordCount}
 >
   <a class="blog-entry-link" href={`/${collection}/${slug}/`} aria-labelledby={titleId}>
     <header>
-      <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
       <h2 id={titleId}>{title}</h2>
+      <span class="blog-entry-meta">
+        <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+        <span aria-hidden="true"> · </span>
+        {formatWordCount(wordCount)}
+      </span>
     </header>
     {description && <p>{description}</p>}
   </a>

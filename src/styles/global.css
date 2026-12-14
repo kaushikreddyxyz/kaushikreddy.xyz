@@ -107,7 +107,7 @@ textarea {
   .ui-text, button:not(:has(svg, .ui-text), .sp-facet), input, select, textarea,
   .site-name, .nav-links > a, .nav-search kbd,
   .site-footer p,
-  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
+  .page-updated, .blog-entry-meta, .search-result-date, .search-result-length, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .post-crossposts > span,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label:not(.count-heading), .kbar-kind,
@@ -543,7 +543,6 @@ a:hover {
 }
 
 .blog-entry h2 {
-  order: -1;
   margin: 0;
 }
 
@@ -555,8 +554,9 @@ a:hover {
   line-height: 1.4;
 }
 
-.blog-entry time,
-.search-result-date {
+.blog-entry-meta,
+.search-result-date,
+.search-result-length {
   font-size: 0.9rem;
   font-family: var(--font);
   color: var(--muted);
@@ -2683,8 +2683,8 @@ a:hover {
 @media (max-width: 560px) {
   .sp-item-link {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 0.65rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     padding-block: 0.75rem;
   }
 
@@ -2709,16 +2709,15 @@ a:hover {
     line-height: 1.4;
   }
 
-  .sp-item-link:not(:has(.search-result-meta)) .kbar-title,
-  .sp-item .sp-line {
-    grid-column: 1 / -1;
-  }
-
   .sp-item .search-result-meta {
-    grid-area: 1 / 2;
+    grid-area: 2 / 1;
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    margin-top: 0.25rem;
   }
 
-  .sp-item .search-result-date {
+  .sp-item :is(.search-result-date, .search-result-length) {
     color: var(--search-muted);
   }
 
@@ -3250,12 +3249,7 @@ a:hover {
   }
 
   .blog-entry header {
-    display: flow-root;
-  }
-
-  .blog-entry time {
-    float: right;
-    margin-inline-start: 0.65rem;
-    line-height: 1.65rem;
+    flex-direction: column;
+    gap: 0.25rem;
   }
 }

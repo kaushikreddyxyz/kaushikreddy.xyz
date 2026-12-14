@@ -3,7 +3,7 @@ import type { MarkdownHeading } from "astro";
 import OutlineList from "../components/OutlineList.astro";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
-import { formatDate, formatDuration, readingMinutes } from "../lib/format";
+import { formatDate, formatDuration, formatWordCount, readingMinutes } from "../lib/format";
 
 interface AlsoOn {
   kind: string;
@@ -63,7 +63,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
             <span class="meta-dot">·</span>
             <span class="meta-read">{formatDuration(minutes)} read</span>
             <span class="meta-dot">·</span>
-            <span class="meta-words">{wordCount.toLocaleString("en-US")} words</span>
+            <span class="meta-words">{formatWordCount(wordCount)}</span>
           </>
         )}
         {updatedDate && (
@@ -94,7 +94,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
         <progress hidden aria-label="Article reading progress" value="0" max="100"></progress>
       </nav>
     )}
-    <div class="post-content" data-word-count={wordCount || undefined}>
+    <div class="post-content" data-word-count={wordCount}>
       <slot />
     </div>
     {alsoLinks.length > 0 && (
