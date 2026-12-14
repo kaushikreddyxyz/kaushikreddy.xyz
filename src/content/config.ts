@@ -6,6 +6,7 @@ const writing = z.object({
   description: z.string().max(220).optional(),
   pubDate: z.coerce.date(),
   updatedDate: z.coerce.date().optional(),
+  selected: z.number().int().positive().optional(),
   draft: z.boolean().default(false),
   pdf: z.union([
     z.string().regex(/^\/(?!\/)[^\\\s?#]+\.pdf$/i),
