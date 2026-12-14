@@ -42,3 +42,41 @@ test('regular Fragment text shares the reading weight and stretch across article
   }
   await expect(dialog.locator('.kbar-mode-group button').first()).toHaveCSS('scale', 'none');
 });
+
+test('navigation and footer links fit narrow phones with a visible search label', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const search = page.locator('.nav-search');
+  await expect(search).toHaveText('Search');
+  await expect(search).toHaveAttribute('title', /⌘K|Ctrl\+K/);
+  await expect(search.locator('svg')).toBeVisible();
+  await expect(page.locator('.site-footer')).not.toContainText('©');
+  const links = page.locator('.topbar a, .nav-search, .site-footer a');
+  for (const link of await links.all()) {
+    await expect(link).toHaveCSS('color', 'rgb(255, 255, 255)');
+    const { x, width } = await link.boundingBox();
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(320);
+  }
+  await search.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('regular monospace code and wide formulas scroll inside the article', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/blog/stress-test/');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('pre code').first()).toHaveCSS('font-weight', '400');
+  for (const selector of ['pre', '.katex-display > .katex']) {
+    const scroll = await page.locator('.post-content ' + selector).first().evaluate(el => {
+      el.scrollLeft = 10;
+      return el.scrollLeft;
+    });
+    expect(scroll).toBeGreaterThan(0);
+  }
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
