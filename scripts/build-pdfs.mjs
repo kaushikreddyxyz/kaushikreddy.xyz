@@ -41,7 +41,7 @@ async function printArticle(page, file) {
     document.documentElement.dataset.prosePreview = "print";
     const author = document.createElement("a");
     author.href = location.href;
-    author.textContent = "Kaushik Reddy";
+    author.textContent = header.querySelector(".paper-authors")?.textContent ?? "Kaushik Reddy";
     const date = header.querySelector("time");
     header.replaceChildren(header.querySelector("h1"), author, "  ·  ", date);
 

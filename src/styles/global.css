@@ -673,6 +673,42 @@ a:hover {
   line-height: 1.15;
 }
 
+.paper-resources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0 calc(0.65rem + var(--highlight-rule-width)) 0.6rem;
+  font-size: 0.97rem;
+  overflow-wrap: anywhere;
+}
+
+.paper-byline {
+  margin-bottom: 0.35rem;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.paper-byline details {
+  display: inline;
+  margin-inline-start: 0.65rem;
+  font-size: 0.97rem;
+  color: var(--muted);
+}
+
+.paper-byline summary {
+  display: inline list-item;
+  list-style-position: inside;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.paper-byline p {
+  margin: 0.35rem 0;
+  white-space: pre-line;
+}
+
 .post-meta {
   display: flex;
   flex-wrap: wrap;

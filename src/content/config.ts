@@ -8,6 +8,7 @@ const writing = z.object({
   updatedDate: z.coerce.date().optional(),
   selected: z.number().int().positive().optional(),
   draft: z.boolean().default(false),
+  authors: z.array(z.string().trim().min(1)).nonempty().optional(),
   pdf: z.union([
     z.string().regex(/^\/(?!\/)[^\\\s?#]+\.pdf$/i),
     z.string().url().startsWith("https://"),
@@ -26,7 +27,13 @@ const writing = z.object({
 
 const blog = defineCollection({ type: "content", schema: writing });
 const notes = defineCollection({ type: "content", schema: writing });
-const research = defineCollection({ type: "content", schema: writing });
+const research = defineCollection({
+  type: "content",
+  schema: writing.extend({
+    authorNotes: z.string().trim().min(1).optional(),
+    code: z.string().url().startsWith("https://").optional(),
+  }),
+});
 
 // Standalone pages (home, now, …): each page is a wrapper over one .md file.
 const pages = defineCollection({

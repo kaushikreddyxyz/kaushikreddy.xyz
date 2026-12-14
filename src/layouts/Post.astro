@@ -1,6 +1,8 @@
 ---
 import type { MarkdownHeading } from "astro";
 import OutlineList from "../components/OutlineList.astro";
+import ArticleLinks from "../components/ArticleLinks.astro";
+import type { publication } from "../lib/publication";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
 import { formatDate, formatDuration, formatWordCount, readingMinutes } from "../lib/format";
@@ -18,6 +20,7 @@ interface Props {
   tags?: string[];
   alsoOn?: AlsoOn[];
   pdf?: string;
+  paper?: ReturnType<typeof publication>;
   wordCount?: number;
   headings: MarkdownHeading[];
   backHref?: string;
@@ -32,6 +35,7 @@ const {
   tags = [],
   alsoOn = [],
   pdf,
+  paper,
   wordCount = 0,
   headings,
   backHref = "/blog",
@@ -39,7 +43,6 @@ const {
 } = Astro.props;
 const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
 const minutes = readingMinutes(wordCount);
-const pdfHref = pdf ?? (import.meta.env.PROD ? `${Astro.url.pathname.replace(/\/$/, "")}/article.pdf` : undefined);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
   lesswrong: "LessWrong",
@@ -57,6 +60,17 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   <article class="post">
     <header class="post-header">
       <h1 id="article:title">{title}</h1>
+      {paper && (
+        <div class="paper-byline">
+          <span class="paper-authors">{paper.byline}</span>
+          {paper.notes && (
+            <details>
+              <summary>Author details</summary>
+              <p>{paper.notes}</p>
+            </details>
+          )}
+        </div>
+      )}
       <div class="post-meta">
         <a class="post-collection" href={backHref} aria-label={`Browse ${backLabel}`}><span>{backLabel}</span></a>
         <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
@@ -71,12 +85,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
             Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
           </span>
         )}
-        {pdfHref && (
-          <span class="pdf-link">
-            <a class="post-action" href={pdfHref} type="application/pdf" target="_blank"
-              rel="noopener" data-astro-prefetch="false" data-generated={pdf ? undefined : "true"}>PDF</a>
-          </span>
-        )}
+        <ArticleLinks path={Astro.url.pathname} pdf={pdf} code={paper?.code} />
         {outline.length > 0 && (
           <span class="outline-toggle" hidden>
             <button type="button" class="post-action" aria-controls="article-outline">
