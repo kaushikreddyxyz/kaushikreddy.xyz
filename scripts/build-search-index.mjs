@@ -278,9 +278,14 @@ await writeFile(join(DIST, "llms-full.txt"), full);
 // robots.txt: explicitly permissive — AI crawling, retrieval, and
 // training are all welcome here (Content-Signal all-yes).
 const AI_BOTS = [
+  // Search and user-requested retrieval. The wildcard also covers new agents.
+  "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User",
+  "PerplexityBot", "Perplexity-User", "MistralAI-Index", "MistralAI-User",
+  "Googlebot", "bingbot", "Applebot",
+  // Other crawlers and product tokens, including training permissions.
   "GPTBot", "ClaudeBot", "Claude-Web", "anthropic-ai", "Google-Extended",
-  "PerplexityBot", "CCBot", "Amazonbot", "Applebot-Extended", "Bytespider",
-  "cohere-ai", "meta-externalagent", "Meta-ExternalAgent",
+  "CCBot", "Amazonbot", "Applebot-Extended", "Bytespider",
+  "cohere-ai", "Meta-ExternalAgent",
 ];
 await writeFile(
   join(DIST, "robots.txt"),

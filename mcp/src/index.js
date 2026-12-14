@@ -278,11 +278,32 @@ export default {
       "Access-Control-Allow-Headers": "content-type, mcp-session-id, mcp-protocol-version",
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (request.method !== "POST") {
-      return new Response(
-        "kaushikreddy.xyz MCP server. POST JSON-RPC (MCP Streamable HTTP) to this URL.",
-        { status: 405, headers: cors }
-      );
+    if (request.method !== 'POST') {
+      const origin = new URL(env.SITE_ORIGIN || 'https://dev.kaushikreddy.xyz').origin;
+      const headers = { ...cors, Vary: 'Accept' };
+      const accept = request.headers.get('Accept') ?? '';
+      const title = 'Kaushik Reddy’s MCP server';
+      const links = [
+        ['Guide for AI agents', '/agents/'],
+        ['Article catalog (JSON)', '/catalog.json'],
+        ['Markdown index', '/llms.txt'],
+        ['All my writing in one file', '/llms-full.txt'],
+      ];
+      if (request.method === 'GET' && accept.includes('text/html') && !accept.includes('text/event-stream')) {
+        return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
+<main style="max-width:36em;margin:10vh auto;padding:1em;font:1.1rem/1.6 system-ui">
+<h1>${title}</h1>
+<p>To search my writing or get a citation, add this URL to your MCP client using Streamable HTTP. You don’t need an account.</p>
+<ul>${links.map(([label, path]) => `<li><a href="${origin}${path}">${label}</a></li>`).join('')}</ul></main></html>`,
+          { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      return new Response([
+        title, 'POST JSON-RPC to this URL using Streamable HTTP. No authentication required.',
+        'There’s no standalone event stream.', '',
+        ...links.map(([label, path]) => `${label}  ${origin}${path}`),
+      ].join('\n'),
+        { status: 405, headers: { ...headers, Allow: 'POST, OPTIONS' } });
     }
     let body;
     try {
