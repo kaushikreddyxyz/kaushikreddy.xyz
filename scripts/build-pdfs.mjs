@@ -43,7 +43,11 @@ async function printArticle(page, file) {
     author.href = location.href;
     author.textContent = header.querySelector(".paper-authors")?.textContent ?? "Kaushik Reddy";
     const date = header.querySelector("time");
+    const code = header.querySelector(".article-links > a");
+    const notes = header.querySelector(".paper-byline p");
     header.replaceChildren(header.querySelector("h1"), author, "  ·  ", date);
+    if (code) header.append("  ·  ", code);
+    if (notes) header.append(notes);
 
     for (const media of article.querySelectorAll("video, iframe, audio")) {
       const link = document.createElement("a");

@@ -9,10 +9,14 @@ const { path, pdf, code } = Astro.props;
 const href = pdf ?? (import.meta.env.PROD ? `${path.replace(/\/$/, "")}/article.pdf` : undefined);
 ---
 
-{href && (
-  <span class="pdf-link">
-    <a class="post-action" href={href} type="application/pdf" target="_blank"
-      rel="noopener" data-astro-prefetch="false" data-generated={pdf ? undefined : "true"}>PDF</a>
+{(href || code) && (
+  <span class="article-links">
+    {href && (
+      <span class="pdf-link">
+        <a class="post-action" href={href} type="application/pdf" target="_blank"
+          rel="noopener" data-astro-prefetch="false" data-generated={pdf ? undefined : "true"}>PDF</a>
+      </span>
+    )}
+    {code && <a class="post-action" href={code}>Code</a>}
   </span>
 )}
-{code && <a class="post-action" href={code}>Code</a>}

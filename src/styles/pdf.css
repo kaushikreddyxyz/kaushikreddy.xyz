@@ -29,6 +29,7 @@ body {
 }
 .post-header h1 { color: var(--text); font-size: 26pt; text-wrap: balance; }
 .post-header a { color: var(--accent); text-decoration: none; }
+.post-header p { margin: 0.5rem 0 0; white-space: pre-line; }
 .post-content {
   --reading-size: 11pt;
   --reading-leading: 1.48;

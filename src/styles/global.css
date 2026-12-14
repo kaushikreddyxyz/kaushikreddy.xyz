@@ -673,6 +673,11 @@ a:hover {
   line-height: 1.15;
 }
 
+.article-links {
+  display: inline-flex;
+  gap: 0.85rem;
+}
+
 .paper-resources {
   display: flex;
   flex-wrap: wrap;

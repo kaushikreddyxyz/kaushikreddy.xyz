@@ -26,7 +26,7 @@ test('the research listing and publication share the same byline and resources',
   const links = await resources.locator('a').evaluateAll(items => items.map(link => link.href));
   await paper.locator('.blog-entry-link').click();
   await expect(page.locator('.paper-authors')).toHaveText(authors);
-  expect(await page.locator('.post-meta a.post-action').evaluateAll(items => items.map(link => link.href))).toEqual(links);
+  expect(await page.locator('.post-meta .article-links a').evaluateAll(items => items.map(link => link.href))).toEqual(links);
   await page.goto('/blog/localizing-factual-recall/');
   await expect(page.locator('.paper-byline')).toHaveCount(0);
 });

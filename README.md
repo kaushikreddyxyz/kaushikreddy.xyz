@@ -201,6 +201,30 @@ tags: ["example"]
 
 3. Write normal Markdown.
 
+### Selected Writing
+
+Add `selected: 1` to an article's frontmatter to feature it on the homepage.
+Use positive integers to order selections across Blog, Notes and Research.
+Lower numbers appear first. Drafts and unmarked articles stay off this list.
+
+### Research publications
+
+The research index and article header show the authors, PDF and a Code link
+when available. Authors default to Kaushik Reddy. Use `authorNotes` for
+affiliations and contributions behind the optional **Author details** link.
+
+```yaml
+authors: ["Alex Chen", "Sam Rivera"]
+authorNotes: |
+  Alex Chen — Example University. Designed the experiments.
+  Sam Rivera — Example Institute. Analysed the results.
+code: "https://example.com/code"
+```
+
+An explicit `code` URL takes priority over a GitHub link in `alsoOn`.
+Generated PDFs include the byline, author notes and code link. The usual
+`pdf` override still applies.
+
 ## Formatting Rules
 
 - Inline math: `$...$`
