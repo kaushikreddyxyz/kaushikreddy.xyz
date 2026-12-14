@@ -3324,6 +3324,19 @@ a:hover {
     gap: 0.15rem;
   }
 
+  @media (max-width: 420px) {
+    .topbar {
+      /* The icon's 44px tap target provides the right inset. */
+      padding-inline-end: 0;
+      font-size: clamp(0.95rem, 4.4vw, 1.125rem);
+    }
+
+    .nav-links { gap: 3.25vw; }
+    .nav-search { margin-inline-start: -0.5rem; }
+    .nav-search svg { width: 20px; height: 20px; }
+    .nav-search .ui-text { display: none; }
+  }
+
   .site-footer {
     padding: 0.75rem min(3vw, 1.5rem);
     flex-direction: column;

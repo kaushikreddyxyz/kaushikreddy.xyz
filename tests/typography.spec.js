@@ -43,14 +43,18 @@ test('regular Fragment text shares the reading weight and stretch across article
   await expect(dialog.locator('.kbar-mode-group button').first()).toHaveCSS('scale', 'none');
 });
 
-test('navigation and footer links fit narrow phones with a visible search label', async ({ page }) => {
+test('narrow phones keep the search icon and its tap target while hiding the label', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const search = page.locator('.nav-search');
-  await expect(search).toHaveText('Search');
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  const label = search.locator('.ui-text');
+  await expect(label).toBeHidden();
   await expect(search).toHaveAttribute('title', /⌘K|Ctrl\+K/);
   await expect(search.locator('svg')).toBeVisible();
+  const target = await search.boundingBox();
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.site-footer')).not.toContainText('©');
   const links = page.locator('.topbar a, .nav-search, .site-footer a');
   for (const link of await links.all()) {
@@ -61,6 +65,12 @@ test('navigation and footer links fit narrow phones with a visible search label'
   }
   await search.click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 420, height: 700 });
+  await expect(label).toBeHidden();
+  await page.setViewportSize({ width: 421, height: 700 });
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText('Search');
 });
 
 test('regular monospace code and wide formulas scroll inside the article', async ({ page }) => {
