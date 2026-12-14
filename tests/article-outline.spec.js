@@ -71,7 +71,7 @@ test('the desktop outline aligns with its first heading and the mobile outline s
   }
 });
 
-test('short mobile articles reclaim the outline space and respond to reflow', async ({ page }) => {
+test('short articles start without an outline and remember an explicit choice', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/research/sae-feature-geometry/');
   const nav = page.locator('.article-outline');
@@ -80,17 +80,26 @@ test('short mobile articles reclaim the outline space and respond to reflow', as
   const chrome = await page.locator('.topbar').boundingBox();
   await expect(heading).toHaveCSS('scroll-margin-top', (chrome.height + 10) + 'px');
 
-  await page.setViewportSize({ width: 320, height: 260 });
-  await heading.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom));
+  await page.getByRole('button', { name: 'Show outline' }).click();
   await expect(nav).toBeVisible();
-  await nav.locator('summary').click();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
-  await page.setViewportSize({ width: 320, height: 568 });
-  await expect(nav).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Abstract' })).toBeVisible();
+  await page.reload();
+  await expect(nav).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(nav).toBeVisible();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Hide outline' }).click();
+  await expect(nav).toBeHidden();
+  await expect(page.locator('.post')).not.toHaveCSS('display', 'grid');
+  await page.reload();
+  await expect(nav).toBeHidden();
+  await page.goto('/blog/localizing-factual-recall/');
+  await expect(nav).toBeVisible();
+  await page.goto('/notes/on-reading-slowly/');
+  await expect(nav).toHaveCount(0);
+  await expect(page.locator('.outline-toggle')).toHaveCount(0);
 });
 
 test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {
@@ -103,7 +112,7 @@ test('the title divider tracks the article while its outline is closed or open',
   const title = page.locator('.post-header h1');
   await expect(titleLink).toHaveText(await title.innerText());
   await expect(titleLink).toHaveAttribute('href', '#' + await title.getAttribute('id'));
-  const heading = page.locator('#rank-one-model-editing');
+  const heading = page.locator('#background-transformer-mlp-layers-as-key-value-memories');
   await expect(titleLink).toHaveCSS('font-family', await title.evaluate(el => getComputedStyle(el).fontFamily));
   await expect(titleLink).toHaveCSS('font-weight', await title.evaluate(el => getComputedStyle(el).fontWeight));
   await expect(nav).toBeHidden();
@@ -121,6 +130,7 @@ test('the title divider tracks the article while its outline is closed or open',
   expect(Math.abs(trackCenter - (lineBox.y + lineBox.height / 2))).toBeLessThan(0.1);
   expect((await heading.boundingBox()).y).toBeGreaterThan(headerBox.y + headerBox.height);
   const label = titleLink.locator('span');
+  await expect(label).toHaveText('Background: Transformer MLP Layers as Key-Value Memories');
   expect(await label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(label).toHaveCSS('mask-image', /linear-gradient/);
   await summary.click();
@@ -130,6 +140,10 @@ test('the title divider tracks the article while its outline is closed or open',
   expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect((await summary.boundingBox()).height).toBeGreaterThan(headerBox.height);
   await expect(progress).toBeVisible();
+  await nav.locator('a[href="#causal-tracing"]').click();
+  await expect(label).toHaveText('Causal Tracing');
+  await page.locator('#evaluation').evaluate(el => el.scrollIntoView());
+  await expect(label).toHaveText('Evaluation');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(progress).toHaveJSProperty('value', 100);
   await page.evaluate(() => window.scrollTo(0, 0));

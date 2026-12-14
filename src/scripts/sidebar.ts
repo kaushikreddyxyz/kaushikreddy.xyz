@@ -4,8 +4,11 @@ function initOutline(nav: HTMLElement): void {
   const panel = nav.querySelector('details')!;
   const summary = panel.querySelector('summary')!;
   const titleLink = nav.querySelector<HTMLAnchorElement>('.outline-title')!;
+  const label = titleLink.querySelector('span')!;
+  const articleTitle = label.textContent;
   const progress = nav.querySelector('progress')!;
   const article = nav.closest('article')!;
+  const toggle = article.querySelector<HTMLButtonElement>('.outline-toggle button')!;
   const content = article.querySelector<HTMLElement>('.post-content')!;
   const scrollArea = nav.querySelector<HTMLElement>('.outline-scroll')!;
   const links = [...nav.querySelectorAll<HTMLAnchorElement>('.outline-row a')];
@@ -25,6 +28,13 @@ function initOutline(nav: HTMLElement): void {
   const overrides = new Map<HTMLLIElement, boolean>();
   let current = -1;
   titleLink.setAttribute('aria-current', 'location');
+
+  function updateTitle(): void {
+    const active = !wide.matches && sections[current];
+    label.textContent = active ? active.link.textContent : articleTitle;
+    if (active) titleLink.setAttribute('aria-label', `${label.textContent} — Back to article title`);
+    else titleLink.removeAttribute('aria-label');
+  }
 
   function showBranch(branch: typeof branches[number], open: boolean): void {
     branch.button.setAttribute('aria-expanded', String(open));
@@ -47,6 +57,7 @@ function initOutline(nav: HTMLElement): void {
     (previous ?? titleLink).removeAttribute('aria-current');
     (link ?? titleLink).setAttribute('aria-current', 'location');
     current = index;
+    updateTitle();
     for (const branch of branches) {
       const inPath = !!link && branch.item.contains(link);
       if (inPath && (reveal || !previous || !branch.item.contains(previous))) overrides.delete(branch.item);
@@ -70,12 +81,13 @@ function initOutline(nav: HTMLElement): void {
   function updateFromScroll(): void {
     if (nav.hidden) return;
     if (!wide.matches) {
-      const docked = firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
+      const docked = nav.hasAttribute('data-pinned') ||
+        firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
       nav.toggleAttribute('data-docked', docked);
       if (!docked) panel.open = false;
     }
     const readingTop = parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
-      + (!wide.matches && nav.hasAttribute('data-docked') ? summary.offsetHeight : 0);
+      + (nav.matches('[data-docked]:not([data-pinned])') ? summary.offsetHeight : 0);
     const body = content.getBoundingClientRect();
     // Start at the first line and finish when the last line enters the viewport.
     const travel = body.height - (window.innerHeight - readingTop);
@@ -111,17 +123,13 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function measureHeader(): void {
+    if (nav.hidden) return;
     article.style.setProperty('--outline-header-height', `${summary.getBoundingClientRect().height}px`);
     scheduleUpdate();
   }
 
-  function updateVisibility(): void {
-    const readingHeight = window.innerHeight - parseFloat(getComputedStyle(nav).top);
-    const short = !wide.matches && content.offsetHeight <= 2 * readingHeight;
-    if (nav.hidden !== short) {
-      nav.hidden = short;
-      if (short) panel.open = false;
-    }
+  function updatePosition(): void {
+    if (nav.hidden) return;
     if (wide.matches) {
       const offset = firstHeading.getBoundingClientRect().top - content.getBoundingClientRect().top;
       nav.style.setProperty('--outline-start', `${offset}px`);
@@ -130,28 +138,53 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function setLayout(): void {
-    panel.open = wide.matches;
+    panel.open = !nav.hidden && wide.matches;
     nav.removeAttribute('data-docked');
-    updateVisibility();
+    updateTitle();
+    updatePosition();
     measureHeader();
   }
+
+  function setEnabled(enabled: boolean, manual: boolean): void {
+    nav.hidden = !enabled;
+    // An explicit choice must work even on phones where the first heading
+    // never scrolls off the screen.
+    nav.toggleAttribute('data-pinned', enabled && manual);
+    toggle.textContent = enabled ? 'Hide outline' : 'Show outline';
+    toggle.setAttribute('aria-expanded', String(enabled));
+    setLayout();
+  }
+
+  const key = `outline:${location.pathname}`;
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(key); } catch { /* Storage may be disabled. */ }
   nav.setAttribute('data-ready', '');
-  setLayout();
+  setEnabled(saved === null ? !nav.hasAttribute('data-short') : saved === 'true', saved !== null);
+  toggle.parentElement!.hidden = false;
+  toggle.addEventListener('click', () => {
+    setEnabled(nav.hidden, true);
+    if (!nav.hidden) panel.open = true;
+    try { localStorage.setItem(key, String(!nav.hidden)); } catch { /* Keep the in-page choice. */ }
+  });
   followHash();
   panel.addEventListener('toggle', revealCurrentLink);
   wide.addEventListener('change', setLayout);
   window.addEventListener('hashchange', followHash);
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', updateVisibility);
+  window.addEventListener('resize', updatePosition);
   new ResizeObserver(measureHeader).observe(summary);
-  new ResizeObserver(updateVisibility).observe(firstHeading);
-  new ResizeObserver(updateVisibility).observe(content);
+  new ResizeObserver(updatePosition).observe(firstHeading);
+  new ResizeObserver(updatePosition).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 
   nav.addEventListener('click', event => {
     const link = (event.target as Element).closest('a');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (!wide.matches) panel.open = false;
+    if (!wide.matches) {
+      panel.open = false;
+      // Apply the one-line bar's scroll margin before following the fragment.
+      measureHeader();
+    }
     activate(sections.findIndex(section => section.link === link), true);
   });
   nav.addEventListener('keydown', event => {

@@ -647,9 +647,48 @@ a:hover {
 }
 
 .post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.1rem;
+  overflow: clip;
+  overflow-clip-margin: 4px;
   font-size: 0.9rem;
   font-family: var(--font);
   color: var(--muted);
+}
+
+/* The separator sits in the gap, clipped at the start of each new line. */
+.post-meta > * {
+  position: relative;
+  white-space: nowrap;
+}
+
+.post-meta > * + *::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(-0.55rem - 1px);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.post-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  scale: none;
+}
+
+.post-action:is(:hover, :focus-visible) {
+  color: var(--text);
 }
 
 .post-collection {
@@ -1302,6 +1341,11 @@ a:hover {
 }
 
 .article-outline[hidden] { display: none; }
+@media (scripting: enabled) {
+  /* Reserve the button's space while the module loads. */
+  .outline-toggle[hidden] { display: inline; visibility: hidden; }
+  .article-outline[data-short]:not([data-ready]) { display: none; }
+}
 .article-outline details { display: contents; }
 .article-outline details::details-content { grid-column: 1 / -1; }
 
@@ -1424,7 +1468,9 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
-  .post:has(> .article-outline) {
+  /* Keep the same paragraph margins when the grid is removed. */
+  .article-outline[hidden] + .post-content { display: flow-root; }
+  .post:has(> .article-outline:not([hidden])) {
     --outline-space: min(19rem, calc((100vw - var(--measure)) / 2));
     --outline-gap: 1.6rem;
     display: grid;
@@ -1432,7 +1478,7 @@ a:hover {
     column-gap: var(--outline-gap);
     margin-inline-start: calc(-1 * var(--outline-space));
   }
-  .post:has(> .article-outline) > :not(.article-outline) { grid-column: 2; }
+  .post:has(> .article-outline:not([hidden])) > :not(.article-outline) { grid-column: 2; }
   .article-outline {
     grid-area: 2 / 1;
     align-self: start;
@@ -1475,9 +1521,11 @@ a:hover {
     block-size: var(--outline-header-height, 40px);
     margin-block-end: calc(-1 * var(--outline-header-height, 40px));
   }
+  .article-outline[data-pinned] { margin-block-end: 1rem; }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
   .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
-  .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]) {
+  .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]),
+  .article-outline[data-pinned] + .post-content [data-outline-first] {
     scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
@@ -3096,11 +3144,6 @@ a:hover {
 .toast.show {
   opacity: 1;
   transform: none;
-}
-
-.meta-dot {
-  opacity: 0.6;
-  margin: 0 0.15rem;
 }
 
 /* ── Arrival highlight (from search) ── */
