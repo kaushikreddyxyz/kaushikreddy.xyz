@@ -1265,6 +1265,15 @@ a:hover {
   border-block-end-color: var(--accent);
 }
 
+/* Touch browsers can keep :hover set after a tap. */
+@media (hover: none) {
+  .post-content a[data-footnote-ref]:hover:not(:focus-visible, [data-note-active]) {
+    color: inherit;
+    background-color: transparent;
+    border-block-end-color: transparent;
+  }
+}
+
 /* Enlarge the tap target without shifting the surrounding line. */
 .post-content a[data-footnote-ref][aria-expanded]::after {
   content: "";

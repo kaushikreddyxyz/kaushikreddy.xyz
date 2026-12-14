@@ -49,14 +49,18 @@ test('hover and focus pair each margin note with its own reference', async ({ pa
   await expect(note).not.toHaveAttribute('data-note-active', '');
 });
 
+function markerStyle(marker) {
+  return marker.evaluate(el => {
+    const { color, fontSize, borderBottom, backgroundColor } = getComputedStyle(el);
+    return { color, fontSize, borderBottom, backgroundColor };
+  });
+}
+
 test('inline footnote markers match desktop at rest and on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/blog/localizing-factual-recall/');
   const marker = page.locator('a[data-footnote-ref]').first();
-  const style = () => marker.evaluate(el => {
-    const { color, fontSize, borderBottom, backgroundColor } = getComputedStyle(el);
-    return { color, fontSize, borderBottom, backgroundColor };
-  });
+  const style = () => markerStyle(marker);
   await expect(marker).toHaveAttribute('aria-details', /.+/);
   const plain = await style();
   await marker.hover();
@@ -129,6 +133,20 @@ test.describe('with JavaScript disabled', () => {
     await expect(chip).toHaveText(await marker.innerText());
     await chip.press('Enter');
     await expect(page).toHaveURL(url => url.hash === back);
+  });
+});
+
+test.describe('touch footnotes', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('tapping a marker leaves its normal typography and color intact', async ({ page }) => {
+    await page.goto('/blog/localizing-factual-recall/');
+    const marker = page.locator('a[data-footnote-ref]').first();
+    const style = () => markerStyle(marker);
+    const initial = await style();
+    await marker.tap();
+    await expect(marker).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(style).toEqual(initial);
   });
 });
 
