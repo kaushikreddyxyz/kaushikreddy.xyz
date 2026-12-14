@@ -31,7 +31,7 @@ test('crosspost icons follow mobile footnotes and reveal their colors without a 
   const footnotes = await notes.boundingBox();
   expect((await row.boundingBox()).y).toBeGreaterThanOrEqual(footnotes.y + footnotes.height);
 
-  for (const name of ['Google Scholar', 'PDF']) {
+  for (const name of ['Google Scholar', 'LessWrong']) {
     const link = row.getByRole('link', { name });
     const icon = link.locator('.brand-icon');
     await expect(icon).toHaveCSS('filter', 'grayscale(1)');

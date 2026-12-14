@@ -7,6 +7,10 @@ const writing = z.object({
   pubDate: z.coerce.date(),
   updatedDate: z.coerce.date().optional(),
   draft: z.boolean().default(false),
+  pdf: z.union([
+    z.string().regex(/^\/(?!\/)[^\\\s?#]+\.pdf$/i),
+    z.string().url().startsWith("https://"),
+  ]).optional(),
   tags: z.array(z.string()).default([]),
   // Mirrors of this piece elsewhere, rendered as small icons below the post.
   alsoOn: z

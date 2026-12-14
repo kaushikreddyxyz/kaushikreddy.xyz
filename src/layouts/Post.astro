@@ -17,6 +17,7 @@ interface Props {
   updatedDate?: Date;
   tags?: string[];
   alsoOn?: AlsoOn[];
+  pdf?: string;
   wordCount?: number;
   headings: MarkdownHeading[];
   backHref?: string;
@@ -30,6 +31,7 @@ const {
   updatedDate,
   tags = [],
   alsoOn = [],
+  pdf,
   wordCount = 0,
   headings,
   backHref = "/blog",
@@ -37,6 +39,7 @@ const {
 } = Astro.props;
 const outline = headings.filter(({ depth, slug }) => depth >= 2 && slug !== "footnote-label");
 const minutes = readingMinutes(wordCount);
+const pdfHref = pdf ?? (import.meta.env.PROD ? `${Astro.url.pathname.replace(/\/$/, "")}/article.pdf` : undefined);
 const uniqueTags = [...new Set(tags.map((t) => t.toLowerCase()))];
 const kindLabels: Record<string, string> = {
   lesswrong: "LessWrong",
@@ -69,6 +72,12 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
         {updatedDate && (
           <span>
             · Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
+          </span>
+        )}
+        {pdfHref && (
+          <span class="pdf-link">
+            · <a class="post-action" href={pdfHref} type="application/pdf" target="_blank"
+              rel="noopener" data-astro-prefetch="false" data-generated={pdf ? undefined : "true"}>PDF</a>
           </span>
         )}
       </div>
@@ -111,6 +120,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   import '../scripts/sidebar';
   import '../scripts/anchors';
   import '../scripts/copytex';
+  import '../scripts/article-pdf';
   import { initCopyButtons } from '../scripts/copy-button';
 
   document.querySelectorAll('.post-content pre').forEach((pre) => {
