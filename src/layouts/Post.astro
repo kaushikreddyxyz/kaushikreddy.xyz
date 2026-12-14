@@ -135,13 +135,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
     }
   });
 
-  document.querySelectorAll('.post-content table').forEach((table) => {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'table-scroll';
-    table.before(wrapper);
-    wrapper.append(table);
-  });
-
   const vhThreshold = window.innerHeight * 0.75;
   initCopyButtons();
   const tallMath = [...document.querySelectorAll('.post-content .katex-display > .katex')]

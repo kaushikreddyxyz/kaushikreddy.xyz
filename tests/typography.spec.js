@@ -80,3 +80,14 @@ test('regular monospace code and wide formulas scroll inside the article', async
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+test('wide tables stay on the page without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 640 } });
+  try {
+    await page.goto('/blog/stress-test/');
+    await expect(page.locator('.table-scroll table').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally {
+    await page.close();
+  }
+});
