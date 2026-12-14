@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parse, serialize } from 'parse5';
 import { absolute, srcset } from '../src/lib/portable-markdown.mjs';
 import { MCP_URL, SITE_ACTIONS } from '../src/lib/site-actions.mjs';
+import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { READ_TOOLS, REMOTE_TOOLS } from '../src/lib/agent-tools.mjs';
 
 const xml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -42,15 +43,15 @@ export async function writeExports(dist, posts) {
   const read = url => readFile(join(dist, decodeURIComponent(new URL(url).pathname)), 'utf8');
   const write = (path, text) => writeFile(join(dist, path), text);
   const sorted = [...posts].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  const { links } = agentExamples(posts);
   let guide = `# Kaushik Reddy
 
-> AI safety research, essays and notes. Entries marked sample include placeholders or layout demonstrations.
+> AI safety research, essays and notes.${posts.some(p => p.sample) ? ' Entries marked sample include placeholders or layout demonstrations.' : ''}
 
 ## Read over HTTP
 
 - [Agent guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
-- [Browse by collection](${site}/api/posts.json?collection=research) or [tag](${site}/api/posts.json?tag=mech-interp)
-- [Search sections](${site}/api/search.json?q=causal+tracing) or [match a literal phrase](${site}/api/search.json?q=causal+tracing&mode=exact)
+- ${links.map(([label, path]) => `[${label}](${site}${path})`).join(' · ')}
 - [Full corpus](${site}/llms-full.txt), [RSS](${site}/rss.xml), [sitemap](${site}/sitemap.xml), [actions](${site}/actions.json)
 - [Section index](${site}/search/index.json) with optional [vectors](${site}/search/m2v.bin) and [vocabulary](${site}/search/vocab.json)
 
@@ -61,14 +62,14 @@ export async function writeExports(dist, posts) {
 - Read only: ${toolNames(REMOTE_TOOLS.filter(t => t.annotations.readOnlyHint))}. book_meeting returns scheduling links.
 - Write: send_feedback sends general feedback directly to Kaushik. Invoke only on explicit request.
 `;
-  for (const group of ['research', 'blog', 'notes', 'pages']) {
+  const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
+  for (const group of new Set(sorted.map(doc => doc.collection))) {
     const docs = sorted.filter(d => d.collection === group);
-    if (!docs.length) continue;
     guide += '\n## ' + group[0].toUpperCase() + group.slice(1) + '\n\n';
     for (const doc of docs) {
       const links = [['Markdown', doc.raw_url], ['BibTeX', doc.citation_url], ['PDF', doc.pdf_url]]
         .filter(([, url]) => url).map(([label, url]) => `[${label}](${url})`).join(' · ');
-      guide += `- [${doc.title}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ' · updated ' + doc.updated : ''}${doc.sample ? ' · sample' : ''} · ${links}\n  ${doc.description}\n`;
+      guide += `- [${labelText(doc.title)}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ' · updated ' + doc.updated : ''}${doc.sample ? ' · sample' : ''} · ${links}\n  ${doc.description}\n`;
     }
   }
   let corpus = guide;

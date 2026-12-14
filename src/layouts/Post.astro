@@ -1,7 +1,7 @@
 ---
 import type { MarkdownHeading } from "astro";
-import OutlineList from "../components/OutlineList.astro";
 import { articleMarkdownPath } from "../lib/catalog";
+import OutlineList from "../components/OutlineList.astro";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
 import { formatDate, formatDuration, readingMinutes } from "../lib/format";
@@ -67,11 +67,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
             <span class="meta-words">{wordCount.toLocaleString("en-US")} words</span>
           </>
         )}
-        {updatedDate && (
-          <span>
-            · Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
-          </span>
-        )}
         <details class="article-exports">
           <summary class="post-action">Export</summary>
           <a class="post-action" href={articleMarkdownPath(Astro.url.pathname)}
@@ -80,6 +75,11 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
             type="application/x-bibtex" download="citation.bib" data-astro-prefetch="false">Download BibTeX</a>
           <button class="post-action" type="button" data-copy-markdown hidden>Copy as Markdown</button>
         </details>
+        {updatedDate && (
+          <span>
+            · Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
+          </span>
+        )}
       </div>
       {uniqueTags.length > 0 && (
         <div class="tags">
@@ -120,6 +120,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   import '../scripts/sidebar';
   import '../scripts/anchors';
   import '../scripts/copytex';
+  import { initCopyButtons } from '../scripts/copy-button';
   import { copyText } from '../scripts/copy-core';
   import { toast } from '../scripts/toast';
 
@@ -137,7 +138,6 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
       }
     });
   }
-  import { initCopyButtons } from '../scripts/copy-button';
 
   document.querySelectorAll('.post-content pre').forEach((pre) => {
     const code = pre.querySelector('code');

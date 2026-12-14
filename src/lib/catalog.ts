@@ -38,9 +38,9 @@ export function describe(entry: PublishedEntry, origin: string) {
   const url = new URL(path, origin).href;
   const tags = [...new Set(article?.tags.map(t => t.toLowerCase()) ?? [])];
   const updated = entry.collection === 'pages' ? entry.data.updated : entry.data.updatedDate;
-  const sample = tags.includes('demo') || /\[filler\b/i.test(data.title + '\n' + entry.body);
+  const sample = data.sample;
   const authors = article?.authors ?? ['Kaushik Reddy'];
-  const pdf = article ? article.pdf ?? null : null;
+  const pdf = article?.pdf;
   const code = entry.collection === 'research' ? publication(entry.data).code : undefined;
   const mirrors = (article?.alsoOn ?? []).map(link => ({
     kind: link.kind, url: new URL(link.url, url).href,

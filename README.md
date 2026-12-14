@@ -137,13 +137,29 @@ read tools and falls back to the static data on hosts without API routes.
 Remote MCP also exposes scheduling links, palette actions and `send_feedback`.
 Only the last one sends a message. Avoid invoking it during tests.
 
-Run `npm run test:agents` for an isolated production build with a synthetic
-draft and a nested post. Use `npm run preview` to test the full build,
-including Cloudflare response headers. A static file server alone
-cannot serve filtered HTTP queries.
+The normal `npm run build` (including the CI build) regenerates these assets
+and the examples in both guides from published Markdown. New tags need no
+registration. A content edit only requires the site build and deployment.
+Redeploy the separate MCP Worker when its code, shared tools or origin change.
+Use `sample: true` for public examples that should rank lower, and `draft: true`
+to exclude an article entirely. Neither flag is required for ordinary writing.
 
-For an independent retest, use a separate checkout. Run the following from its root, with the last command
-in a second terminal. Both discovery and content links will stay local.
+Optional frontmatter fields include `authors` (a list of names), `pdf`
+(a site-relative path or HTTPS URL) and, for research, `code` (an HTTPS
+URL that takes precedence over a GitHub mirror in `alsoOn`).
+
+For a scholarly paper, set `scholarly: true` and specify the full paper as
+a local `pdf` under that article’s URL, for example
+`/research/my-paper/paper.pdf`. The build checks the file. Sample posts
+and ordinary web articles omit Scholar metadata.
+
+Run `npm run test:agents` for an isolated production build with replacement
+articles, unfamiliar tags, a draft and a nested post. Use `npm run preview`
+to test the full build, including Cloudflare response headers. A static file
+server alone cannot serve filtered HTTP queries.
+
+For an independent retest, use a separate checkout. Run the following from
+its root, with the last command in a second terminal. Both discovery and content links will stay local.
 
 ```sh
 SITE=http://127.0.0.1:8787 PUBLIC_MCP_URL=http://127.0.0.1:8788 npm run build
@@ -212,15 +228,6 @@ tags: ["example"]
 ```
 
 3. Write normal Markdown.
-
-Optional frontmatter fields include `authors` (a list of names), `pdf`
-(a site-relative path or HTTPS URL) and, for research, `code` (an HTTPS
-URL that takes precedence over a GitHub mirror in `alsoOn`).
-
-For a scholarly paper, set `scholarly: true` and specify the full paper as
-a local `pdf` under that article’s URL, for example
-`/research/my-paper/paper.pdf`. The build checks the file. Sample posts
-and ordinary web articles omit Scholar metadata.
 
 ## Formatting Rules
 

@@ -2,7 +2,7 @@
 const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'] };
 const slug = { type: 'string', description: 'Exact slug including any nested path, from list_posts or search.' };
 const filters = {
-  collection, tag: { type: 'string', description: 'Exact tag, e.g. mech-interp.' },
+  collection, tag: { type: 'string', description: 'Exact tag from a published entry.' },
   limit: { type: 'integer', minimum: 1, maximum: 100 },
 };
 const order = ['newest', 'oldest', 'title'];

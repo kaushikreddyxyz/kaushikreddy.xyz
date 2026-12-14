@@ -49,6 +49,8 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
+  // Keep the content store local even when a test build shares node_modules.
+  cacheDir: "./.astro/cache",
   site: process.env.SITE || DEFAULT_ORIGIN,
   redirects: {
     "/calendar": { status: 302, destination: CAL_URL },

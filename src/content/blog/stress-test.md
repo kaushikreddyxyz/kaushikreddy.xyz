@@ -1,4 +1,5 @@
 ---
+sample: true
 title: "Formatting & Layout Stress Test"
 description: "Exercises every rendering feature: math, code, sidenotes, tables, and dense typography."
 pubDate: 2026-01-15

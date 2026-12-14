@@ -4,20 +4,15 @@ import { menuPages } from "../lib/embed-pages";
 import { MCP_URL } from "../lib/site-actions.mjs";
 import { READ_TOOLS, REMOTE_TOOLS } from "../lib/agent-tools.mjs";
 import { describe, publishedEntries } from "../lib/catalog";
+import { agentExamples } from "../lib/agent-examples.mjs";
 import { render } from "astro:content";
 
 const entries = await publishedEntries();
-const entry = entries.find(e => e.collection === "blog" && !describe(e, Astro.site!.origin).sample)
-  ?? entries.find(e => e.collection !== "pages") ?? entries[0];
-const example = describe(entry, Astro.site!.origin);
-const section = (await render(entry)).headings.find(h => h.depth === 2);
+const posts = entries.map(entry => describe(entry, Astro.site!.origin));
+const { example, query, links } = agentExamples(posts);
+const entry = entries[posts.indexOf(example)];
+const section = (await render(entry)).headings.find(h => h.depth === 2 && h.slug !== "footnote-label");
 const path = (url: string) => new URL(url).pathname;
-const queries = [
-  "/api/posts.json", "/api/posts.json?collection=research",
-  "/api/posts.json?tag=mech-interp&sort=newest&limit=3",
-  "/api/search.json?q=mechanistic+interpretability",
-  "/api/search.json?q=causal+tracing&mode=exact",
-];
 const page = menuPages.agents;
 ---
 <Base title={page.title + " — Kaushik Reddy"} description={page.description}>
@@ -29,7 +24,7 @@ const page = menuPages.agents;
         ordinary GET requests. No JavaScript, account or connector is required.</p>
 
       <h2>Browse and search</h2>
-      <ul>{queries.map(q => <li><a href={q}><code>{q}</code></a></li>)}</ul>
+      <ul>{links.map(([, q]) => <li><a href={q}><code>{q}</code></a></li>)}</ul>
       <p>Filter by <code>collection</code> (blog, notes, research or pages) and
         <code>tag</code>. Set <code>limit</code> from 1 to 100. Sort by
         <code>newest</code>, <code>oldest</code> or <code>title</code>.
@@ -40,8 +35,8 @@ const page = menuPages.agents;
         Use <code>mode=exact</code> for a case-insensitive literal phrase.
         Link to <code>url</code> for the matching section or <code>canonical_url</code>
         for the article. Keep the full <code>slug</code>, including any slashes.</p>
-      {section && <p>For example, <a href={"/api/search.json?q=" + encodeURIComponent(section.text) + "&mode=exact"}>search
-        for “{section.text}”</a> or <a href={path(example.url) + "#" + section.slug}>jump directly to that section</a>.</p>}
+      {section && <p>Example section link for
+        <a href={path(example.url) + "#" + section.slug}>{section.text}</a>.</p>}
 
       <h2>Read and cite</h2>
       <p>Follow <code>raw_url</code> for Markdown, <code>citation_url</code> for BibTeX
@@ -61,7 +56,7 @@ const page = menuPages.agents;
 
       <h2>Browser tools</h2>
       <p>Browsers with WebMCP can discover these read-only tools on any ordinary page.
-        For example, call <code>search</code> with <code>{JSON.stringify({query: "causal tracing"})}</code>,
+        For example, call <code>search</code> with <code>{JSON.stringify({query})}</code>,
         then pass a result’s <code>collection</code> and <code>slug</code> to <code>get_post</code>.</p>
       <ul>{READ_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
 
