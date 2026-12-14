@@ -14,6 +14,7 @@ import {
   chipLabel, compactSearchUI, EXTERNAL, filterSuggestions, filterValues, grepOpts, hasChip, isFilterCompletionKey,
   modeBarHTML, pendingToken, searchMode, seeAllUrl, setMode, wireModeBar, wireSearchInput, type Chip,
 } from './search-controls';
+import { appleKeyboard } from './keyboard';
 import { initSearchPage } from './search-page';
 import { createPaletteCommands } from './palette-commands';
 import {
@@ -700,9 +701,6 @@ document.addEventListener('click', (e) => {
 });
 
 // Show the conventional shortcut for this platform. Either works in the handler.
-const platform = (navigator as Navigator & { userAgentData?: { platform: string } })
-  .userAgentData?.platform;
-const appleKeyboard = /Mac|iPhone|iPad|iPod/i.test(platform || navigator.userAgent);
 document.querySelectorAll<HTMLButtonElement>('.nav-search').forEach((button) => {
   button.setAttribute('aria-keyshortcuts', appleKeyboard ? 'Meta+K' : 'Control+K');
   button.title = `Search (${appleKeyboard ? '⌘K' : 'Ctrl+K'} or /)`;

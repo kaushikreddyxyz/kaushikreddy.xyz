@@ -1,0 +1,102 @@
+/* Loaded only by the PDF builder, after the site's typography and KaTeX. */
+@page {
+  size: A4;
+  margin: 22mm 24mm;
+  @bottom-center {
+    content: counter(page);
+    font: 9pt "PP Fragment Sans";
+    color: #5a5a5a;
+  }
+}
+
+html { font-size: 11pt; }
+body {
+  display: block;
+  padding: 0;
+  min-height: 0;
+  width: 162mm;
+  print-color-adjust: exact;
+}
+
+.post-header {
+  margin: 0 0 1.8rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--accent);
+  font-size: 10pt;
+  color: var(--muted);
+  break-inside: avoid;
+  break-after: avoid;
+}
+.post-header h1 { color: var(--text); font-size: 26pt; text-wrap: balance; }
+.post-header a { color: var(--accent); text-decoration: none; }
+.post-content {
+  --reading-size: 11pt;
+  --reading-leading: 1.48;
+  font-size: var(--reading-size);
+  line-height: var(--reading-leading);
+  overflow-wrap: anywhere;
+  widows: 3;
+  orphans: 3;
+}
+.post-content :is(h2, h3, h4, h5, h6) {
+  break-after: avoid;
+  break-inside: avoid;
+  margin: 1.4em 0 0.5em;
+  text-wrap: pretty;
+}
+.post-content h2 { font-size: 17pt; }
+.post-content h3 { font-size: 14pt; }
+.post-content h4 { font-size: 12pt; }
+.post-content > :first-child { margin-top: 0; }
+.post-content p { margin: 0.75em 0; }
+.post-content hr { margin: 1.5rem 0; break-after: avoid; }
+.post-content .table-scroll { overflow: visible; }
+.post-content :is(th, td) { overflow-wrap: anywhere; }
+.post-content :is(figure, tr, blockquote, .katex-display) { break-inside: avoid; }
+.post-content figure { margin: 1.2rem 0; }
+.post-content img { max-height: 195mm; object-fit: contain; }
+.post-content figcaption { font-size: 9.5pt; break-before: avoid; }
+.post-content pre {
+  font-size: 9pt;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  max-height: none;
+  padding: 0.8rem;
+  border-color: #b3c8bd;
+  border-radius: 0;
+  box-decoration-break: clone;
+}
+.post-content pre .line { display: inline-block; max-width: 100%; }
+.post-content .katex-display { margin: 1rem 0; padding: 0; }
+.post-content .katex-display:has(.newline) { break-inside: auto; }
+.post-content .katex-display > .katex,
+.post-content .katex:not(.katex-display > .katex) {
+  overflow: visible;
+  max-height: none;
+  max-width: none;
+  width: max-content;
+  padding: 0;
+}
+.post-content .katex-display > .katex { margin-inline: auto; }
+.post-content .katex:not(.katex-display > .katex) { display: inline-block; }
+.post-content section[data-footnotes] { margin-top: 2rem; padding: 0; }
+.post-content #footnote-label { font-size: 14pt; margin-top: 1rem; }
+.post-content section[data-footnotes] > ol { display: block; }
+.post-content section[data-footnotes] > ol > li {
+  display: block;
+  position: relative;
+  padding-left: 2.25rem;
+  margin: 0.55rem 0;
+  break-inside: avoid;
+}
+.post-content a[data-footnote-backref] {
+  position: absolute;
+  left: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.post-content :is(a[data-footnote-ref], a[data-footnote-backref]) { color: var(--accent); }
+.post-content a[data-footnote-ref] { font-size: 8pt; padding: 0 0.08em; }
