@@ -86,10 +86,10 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
           </span>
         )}
         <ArticleLinks path={Astro.url.pathname} pdf={pdf} code={paper?.code} />
-        {outline.length > 0 && (
-          <span class="outline-toggle" hidden>
+        {outline.length > 0 && wordCount < 400 && (
+          <span class="show-outline" hidden>
             <button type="button" class="post-action" aria-controls="article-outline">
-              {wordCount < 400 ? "Show outline" : "Hide outline"}
+              Show outline
             </button>
           </span>
         )}
@@ -109,6 +109,7 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
         <a class="outline-title" href="#article:title"><span class="fade-overflow">{title}</span></a>
         <details>
           <summary aria-label="Toggle article outline">
+            <span class="outline-caption fade-overflow">Article outline</span>
             <svg width="13" height="13" aria-hidden="true"><use href="/icons/navigation.svg#chevron-right" /></svg>
           </summary>
           <div class="outline-scroll"><OutlineList headings={outline} /></div>

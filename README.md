@@ -8,7 +8,7 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
 - Hover-expand long sidenotes on desktop or tap a reference on mobile to read it below the paragraph.
-- Articles with headings offer an outline and reading progress. The outline starts hidden below 400 words. Show or hide it in the article metadata to save a preference for that article in this browser. On phones the current section appears beneath the site header as you scroll past the first heading.
+- On phones, the current section appears beneath the site header after you scroll past the first heading. Tap anywhere on that bar to open the outline in place. The current section is highlighted. Tap a heading to jump to it. Articles under 400 words start with the outline hidden. **Show outline** enables it for that article in this browser.
 - Article tags link to their tag pages. Listings and grouped search show article word counts. Flat search shows the length of each passage.
 - Each published article has a PDF link in its metadata.
 - Figure utilities with captions, alignment, and easy size control

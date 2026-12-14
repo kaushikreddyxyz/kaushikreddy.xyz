@@ -149,6 +149,7 @@ textarea {
 
 h1,
 .outline-title,
+.outline-caption,
 .sp-group-title,
 .notfound-code {
   font-family: var(--heading);
@@ -1412,8 +1413,6 @@ a:hover {
 
 .article-outline[hidden] { display: none; }
 @media (scripting: enabled) {
-  /* Reserve the button's space while the module loads. */
-  .outline-toggle[hidden] { display: inline; visibility: hidden; }
   .article-outline[data-short]:not([data-ready]) { display: none; }
 }
 .article-outline details { display: contents; }
@@ -1435,6 +1434,8 @@ a:hover {
 }
 .outline-title {
   grid-column: 1;
+}
+.outline-title, .outline-caption {
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
   padding: 0.35rem 0.5rem;
@@ -1445,15 +1446,15 @@ a:hover {
   overflow-wrap: anywhere;
 }
 .article-outline summary {
-  grid-column: 2;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 36px;
   min-inline-size: 36px;
-  justify-items: center;
   cursor: pointer;
   list-style: none;
 }
 
 .article-outline summary::-webkit-details-marker { display: none; }
-.article-outline summary svg { flex: none; rotate: 90deg; }
+.article-outline summary svg { justify-self: center; rotate: 90deg; }
 .article-outline details[open] > summary svg { rotate: -90deg; }
 
 .article-outline progress {
@@ -1538,6 +1539,13 @@ a:hover {
 }
 
 @media (min-width: 66rem) {
+  /* Only an expanded desktop outline has a separate return-to-title link. */
+  .article-outline:not(:has(details[open])) .outline-title,
+  .article-outline details[open] .outline-caption { display: none; }
+  .article-outline details[open] summary {
+    grid-column: 2;
+    grid-template-columns: 1fr;
+  }
   /* Keep the same paragraph margins when the grid is removed. */
   .article-outline[hidden] + .post-content { display: flow-root; }
   .post:has(> .article-outline:not([hidden])) {
@@ -1567,8 +1575,13 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .article-outline:has(details:not([open])) > .outline-title > span {
-    min-inline-size: 0;
+  .article-outline .outline-title { display: none; }
+  .article-outline summary {
+    background: var(--bg);
+    min-height: 44px;
+  }
+  .outline-caption {
+    border-inline-start-color: transparent;
     white-space: nowrap;
     overflow: hidden;
   }
@@ -1591,11 +1604,11 @@ a:hover {
     block-size: var(--outline-header-height, 40px);
     margin-block-end: calc(-1 * var(--outline-header-height, 40px));
   }
-  .article-outline[data-pinned] { margin-block-end: 1rem; }
+  .article-outline[data-short] { margin-block-end: 1rem; }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
   .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
   .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]),
-  .article-outline[data-pinned] + .post-content [data-outline-first] {
+  .article-outline[data-short]:not([hidden]) + .post-content [data-outline-first] {
     scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }

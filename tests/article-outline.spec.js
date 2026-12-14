@@ -90,16 +90,15 @@ test('short articles start without an outline and remember an explicit choice', 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(nav).toBeVisible();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
-  await page.getByRole('button', { name: 'Hide outline' }).click();
-  await expect(nav).toBeHidden();
-  await expect(page.locator('.post')).not.toHaveCSS('display', 'grid');
-  await page.reload();
-  await expect(nav).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hide outline' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show outline' })).toHaveCount(0);
+  // Old opt-outs cannot strand a long article without an outline.
+  await page.evaluate(() => localStorage.setItem('outline:/blog/localizing-factual-recall/', 'false'));
   await page.goto('/blog/localizing-factual-recall/');
   await expect(nav).toBeVisible();
   await page.goto('/notes/on-reading-slowly/');
   await expect(nav).toHaveCount(0);
-  await expect(page.locator('.outline-toggle')).toHaveCount(0);
+  await expect(page.locator('.show-outline')).toHaveCount(0);
 });
 
 test('the title divider tracks the article while its outline is closed or open', async ({ page }) => {
@@ -107,14 +106,14 @@ test('the title divider tracks the article while its outline is closed or open',
   await page.goto('/blog/localizing-factual-recall/');
   const nav = page.locator('.article-outline');
   const summary = nav.locator('summary');
-  const titleLink = nav.locator('.outline-title');
+  const label = summary.locator('.outline-caption');
   const progress = nav.locator('progress');
   const title = page.locator('.post-header h1');
-  await expect(titleLink).toHaveText(await title.innerText());
-  await expect(titleLink).toHaveAttribute('href', '#' + await title.getAttribute('id'));
+  await expect(nav.locator('.outline-title')).toBeHidden();
+  await expect(page.locator('.show-outline')).toHaveCount(0);
   const heading = page.locator('#background-transformer-mlp-layers-as-key-value-memories');
-  await expect(titleLink).toHaveCSS('font-family', await title.evaluate(el => getComputedStyle(el).fontFamily));
-  await expect(titleLink).toHaveCSS('font-weight', await title.evaluate(el => getComputedStyle(el).fontWeight));
+  await expect(label).toHaveCSS('font-family', await title.evaluate(el => getComputedStyle(el).fontFamily));
+  await expect(label).toHaveCSS('font-weight', await title.evaluate(el => getComputedStyle(el).fontWeight));
   await expect(nav).toBeHidden();
   await expect(progress).toHaveJSProperty('value', 0);
 
@@ -129,16 +128,14 @@ test('the title divider tracks the article while its outline is closed or open',
   const trackCenter = headerBox.y + headerBox.height - trackHeight / 2;
   expect(Math.abs(trackCenter - (lineBox.y + lineBox.height / 2))).toBeLessThan(0.1);
   expect((await heading.boundingBox()).y).toBeGreaterThan(headerBox.y + headerBox.height);
-  const label = titleLink.locator('span');
   await expect(label).toHaveText('Background: Transformer MLP Layers as Key-Value Memories');
   expect(await label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(label).toHaveCSS('mask-image', /linear-gradient/);
   await summary.click();
   await expect(nav.locator('details')).toHaveAttribute('open', '');
-  await expect(label).toHaveCSS('white-space', 'normal');
-  await expect(label).toHaveCSS('mask-image', 'none');
-  expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  expect((await summary.boundingBox()).height).toBeGreaterThan(headerBox.height);
+  await expect(label).toHaveText('Article outline');
+  await expect(nav.locator('[aria-current]')).toHaveText('Background: Transformer MLP Layers as Key-Value Memories');
+  expect((await summary.boundingBox()).height).toEqual(headerBox.height);
   await expect(progress).toBeVisible();
   await nav.locator('a[href="#causal-tracing"]').click();
   await expect(label).toHaveText('Causal Tracing');
@@ -228,24 +225,55 @@ test('the phone outline opens at the current heading on the stress-test page', a
   await expect(nav.locator('details')).not.toHaveAttribute('open');
 });
 
-test('the outline title navigates and the arrow toggles in place', async ({ page }) => {
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 850 });
+test('the collapsed bar opens in place across its width and section links navigate', async ({ page }) => {
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 812 });
     await page.goto('/blog/localizing-factual-recall/#evaluation');
     const nav = page.getByRole('navigation', { name: 'Article outline' });
-    const arrow = nav.locator('summary');
+    const summary = nav.locator('summary');
     const panel = nav.locator('details');
-    await expect(arrow).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    await expect(summary).toHaveText('Evaluation');
+    await expect(nav.locator('.outline-title')).toBeHidden();
     const initialScroll = await page.evaluate(() => window.scrollY);
-    const initiallyOpen = await panel.evaluate(el => el.open);
-    await arrow.click();
-    await expect(panel).toHaveJSProperty('open', !initiallyOpen);
-    await expect(page).toHaveURL(/#evaluation$/);
-    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(initialScroll, 0);
-    await nav.locator('.outline-title').click();
-    await expect(page).toHaveURL(/#article:title$/);
-    await expect(page.locator('.post-header h1')).toBeInViewport();
-    if (width === 1440) await expect(panel).toHaveJSProperty('open', !initiallyOpen);
+    const box = await summary.boundingBox();
+    for (const x of [8, box.width / 2, box.width - 18]) {
+      await summary.click({ position: { x, y: box.height / 2 } });
+      await expect(panel).toHaveJSProperty('open', true);
+      await expect(summary).toHaveText('Article outline');
+      await expect(nav.locator('[aria-current]')).toHaveText('Evaluation');
+      await expect(page).toHaveURL(/#evaluation$/);
+      expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(initialScroll, 0);
+      await summary.click();
+      await expect(summary).toHaveText('Evaluation');
+    }
+    await summary.press('Enter');
+    await nav.getByRole('link', { name: 'Causal Tracing', exact: true }).click();
+    await expect(page).toHaveURL(/#causal-tracing$/);
+    await expect(panel).toHaveJSProperty('open', false);
+    await expect(summary).toHaveText('Causal Tracing');
+    await expect(page.locator('#causal-tracing')).toBeInViewport();
+    await summary.press('Space');
+    await expect(nav.locator('[aria-current]')).toHaveText('Causal Tracing');
+    await summary.press('Escape');
+    await expect(panel).toHaveJSProperty('open', false);
   }
+});
+
+test('a collapsed desktop title opens the outline and the expanded title links to the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto('/blog/localizing-factual-recall/#evaluation');
+  const nav = page.getByRole('navigation', { name: 'Article outline' });
+  const panel = nav.locator('details');
+  await page.evaluate(() => document.fonts.ready);
+  const initialScroll = await page.evaluate(() => window.scrollY);
+  await nav.locator('summary').click();
+  await expect(panel).toHaveJSProperty('open', false);
+  await nav.locator('.outline-caption').click();
+  await expect(panel).toHaveJSProperty('open', true);
+  await expect(page).toHaveURL(/#evaluation$/);
+  expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(initialScroll, 0);
+  await nav.locator('.outline-title').click();
+  await expect(page).toHaveURL(/#article:title$/);
+  await expect(page.locator('.post-header h1')).toBeInViewport();
 });
