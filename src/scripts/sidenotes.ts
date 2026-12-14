@@ -53,6 +53,54 @@ function linkHighlight(ref: HTMLAnchorElement, note: HTMLElement): void {
   }
 }
 
+function copyBody(body: Element): HTMLElement {
+  const clone = body.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  // The buttons in the original have listeners that aren't cloned.
+  clone.querySelectorAll('.copy-rail').forEach(el => el.remove());
+  return clone;
+}
+
+function enableInlineNote(ref: HTMLAnchorElement, content: HTMLElement): void {
+  const body = document.getElementById(ref.hash.slice(1))?.querySelector('.footnote-body');
+  const block = ref.closest('p, li, dd, td, th, figure, h2, h3, h4, h5, h6');
+  if (!body || !block) return;
+
+  function dismiss(): void {
+    document.getElementById(`inline-${ref.id}`)?.remove();
+    ref.setAttribute('aria-expanded', 'false');
+    ref.removeAttribute('aria-controls');
+    ref.focus({ preventScroll: true });
+  }
+
+  ref.setAttribute('aria-expanded', 'false');
+  ref.addEventListener('click', event => {
+    if (content.classList.contains('has-sidenotes') || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (ref.getAttribute('aria-expanded') === 'true') return dismiss();
+
+    const note = document.createElement('aside');
+    note.id = `inline-${ref.id}`;
+    note.className = 'inline-note';
+    note.setAttribute('role', 'note');
+    note.setAttribute('aria-label', `Footnote ${ref.textContent}`);
+    const number = document.createElement('span');
+    number.textContent = ref.textContent;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '×';
+    close.setAttribute('aria-label', `Close footnote ${ref.textContent}`);
+    close.addEventListener('click', dismiss);
+    note.append(number, copyBody(body), close);
+    // Tight lists and table cells don't have a paragraph element of their own.
+    if (block.matches('li, dd, td, th')) block.append(note);
+    else block.after(note);
+    ref.setAttribute('aria-controls', note.id);
+    ref.setAttribute('aria-expanded', 'true');
+  });
+}
+
 function initSidenotes(): void {
   const content = document.querySelector('.post-content') as HTMLElement | null;
   if (!content) return;
@@ -62,13 +110,12 @@ function initSidenotes(): void {
   );
   if (!footnotesSection) return;
   enableEndnoteReturns(footnotesSection);
+  const refs = Array.from(content.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]'))
+    .filter(ref => !footnotesSection.contains(ref));
+  if (!refs.length) return;
+  refs.forEach(ref => enableInlineNote(ref, content));
   // A citation inside another endnote must remain a visible return target.
   if (footnotesSection.querySelector('a[data-footnote-ref]')) return;
-
-  const refs = Array.from(
-    content.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]')
-  );
-  if (refs.length === 0) return;
 
   content.style.position = 'relative';
   const rail = document.createElement('div');
@@ -90,9 +137,6 @@ function initSidenotes(): void {
       const body = footnote.querySelector(':scope > .footnote-body');
       const back = footnote.querySelector<HTMLAnchorElement>(':scope > a[data-footnote-backref]');
       if (!body || !back) return;
-      const clone = body.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-
       const aside = document.createElement('aside');
       aside.className = 'sidenote';
       aside.setAttribute('role', 'note');
@@ -101,7 +145,7 @@ function initSidenotes(): void {
       const number = back.cloneNode(true) as HTMLAnchorElement;
       number.removeAttribute('data-footnote-backref');
       number.className = 'sidenote-number';
-      aside.append(number, clone);
+      aside.append(number, copyBody(body));
 
       // Clicking the sidenote's NUMBER — or its superscript marker in the
       // text — copies a deep link to the reference point. The note's text
@@ -117,8 +161,6 @@ function initSidenotes(): void {
           copySectionLink(refAnchor);
         });
         ref.addEventListener('click', (e) => {
-          // Only when sidenotes are displayed; on narrow layouts the marker
-          // keeps its normal jump-to-footnote behavior.
           if (!content.classList.contains('has-sidenotes')) return;
           e.preventDefault();
           copySectionLink(refAnchor);
@@ -143,9 +185,13 @@ function initSidenotes(): void {
       content!.classList.toggle('has-sidenotes', isWide);
       for (const { ref, aside } of sidenotes) {
         if (isWide && aside.id) {
+          document.getElementById(`inline-${ref.id}`)?.remove();
+          ref.removeAttribute('aria-expanded');
+          ref.removeAttribute('aria-controls');
           ref.title = 'Click to copy a link to this note';
           ref.setAttribute('aria-details', aside.id);
         } else {
+          ref.setAttribute('aria-expanded', 'false');
           ref.removeAttribute('title');
           ref.removeAttribute('aria-details');
         }

@@ -106,6 +106,49 @@ test.describe('with JavaScript disabled', () => {
   });
 });
 
+test('a phone tap expands the complete note after its paragraph without jumping', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/blog/localizing-factual-recall/');
+  const marker = page.locator('a[data-footnote-ref]').first();
+  const target = page.locator(await marker.getAttribute('href'));
+  const note = page.locator('p:has(a[data-footnote-ref]) + .inline-note');
+  await page.evaluate(() => document.fonts.ready);
+  await marker.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const initial = await marker.boundingBox();
+  await marker.click();
+  await expect(marker).toHaveAttribute('aria-expanded', 'true');
+  await expect(note.locator('.footnote-body')).toHaveText(await target.locator('.footnote-body').innerText());
+  await expect(target).toBeVisible();
+  await expect(page).toHaveURL(/localizing-factual-recall\/$/);
+  expect((await marker.boundingBox()).y).toBeCloseTo(initial.y, 0);
+  await note.getByRole('button', { name: 'Close footnote 1' }).click();
+  await expect(note).toHaveCount(0);
+  await expect(marker).toBeFocused();
+  await marker.press('Enter');
+  await expect(note).toBeVisible();
+  await marker.press('Enter');
+  await expect(note).toHaveCount(0);
+});
+
+test('each reference in a paragraph can expand independently until the margin rail fits', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto('/blog/stress-test/');
+  const first = page.locator('#user-content-fnref-claim-a');
+  const second = page.locator('#user-content-fnref-claim-b');
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await first.click();
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await second.click();
+  await expect(page.locator('.inline-note')).toHaveCount(2);
+  await first.click();
+  await expect(page.locator('.inline-note')).toHaveCount(1);
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.inline-note')).toHaveCount(0);
+  await expect(second).not.toHaveAttribute('aria-expanded');
+  await expect(second).toHaveAttribute('aria-details', /.+/);
+});
+
 test('clicking an endnote returns to its marker and double-clicking selects text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 812 });
   await page.goto('/blog/localizing-factual-recall/');
@@ -113,7 +156,7 @@ test('clicking an endnote returns to its marker and double-clicking selects text
   const target = await marker.getAttribute('href');
   const back = '#' + await marker.getAttribute('id');
   await expect(page.locator('.sidenote').first()).toBeHidden();
-  await marker.click();
+  await page.goto(page.url() + target);
   await expect(page).toHaveURL(url => url.hash === target);
   const word = page.locator(target).getByText('Circuits', { exact: true });
   await page.clock.install();

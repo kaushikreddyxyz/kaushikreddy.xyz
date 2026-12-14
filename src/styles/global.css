@@ -1140,6 +1140,58 @@ a:hover {
   border-block-end-color: var(--accent);
 }
 
+.post-content a[data-footnote-ref][aria-expanded] {
+  position: relative;
+  font-size: 1em;
+  color: var(--accent);
+  border-block-end: 1px solid;
+}
+
+/* Enlarge the tap target without shifting the surrounding line. */
+.post-content a[data-footnote-ref][aria-expanded]::after {
+  content: "";
+  position: absolute;
+  inset: -0.4rem;
+}
+
+.post-content a[data-footnote-ref][aria-expanded="true"] {
+  background-color: var(--ruled-highlight);
+}
+
+.inline-note {
+  --reading-size: 1rem;
+  --reading-leading: calc(var(--reading-size) * 1.45);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.8rem;
+  margin-block: 1rem;
+  padding: 0.9rem 0.7rem;
+  border-inline-start: var(--highlight-rule-width) solid var(--accent);
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  color: var(--text);
+  font-size: var(--reading-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.inline-note > span {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.inline-note > button {
+  margin: -0.65rem;
+  padding: 0.65rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .post-content sup {
   font-size: 0.68em;
   line-height: 0;
