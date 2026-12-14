@@ -35,7 +35,7 @@ export function hasOnlyRepeatedLetterRuns(queryTerms: string[]): boolean {
 
 // Light stemming so plurals and simple suffixes still match — used only
 // until the model is ready; embedding expansion below is strictly better.
-function stemOf(t: string): string | null {
+export function stemOf(t: string): string | null {
   if (t.length < 5) return null;
   if (t.endsWith('ing')) return t.slice(0, -3);
   if (t.endsWith('es')) return t.slice(0, -2);

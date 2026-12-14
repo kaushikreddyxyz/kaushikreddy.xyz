@@ -3,7 +3,7 @@ import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 
 const now = await getEntry("pages", "now");
-if (!now) throw new Error("Missing src/content/pages/now.md");
+if (!now || now.data.draft) throw new Error("Missing src/content/pages/now.md");
 const { Content } = await render(now);
 import { formatDate } from "../lib/format";
 ---

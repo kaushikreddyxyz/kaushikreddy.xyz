@@ -1,6 +1,7 @@
 ---
 import type { MarkdownHeading } from "astro";
 import OutlineList from "../components/OutlineList.astro";
+import { articleMarkdownPath } from "../lib/catalog";
 import Base from "./Base.astro";
 import SocialIcons from "../components/SocialIcons.astro";
 import { formatDate, formatDuration, readingMinutes } from "../lib/format";
@@ -71,6 +72,14 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
             · Updated <time datetime={updatedDate.toISOString()}>{formatDate(updatedDate)}</time>
           </span>
         )}
+        <details class="article-exports">
+          <summary class="post-action">Export</summary>
+          <a class="post-action" href={articleMarkdownPath(Astro.url.pathname)}
+            type="text/markdown" download data-astro-prefetch="false">Download Markdown</a>
+          <a class="post-action" href={Astro.url.pathname.replace(/\/?$/, "/") + "citation.bib"}
+            type="application/x-bibtex" download="citation.bib" data-astro-prefetch="false">Download BibTeX</a>
+          <button class="post-action" type="button" data-copy-markdown hidden>Copy as Markdown</button>
+        </details>
       </div>
       {uniqueTags.length > 0 && (
         <div class="tags">
@@ -111,6 +120,23 @@ const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url:
   import '../scripts/sidebar';
   import '../scripts/anchors';
   import '../scripts/copytex';
+  import { copyText } from '../scripts/copy-core';
+  import { toast } from '../scripts/toast';
+
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy-markdown]');
+  const raw = document.querySelector<HTMLLinkElement>('link[type="text/markdown"]');
+  if (copy && raw) {
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      try {
+        const response = await fetch(raw.href);
+        if (!response.ok) throw new Error();
+        await copyText(await response.text(), 'Markdown');
+      } catch {
+        toast('Could not load Markdown.');
+      }
+    });
+  }
   import { initCopyButtons } from '../scripts/copy-button';
 
   document.querySelectorAll('.post-content pre').forEach((pre) => {

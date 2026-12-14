@@ -9,6 +9,7 @@
     "build:dev-ci": "node scripts/check-fonts.mjs --require-private && SITE=https://dev.kaushikreddy.xyz npm run build",
     "preview": "npm run build && wrangler dev",
     "check": "astro check",
+    "test:agents": "node --test tests/agents.mjs",
     "test:search": "playwright test",
     "predeploy": "node scripts/check-fonts.mjs",
     "deploy": "SITE=https://dev.kaushikreddy.xyz npm run build && wrangler deploy",
@@ -21,11 +22,14 @@
     "@fontsource-variable/geist": "^5.2.8",
     "@fontsource-variable/geist-mono": "^5.2.7",
     "astro": "^5.2.0",
+    "parse5": "^7.3.0",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",
     "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
     "sharp": "^0.34.5",
+    "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {

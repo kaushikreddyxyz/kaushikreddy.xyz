@@ -12,3 +12,32 @@
 # Astro fingerprints its generated assets. Keep fixed-name files outside this path.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+/raw/*
+  Content-Type: text/markdown; charset=utf-8
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+
+/*/citation.bib
+  Content-Type: application/x-bibtex; charset=utf-8
+  Content-Disposition: attachment; filename="citation.bib"
+
+/citation.bib
+  Content-Type: application/x-bibtex; charset=utf-8
+  Content-Disposition: attachment; filename="citation.bib"
+
+/rss.xml
+  Content-Type: application/rss+xml; charset=utf-8
+
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+
+/opensearch.xml
+  Content-Type: application/opensearchdescription+xml; charset=utf-8

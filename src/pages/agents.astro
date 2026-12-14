@@ -1,0 +1,83 @@
+---
+import Base from "../layouts/Base.astro";
+import { menuPages } from "../lib/embed-pages";
+import { MCP_URL } from "../lib/site-actions.mjs";
+import { READ_TOOLS, REMOTE_TOOLS } from "../lib/agent-tools.mjs";
+import { describe, publishedEntries } from "../lib/catalog";
+import { render } from "astro:content";
+
+const entries = await publishedEntries();
+const entry = entries.find(e => e.collection === "blog" && !describe(e, Astro.site!.origin).sample)
+  ?? entries.find(e => e.collection !== "pages") ?? entries[0];
+const example = describe(entry, Astro.site!.origin);
+const section = (await render(entry)).headings.find(h => h.depth === 2);
+const path = (url: string) => new URL(url).pathname;
+const queries = [
+  "/api/posts.json", "/api/posts.json?collection=research",
+  "/api/posts.json?tag=mech-interp&sort=newest&limit=3",
+  "/api/search.json?q=mechanistic+interpretability",
+  "/api/search.json?q=causal+tracing&mode=exact",
+];
+const page = menuPages.agents;
+---
+<Base title={page.title + " — Kaushik Reddy"} description={page.description}>
+  <article class="page agent-guide">
+    <header class="page-header"><h1>{page.title}</h1></header>
+    <div class="post-content page-content">
+      <p>Start with the <a href="/catalog.json">complete catalog</a> or download
+        <a href="/llms-full.txt">all published Markdown</a>. You can browse, search, read and cite with
+        ordinary GET requests. No JavaScript, account or connector is required.</p>
+
+      <h2>Browse and search</h2>
+      <ul>{queries.map(q => <li><a href={q}><code>{q}</code></a></li>)}</ul>
+      <p>Filter by <code>collection</code> (blog, notes, research or pages) and
+        <code>tag</code>. Set <code>limit</code> from 1 to 100. Sort by
+        <code>newest</code>, <code>oldest</code> or <code>title</code>.
+        Listings default to newest first and include all entries. A true
+        <code>sample</code> flag marks demos and filler.</p>
+      <p>Search covers titles, authors, descriptions, tags and full sections.
+        It returns eight results by relevance unless you specify a sort or limit.
+        Use <code>mode=exact</code> for a case-insensitive literal phrase.
+        Link to <code>url</code> for the matching section or <code>canonical_url</code>
+        for the article. Keep the full <code>slug</code>, including any slashes.</p>
+      {section && <p>For example, <a href={"/api/search.json?q=" + encodeURIComponent(section.text) + "&mode=exact"}>search
+        for “{section.text}”</a> or <a href={path(example.url) + "#" + section.slug}>jump directly to that section</a>.</p>}
+
+      <h2>Read and cite</h2>
+      <p>Follow <code>raw_url</code> for Markdown, <code>citation_url</code> for BibTeX
+        and <code>pdf_url</code> for a PDF when available. For example,
+        <a href={path(example.url)}>{example.title}</a> is available as
+        <a href={path(example.raw_url)}>Markdown</a>,
+        {example.pdf_url && <><a href={example.pdf_url}>PDF</a>, </>}
+        and <a href={path(example.citation_url)} download>BibTeX</a>.</p>
+      <p>Listings and search results include <code>code_url</code> for research code
+        when available and <code>mirrors</code> for other versions of the work.
+        Each mirror has a <code>kind</code> and a <code>url</code>.</p>
+      <p>For offline use, download the <a href="/llms.txt">annotated directory</a>,
+        <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>,
+        <a href="/sitemap.xml">sitemap</a> or <a href="/search/index.json">section index</a>.
+        In the index, concatenate <code>o</code> and optional <code>p</code> for the
+        full text of a section. Its link is <code>u</code>.</p>
+
+      <h2>Browser tools</h2>
+      <p>Browsers with WebMCP can discover these read-only tools on any ordinary page.
+        For example, call <code>search</code> with <code>{JSON.stringify({query: "causal tracing"})}</code>,
+        then pass a result’s <code>collection</code> and <code>slug</code> to <code>get_post</code>.</p>
+      <ul>{READ_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
+
+      <h2>Remote MCP</h2>
+      <p>Connect to <a href={MCP_URL}>{MCP_URL}</a> using Streamable HTTP.
+        No authentication is required. See <a href="/.well-known/mcp.json">discovery metadata</a>
+        and the <a href="/actions.json">command palette map</a>. A minimal Claude Code setup is</p>
+      <pre><code>{`claude mcp add --transport http kaushik ${MCP_URL}`}</code></pre>
+      <p>The remote server offers the same four tools plus the following three.</p>
+      <ul>{REMOTE_TOOLS.filter(t => !READ_TOOLS.some(r => r.name === t.name)).map(t =>
+        <li><code>{t.name}</code> — {t.description}</li>)}</ul>
+    </div>
+  </article>
+</Base>
+<style>
+  .agent-guide { overflow-wrap: anywhere; }
+  .agent-guide code { white-space: normal; overflow-wrap: anywhere; }
+  .agent-guide pre { white-space: pre-wrap; }
+</style>

@@ -1,0 +1,225 @@
+// Exercise real production routes without a network listener, the AI binding,
+// or writing test drafts into the author's checkout.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parse } from 'parse5';
+import worker from '../mcp/src/index.js';
+import { register } from '../src/scripts/webmcp.mjs';
+import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
+
+const site = 'https://preview.example.org';
+const root = await mkdtemp(join(tmpdir(), 'astro-agent-test-'));
+const dist = join(root, 'dist');
+const read = path => readFile(join(dist, path), 'utf8');
+const json = async path => JSON.parse(await read(path));
+const routes = new Map();
+const assets = async href => {
+  const url = new URL(href);
+  assert.equal(url.origin, site);
+  return new Response(await read(decodeURIComponent(url.pathname)));
+};
+async function request(path) {
+  const url = new URL(path, site);
+  assert.equal(url.origin, site);
+  const route = routes.get(url.pathname);
+  return route ? route({ url, locals: { runtime: { env: { ASSETS: { fetch: assets } } } } }) : assets(url);
+}
+const get = async path => {
+  const response = await request(path);
+  assert.equal(response.status, 200, String(path));
+  return response.json();
+};
+
+after(() => rm(root, { recursive: true, force: true }));
+before(async () => {
+  for (const file of ['astro.config.mjs', 'package.json', 'tsconfig.json', 'src', 'scripts', 'public']) {
+    await cp(file, join(root, file), { recursive: true });
+  }
+  await symlink(resolve('node_modules'), join(root, 'node_modules'), 'junction');
+  await symlink(resolve('private'), join(root, 'private'), 'junction');
+  const dir = join(root, 'src/content/notes/nested');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'secret-canary.md'), [
+    '---', 'title: SecretCanary', 'draft: true', 'selected: 1', 'tags: [privatecanary]',
+    'pubDate: 2026-01-01', '---', 'NeverPublishThisBody',
+  ].join('\n'));
+  await writeFile(join(dir, 'fixture.md'), [
+    '---', 'title: "Café — A & B_1: 50%"', 'pubDate: 2026-01-01', '---',
+    '## A subsection', 'Find the nestedprobe here. [Reference](../another/)',
+  ].join('\n'));
+  const research = join(root, 'src/content/research');
+  await writeFile(join(research, 'byline-fixture.md'), [
+    '---', 'title: Sectioned paper', 'pubDate: 2026-01-02',
+    'authors: ["First Author", "Zoë Quillstone"]',
+    'description: A study of amberlight calibration.',
+    'code: https://example.org/code',
+    'alsoOn:', '  - {kind: github, url: "https://github.com/example/mirror"}',
+    '  - {kind: arxiv, url: "https://arxiv.org/abs/1234.56789"}',
+    '---', '## Setup', 'Opening passage.', '## Results', 'The second passage.',
+  ].join('\n'));
+  await writeFile(join(research, 'github-fixture.md'), [
+    '---', 'title: Code fallback', 'pubDate: 2026-01-03',
+    'alsoOn:', '  - {kind: github, url: "https://github.com/example/fallback"}',
+    '---', 'A paper with a repository.',
+  ].join('\n'));
+  const run = script => execFileSync(process.execPath, script, {
+    cwd: root, env: { ...process.env, SITE: site, ASTRO_TELEMETRY_DISABLED: '1' },
+  });
+  run(['node_modules/astro/astro.js', 'build']);
+  run(['scripts/build-search-index.mjs']);
+  for (const name of ['posts', 'search']) {
+    const route = await import(pathToFileURL(join(dist, '_worker.js/pages/api/' + name + '.json.astro.mjs')));
+    routes.set('/api/' + name + '.json', route.page().GET);
+  }
+});
+
+test('a draft has no public route, export, tag, search hit or social image', async () => {
+  const secret = /secret-?canary|privatecanary|neverpublishthisbody/i;
+  for (const path of await readdir(dist, { recursive: true })) {
+    if (path === '_worker.js' || path.startsWith('_worker.js/')) continue;
+    assert.doesNotMatch(path, secret);
+    if (/\.(html|md|txt|xml|bib|json|js)$/.test(path)) assert(!secret.test(await read(path)), path);
+  }
+  assert.deepEqual((await get('/api/search.json?q=NeverPublishThisBody')).results, []);
+});
+
+test('standalone and nested pages use the build origin and the same citation on every surface', async () => {
+  const { posts } = await get('/api/posts.json');
+  assert.equal(posts.find(d => d.slug === 'home').url, site + '/');
+  assert.equal(posts.find(d => d.slug === 'now').url, site + '/now/');
+  const nested = posts.find(d => d.slug === 'nested/fixture');
+  assert.equal(nested.url, site + '/notes/nested/fixture/');
+  assert((await assets(nested.raw_url).then(r => r.text())).includes(site + '/notes/nested/another/'));
+  const bib = await assets(nested.citation_url).then(r => r.text());
+  assert(bib.includes('A \\& B\\_1: 50\\%'));
+  assert(bib.includes('notes:nested:fixture,'));
+  for (const doc of posts) {
+    const html = await read(new URL(doc.url).pathname + 'index.html');
+    const head = parse(html).childNodes.find(n => n.tagName === 'html').childNodes.find(n => n.tagName === 'head');
+    const tags = head.childNodes.map(n => Object.fromEntries((n.attrs ?? []).map(a => [a.name, a.value])));
+    assert.equal(tags.find(t => t.rel === 'canonical').href, doc.url);
+    assert.equal(tags.find(t => t.type === 'text/markdown').href, new URL(doc.raw_url).pathname);
+    if (doc.collection !== 'pages') {
+      const menu = html.match(/<details class="article-exports"[^>]*>([\s\S]*?)<\/details>/)?.[1];
+      const link = menu?.match(/<a ([^>]+)>Download Markdown<\/a>/)?.[1];
+      assert(link?.includes('href="' + new URL(doc.raw_url).pathname + '"'), doc.url);
+      assert.match(link, /\bdownload\b/);
+    }
+    assert.equal(tags.find(t => t.name === 'bibtex').content, await assets(doc.citation_url).then(r => r.text()));
+    assert.equal(tags.some(t => t.name === 'citation_pdf_url'), doc.scholarly);
+    assert((await read('llms-full.txt')).includes(await assets(doc.raw_url).then(r => r.text())));
+    assert((await read('sitemap.xml')).includes('<loc>' + doc.url + '</loc>'));
+  }
+  assert((await read('opensearch.xml')).includes(site + '/search/'));
+  assert((await read('rss.xml')).includes('nestedprobe'));
+});
+
+test('authors and descriptions return a single article with its code and mirrors', async () => {
+  const { posts } = await json('catalog.json');
+  const paper = posts.find(d => d.slug === 'byline-fixture');
+  assert.equal(paper.code_url, 'https://example.org/code');
+  assert.deepEqual(paper.mirrors, [
+    { kind: 'github', url: 'https://github.com/example/mirror' },
+    { kind: 'arxiv', url: 'https://arxiv.org/abs/1234.56789' },
+  ]);
+  assert.equal(posts.find(d => d.slug === 'github-fixture').code_url, 'https://github.com/example/fallback');
+  assert.deepEqual(posts.find(d => d.slug === 'home').mirrors, []);
+  assert.equal(posts.find(d => d.slug === 'home').code_url, null);
+  for (const [query, mode] of [['Quillstone', 'keyword'], ['Zoë Quillstone', 'exact'],
+    ['amberlight', 'keyword'], ['amberlight calibration', 'exact']]) {
+    const params = new URLSearchParams({ q: query.toLowerCase(), mode, collection: 'research' });
+    const { results } = await get('/api/search.json?' + params);
+    assert.equal(results.length, 1, query);
+    const [hit] = results;
+    assert.equal(hit.url, paper.url);
+    assert.equal(hit.heading, null);
+    assert(hit.snippet.includes(query), hit.snippet);
+    assert.equal(hit.code_url, paper.code_url);
+    assert.deepEqual(hit.mirrors, paper.mirrors);
+  }
+  const [section] = (await get('/api/search.json?q=second+passage&mode=exact')).results;
+  assert.equal(section.url, paper.url + '#results');
+  assert.equal(section.code_url, paper.code_url);
+  assert.deepEqual(section.mirrors, paper.mirrors);
+});
+
+test('rank phrases, tags and long footnotes, returning match-centered snippets and working fragments', async () => {
+  const search = async q => (await get('/api/search.json?q=' + q)).results;
+  const [note] = await search('reconstruct+the+argument');
+  assert.equal(note.slug, 'on-reading-slowly');
+  assert.match(note.snippet, /reconstruct the argument/i);
+  const [tag] = await search('mech-interp');
+  assert.equal(tag.slug, 'localizing-factual-recall');
+  assert.match(tag.snippet, /mech-interp/);
+  const [foot] = await search('Wikipedia');
+  assert.match(foot.snippet, /Wikipedia/);
+  assert.equal(foot.canonical_url, tag.url);
+  assert.equal(foot.raw_url, tag.raw_url);
+  assert.equal(foot.url, tag.url + '#footnote-label');
+  assert.equal((await search('Wikipedia&collection=notes')).length, 0);
+  assert.equal((await search('causal+tracing&mode=exact&tag=mech-interp&limit=1')).length, 1);
+  assert.equal((await search('nestedprobe'))[0].url, site + '/notes/nested/fixture/#a-subsection');
+  const { entries } = await json('search/index.json');
+  assert(entries.some(e => e.p?.includes('Wikipedia')));
+  for (const { u } of entries) {
+    const [path, anchor] = u.split('#');
+    const html = await read(decodeURIComponent(path) + 'index.html');
+    if (anchor) assert(html.includes('id="' + anchor + '"'), u);
+  }
+  for (const bad of ['', 'q=', 'q=x&q=y', 'q=x&mode=regex', 'q=x&limit=0', 'q=x&limit=101', 'q=x&tag=%23']) {
+    assert.equal((await request('/api/search.json?' + bad)).status, 400, bad);
+  }
+});
+
+test('browser and remote reads agree with HTTP, including legacy MCP text responses', async t => {
+  const browser = new Map();
+  await register({ registerTool: tool => browser.set(tool.name, tool) }, site);
+  assert.deepEqual([...browser.keys()], ['list_posts', 'search', 'get_post', 'get_citation']);
+  const { servers: [server] } = await json('.well-known/mcp.json');
+  const rpc = (message, version = '2025-11-25') => worker.fetch(new Request(server.url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
+    body: JSON.stringify({ jsonrpc: '2.0', ...message }),
+  }), { SITE_ORIGIN: site });
+  const list = await (await rpc({ id: 1, method: 'tools/list' })).json();
+  assert.equal(list.result.tools.length, 7);
+  assert.deepEqual(list.result.tools.filter(t => !t.annotations.readOnlyHint).map(t => t.name), ['send_feedback']);
+  t.mock.method(globalThis, 'fetch', request);
+  const post = { collection: 'notes', slug: 'nested/fixture' };
+  for (const [name, args] of [['list_posts', { sort: 'oldest', limit: 2 }], ['search', { query: 'Wikipedia' }],
+    ['search', { query: 'Quillstone' }], ['search', { query: 'amberlight calibration', mode: 'exact' }],
+    ['get_post', post], ['get_citation', post]]) {
+    const expected = await browser.get(name).execute(args);
+    if (name === 'get_post') assert.match(expected.markdown, /Café — A/);
+    if (name === 'get_citation') assert.match(expected.bibtex, /Café — A/);
+    const call = { method: 'tools/call', id: 2, params: { name, arguments: args } };
+    const { result } = await (await rpc(call)).json();
+    assert.deepEqual(result.structuredContent, expected);
+    const legacy = await (await rpc(call, '2025-03-26')).json();
+    assert.deepEqual(JSON.parse(legacy.result.content[0].text), expected);
+    assert(!legacy.result.structuredContent);
+  }
+  const invalid = await rpc({ method: 'tools/call', id: 4, params: { name: 'search', arguments: { query: '' } } });
+  assert.equal((await invalid.json()).result.isError, true);
+  const missing = { name: 'get_post', arguments: { ...post, slug: 'nested/secret-canary' } };
+  assert.equal((await (await rpc({ id: 3, method: 'tools/call', params: missing })).json()).result.isError, true);
+  assert.equal((await rpc({ method: 'notifications/initialized' })).status, 202);
+  const before = globalThis.fetch.mock.callCount();
+  assert.equal((await rpc({ method: 'tools/call', params: { name: 'list_posts' } })).status, 202);
+  assert.equal(globalThis.fetch.mock.callCount(), before);
+  const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), { SITE_ORIGIN: site });
+  assert.equal((await visit('text/event-stream')).status, 405);
+  assert((await (await visit('text/html')).text()).includes(site + '/agents/'));
+});
+
+test('portable Markdown preserves code, math and footnotes', () => {
+  assert.equal(portableMarkdown('[link](a\\)b "title")', site), '[link](<' + site + '/a)b> "title")');
+  const untouched = ['`[inline](../x)`', '```md', '[fenced](../x)', '```', '$x_i^2$', 'note[^1]', '', '[^1]: Footnote.'].join('\n');
+  const md = portableMarkdown(untouched + '\n\n[read](../x) ![alt](/image.png) <img src="pic.png">', site + '/notes/one/');
+  assert(md.startsWith(untouched));
+  for (const path of ['/notes/x', '/image.png', '/notes/one/pic.png']) assert(md.includes(site + path));
+});

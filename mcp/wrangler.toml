@@ -6,7 +6,5 @@ compatibility_date = "2026-06-01"
 # cert are provisioned automatically for Worker custom domains.
 routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
 
-[vars]
-# Interim origin (GitHub Pages); flip to https://kaushikreddy.xyz once
-# the main site moves to Cloudflare Pages.
-SITE_ORIGIN = "https://dev.kaushikreddy.xyz"
+# Defaults to the Astro origin. For a different deployment, set SITE_ORIGIN
+# with --var SITE_ORIGIN:https://example.org to point at that site's catalog.

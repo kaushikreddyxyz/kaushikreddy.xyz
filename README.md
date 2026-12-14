@@ -124,6 +124,43 @@ uses a small fixture index and a controlled reranker response. To test a build
 already being served, set `SEARCH_TEST_URL` to its local origin. Set
 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed copy of Chrome.
 
+## Agent interfaces
+
+Start at `/agents/` or use the palette command `/agents` (alias `/mcp`).
+The catalog, portable Markdown, BibTeX, feed, sitemap and section index are
+static. The site Worker handles `/api/posts.json` and `/api/search.json`
+using those assets. Search matches authors and descriptions once per article
+alongside titles, tags and section text. Catalog entries and search results
+include `code_url` (null when absent) and `mirrors` (an array of `kind` and
+`url` pairs from `alsoOn`). Neither route calls Workers AI. WebMCP registers four
+read tools and falls back to the static data on hosts without API routes.
+Remote MCP also exposes scheduling links, palette actions and `send_feedback`.
+Only the last one sends a message. Avoid invoking it during tests.
+
+Run `npm run test:agents` for an isolated production build with a synthetic
+draft and a nested post. Use `npm run preview` to test the full build,
+including Cloudflare response headers. A static file server alone
+cannot serve filtered HTTP queries.
+
+For an independent retest, use a separate checkout. Run the following from its root, with the last command
+in a second terminal. Both discovery and content links will stay local.
+
+```sh
+SITE=http://127.0.0.1:8787 PUBLIC_MCP_URL=http://127.0.0.1:8788 npm run build
+npx wrangler dev --local --port 8787
+npx wrangler dev --local --config mcp/wrangler.toml --port 8788 --var SITE_ORIGIN:http://127.0.0.1:8787
+```
+
+Start at `http://127.0.0.1:8787/`. Check the guide with JavaScript disabled,
+then use a WebMCP-capable browser and a Streamable HTTP client separately.
+Compare the section link, Markdown and BibTeX for the same search hit.
+Leave `send_feedback` untouched even in local previews.
+
+Deploy the site before updating the separate MCP Worker with `npm run deploy:mcp`.
+For a different host, set `SITE` for the site build and point the MCP Worker's
+`SITE_ORIGIN` at that same origin. Set `PUBLIC_MCP_URL` at build time if
+the remote endpoint also changes.
+
 ## Deployment
 
 Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
@@ -175,6 +212,15 @@ tags: ["example"]
 ```
 
 3. Write normal Markdown.
+
+Optional frontmatter fields include `authors` (a list of names), `pdf`
+(a site-relative path or HTTPS URL) and, for research, `code` (an HTTPS
+URL that takes precedence over a GitHub mirror in `alsoOn`).
+
+For a scholarly paper, set `scholarly: true` and specify the full paper as
+a local `pdf` under that article’s URL, for example
+`/research/my-paper/paper.pdf`. The build checks the file. Sample posts
+and ordinary web articles omit Scholar metadata.
 
 ## Formatting Rules
 

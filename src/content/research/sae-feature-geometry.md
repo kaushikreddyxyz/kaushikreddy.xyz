@@ -6,8 +6,6 @@ tags: ["mech-interp", "SAEs"]
 alsoOn:
   - kind: arxiv
     url: "https://arxiv.org/abs/0000.00000"
-  - kind: pdf
-    url: "/papers/sae-feature-geometry.pdf"
   - kind: scholar
     url: "https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en"
   - kind: lesswrong

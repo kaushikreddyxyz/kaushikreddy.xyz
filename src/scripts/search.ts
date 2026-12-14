@@ -376,7 +376,7 @@ function render(): void {
   if (/^\/[a-z-]*\s*$/i.test(raw)) {
     setPaletteView('commands');
     const part = raw.trim().toLowerCase().replace(/^\/standard$/, '/pattern');
-    commands.filter(({ name }) => name.startsWith(part)).forEach(({ name, description, run, keep }) => {
+    commands.filter(({ name, aliases }) => name.startsWith(part) || aliases?.some(a => a.startsWith(part))).forEach(({ name, description, run, keep }) => {
       rows.push({ kind: 'run', command: name, run, keep });
       html.push(
         rowHTML(

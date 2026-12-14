@@ -1,0 +1,89 @@
+// One public contract for the HTTP handlers, browser, remote server and guide.
+const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'] };
+const slug = { type: 'string', description: 'Exact slug including any nested path, from list_posts or search.' };
+const filters = {
+  collection, tag: { type: 'string', description: 'Exact tag, e.g. mech-interp.' },
+  limit: { type: 'integer', minimum: 1, maximum: 100 },
+};
+const order = ['newest', 'oldest', 'title'];
+function tool(name, description, properties = {}, required = []) {
+  return { name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false } };
+}
+
+export const READ_TOOLS = [
+  tool('list_posts', 'Browse writing and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default. Samples are labeled.', {
+    ...filters, sort: { type: 'string', enum: order },
+  }),
+  tool('search', 'Search titles, authors, descriptions, tags and full sections. Returns excerpts, links, code and publication mirrors. Use exact for a case-insensitive phrase. Defaults to eight results.', {
+    ...filters, query: { type: 'string', maxLength: 300 },
+    mode: { type: 'string', enum: ['keyword', 'exact'] },
+    sort: { type: 'string', enum: ['relevance', ...order] },
+  }, ['query']),
+  tool('get_post', 'Read a complete published post or page as portable Markdown.', { collection, slug }, ['collection', 'slug']),
+  tool('get_citation', 'Retrieve canonical BibTeX for a published post or page.', { collection, slug }, ['collection', 'slug']),
+];
+
+export const REMOTE_TOOLS = [
+  ...READ_TOOLS,
+  tool('book_meeting', 'Return scheduling links only. A person chooses and confirms a time on Cal.com.'),
+  tool('list_site_actions', 'List public palette commands, URLs and corresponding MCP tools.'),
+  tool('send_feedback', 'Write action. Sends general feedback directly to Kaushik Reddy. Only invoke when explicitly asked to send it. Anonymous unless contact details are supplied.', {
+    message: { type: 'string', maxLength: 4000 },
+    sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
+    contact: { type: 'string', maxLength: 200, description: 'Optional contact information for a reply.' },
+  }, ['message']),
+].map(t => {
+  const read = t.name !== 'send_feedback';
+  return { ...t, annotations: { readOnlyHint: read, destructiveHint: false, idempotentHint: read,
+    openWorldHint: !read || t.name === 'book_meeting' } };
+});
+
+export function validate(tool, args) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Expected an object of parameters.');
+  const { properties, required } = tool.inputSchema;
+  for (const key of required) if (!Object.hasOwn(args, key)) throw new Error('Missing ' + key);
+  for (const [key, value] of Object.entries(args)) {
+    if (!Object.hasOwn(properties, key)) throw new Error('Unknown parameter: ' + key);
+    const field = properties[key];
+    if (field.type === 'integer') {
+      if (!Number.isInteger(value) || value < field.minimum || value > field.maximum)
+        throw new Error(`${key} must be an integer from ${field.minimum} to ${field.maximum}.`);
+    } else if (typeof value !== 'string' || !value.trim() || value.length > (field.maxLength ?? 512)) {
+      throw new Error(`${key} must be nonempty text up to ${field.maxLength ?? 512} characters.`);
+    }
+    if (key === 'tag' && !value.trim().replace(/^#/, '').trim()) throw new Error('Missing tag name.');
+    if (field.enum && !field.enum.includes(value)) throw new Error(`${key} must be one of ${field.enum.join(', ')}.`);
+  }
+}
+
+// Follow catalog links, never a caller-provided URL. A preview can serve a
+// production build locally without accidentally contacting production.
+export async function readTool(name, args, origin, signal, staticFallback) {
+  const definition = READ_TOOLS.find(t => t.name === name);
+  if (!definition) throw new Error('Unknown read tool.');
+  validate(definition, args);
+  async function get(path) {
+    const response = await fetch(new URL(path, origin), { signal });
+    if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
+    return response;
+  }
+  if (name === 'list_posts' || name === 'search') {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(args)) params.set(k === 'query' ? 'q' : k, String(v));
+    const path = name === 'search' ? '/api/search.json' : '/api/posts.json';
+    const response = await fetch(new URL(path + '?' + params, origin), { signal });
+    if (response.status === 404 && staticFallback) {
+      return staticFallback(name, args, async asset => (await get(asset)).json());
+    }
+    if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
+    return response.json();
+  }
+  const { posts } = await (await get('/catalog.json')).json();
+  const doc = posts.find(d => d.collection === args.collection && d.slug === args.slug);
+  if (!doc) throw new Error('Post not found. Use the collection and slug returned by list_posts.');
+  const cite = name === 'get_citation';
+  const response = await get(new URL(cite ? doc.citation_url : doc.raw_url).pathname);
+  // Workers treat application/x-bibtex as binary. Both exports are UTF-8.
+  const content = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer());
+  return { ...doc, [cite ? 'bibtex' : 'markdown']: content };
+}
