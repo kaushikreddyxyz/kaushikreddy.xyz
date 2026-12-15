@@ -114,6 +114,10 @@ run `npm run build:pdfs` to reprint the existing build. The renderer serves
 assets from `dist` without making external requests. Keep article images
 local. Audio and video become links.
 
+PDF footnotes appear at the bottom of the page that cites them. The print
+layout reserves space for the notes before placing each paragraph. If one
+block and its notes exceed a full page, split the block or use a prepared PDF.
+
 To use a prepared PDF, put the file in `public/papers/` and add
 `pdf: "/papers/my-paper.pdf"` to the article frontmatter. The build checks
 the local file and skips automatic generation for that article. An absolute

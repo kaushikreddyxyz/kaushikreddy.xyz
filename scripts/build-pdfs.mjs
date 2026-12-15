@@ -3,6 +3,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { chromium } from "@playwright/test";
+import { paginateFootnotes } from "./pdf-footnotes.mjs";
 
 const dist = resolve("dist");
 function assetPath(pathname) {
@@ -79,6 +80,7 @@ async function printArticle(page, file) {
       if (scale < 1) math.style.zoom = scale * 0.99;
     }
   });
+  await page.evaluate(paginateFootnotes);
   await page.pdf({
     path: join(dirname(file), "article.pdf"),
     preferCSSPageSize: true, printBackground: true, tagged: true, outline: true,

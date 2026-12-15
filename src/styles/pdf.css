@@ -82,14 +82,37 @@ body {
 }
 .post-content .katex-display > .katex { margin-inline: auto; }
 .post-content .katex:not(.katex-display > .katex) { display: inline-block; }
-.post-content section[data-footnotes] { margin-top: 2rem; padding: 0; }
-.post-content #footnote-label { font-size: 14pt; margin-top: 1rem; }
-.post-content section[data-footnotes] > ol { display: block; }
+
+/* A4 minus the two 22mm margins and 1mm for print rounding. */
+.pdf-page { position: relative; display: flow-root; height: 252mm; break-after: page; }
+/* Leave room above first-line superscripts so their links stay on this sheet. */
+.pdf-page:not(:first-child) { padding-top: 3mm; }
+.pdf-page:last-child { break-after: auto; }
+.pdf-page.pdf-flow { height: auto; }
+.pdf-page .post-content { display: flow-root; }
+.pdf-page .post-content > :first-child { margin-top: 0; }
+.pdf-page .post-content > :last-child { margin-bottom: 0; }
+.post-content section[data-footnotes] {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  --note-marker-size: 9pt;
+  color: var(--text);
+}
+.post-content section[data-footnotes]::before {
+  content: "";
+  display: block;
+  width: 30%;
+  border-top: 0.5pt solid var(--muted);
+}
+.post-content section[data-footnotes] > ol { display: block; margin: 0; }
 .post-content section[data-footnotes] > ol > li {
   display: block;
   position: relative;
   padding-left: 2.25rem;
-  margin: 0.55rem 0;
+  margin: 0.4rem 0 0;
   break-inside: avoid;
 }
 .post-content a[data-footnote-backref] {
