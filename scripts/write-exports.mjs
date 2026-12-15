@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { parse, serialize } from 'parse5';
 import { absolute, srcset } from '../src/lib/portable-markdown.mjs';
 import { MCP_URL, SITE_ACTIONS } from '../src/lib/site-actions.mjs';
-import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { MCP_TOOLS } from '../src/lib/agent-tools.mjs';
 
 const xml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -28,23 +27,23 @@ function rssBody(html, base) {
   return serialize(content);
 }
 
-const AI_BOTS = [
-  // Search and user-requested retrieval. The wildcard also covers new agents.
-  "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User",
-  "PerplexityBot", "Perplexity-User", "MistralAI-Index", "MistralAI-User",
-  "Googlebot", "bingbot", "Applebot",
-  // Other crawlers and product tokens, including training permissions.
-  "GPTBot", "ClaudeBot", "Claude-Web", "anthropic-ai", "Google-Extended",
-  "CCBot", "Amazonbot", "Applebot-Extended", "Bytespider",
-  "cohere-ai", "Meta-ExternalAgent",
-];
-
 export async function writeExports(dist, posts) {
   const site = new URL(posts[0].url).origin;
   const read = url => readFile(join(dist, decodeURIComponent(new URL(url).pathname)), 'utf8');
   const write = (path, text) => writeFile(join(dist, path), text);
   const sorted = [...posts].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-  const { links } = agentExamples(posts);
+  // Now is a required page. Keep the examples usable even with no articles.
+  const now = posts.find(p => p.collection === 'pages' && p.slug === 'now');
+  const query = Array.from(now.title.trim() || now.authors[0]).slice(0, 64).join('').trim();
+  const search = '/api/search.json?' + new URLSearchParams({ q: query });
+  const tag = sorted.flatMap(post => post.tags).find(t => t.trim() && t.length <= 512);
+  const links = [
+    ['Browse all', '/api/posts.json'],
+    ['Filter by collection', '/api/posts.json?collection=pages'],
+    ['Search sections', search],
+    ['Match a literal phrase', search + '&mode=exact'],
+  ];
+  if (tag) links.push(['Filter by tag', '/api/posts.json?' + new URLSearchParams({ tag })]);
   let guide = `# Kaushik Reddy
 
 > Here’s how to browse my website.
@@ -110,8 +109,7 @@ ${urls.join('\n')}
   await write('llms-full.txt', corpus);
   await write('robots.txt',
     '# AI crawlers and retrieval systems are all welcome here :)\n' +
-    'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n' +
-    AI_BOTS.map(bot => `User-agent: ${bot}\nAllow: /\n`).join('\n') +
+    'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n' +
     `\nSitemap: ${site}/sitemap.xml\n# RSS: ${site}/rss.xml\n# ${site}/llms.txt\n# ${site}/agents/\n# MCP: ${MCP_URL}\n`);
   await write('actions.json', JSON.stringify({ actions: SITE_ACTIONS.filter(a => a.command !== '/sudo') }, null, 2));
   await writeDiscovery(dist, site, MCP_URL);

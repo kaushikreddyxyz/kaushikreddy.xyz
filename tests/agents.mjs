@@ -11,7 +11,6 @@ import { parse } from 'parse5';
 import worker from '../mcp/src/index.js';
 import landing from '../landing/worker.mjs';
 import { register } from '../src/scripts/webmcp.mjs';
-import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { CONTACT_EMAIL } from '../src/lib/site-actions.mjs';
 import manifest from '../mcp/server.json' with { type: 'json' };
 import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
@@ -266,6 +265,10 @@ test('authors and descriptions return a single article with its code and mirrors
   assert.deepEqual(section.mirrors, paper.mirrors);
 });
 
+function apiLinks(guide) {
+  return [...guide.matchAll(/\]\((https?:\/\/[^)]+\/api\/[^)]+)\)/g)].map(m => m[1]);
+}
+
 test('both guides use working live examples and new tags propagate without configuration', async () => {
   const html = await read('agents/index.html');
   // Text-only fetchers may discard href attributes.
@@ -302,7 +305,7 @@ test('both guides use working live examples and new tags propagate without confi
   const robots = await read('robots.txt');
   assert.equal(robots.split('\n')[0], '# AI crawlers and retrieval systems are all welcome here :)');
   assert(robots.includes('ai-train=yes'));
-  const urls = [...guide.matchAll(/\]\((https?:\/\/[^)]+\/api\/[^)]+)\)/g)].map(m => m[1]);
+  const urls = apiLinks(guide);
   assert(urls.some(path => path.includes('tag=tide-pools')));
   assert(paths.length >= 4);
   assert(paths.some(path => path.includes('mode=exact')));
@@ -315,14 +318,6 @@ test('both guides use working live examples and new tags propagate without confi
   assert((await read('sitemap.xml')).includes(site + '/tags/tide-pools/'));
   assert((await read('tags/tide-pools/index.html')).includes('/blog/voyage/'));
   assert((await read('search/index.json')).includes('tide-pools'));
-  const { posts } = await json('catalog.json');
-  const pages = posts.filter(doc => doc.collection === 'pages');
-  const { links } = agentExamples(pages);
-  assert(!links.some(([, path]) => path.includes('tag=')));
-  for (const [, path] of links) {
-    const data = await get(path);
-    assert((data.posts ?? data.results).some(doc => doc.collection === 'pages'), path);
-  }
 });
 
 test('document URLs prefer HTML unless Markdown is explicitly preferred', async () => {
@@ -688,7 +683,14 @@ test('permanent guide and discovery still work after replacing all writing', asy
   const { posts } = await get('/api/posts.json');
   assert.deepEqual(posts.map(doc => doc.slug).sort(), ['agents', 'home', 'now']);
   assert(!(await read('rss.xml')).includes('<item>'));
-  assert(!(await read('llms.txt')).includes('tag='));
+  const guide = await read('llms.txt');
+  assert(!guide.includes('tag='));
+  const examples = apiLinks(guide);
+  assert(examples.length > 0);
+  for (const url of examples) {
+    const data = await get(url);
+    assert((data.posts ?? data.results).some(doc => doc.collection === 'pages'), url);
+  }
   const md = await read('raw/pages/agents.md');
   assert(!md.includes('nestedprobe'));
   assert(!md.includes('byline-fixture'));
