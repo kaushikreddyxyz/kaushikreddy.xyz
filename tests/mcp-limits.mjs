@@ -142,8 +142,17 @@ test('feedback handles confirmation pages but never replays a POST or claims unk
     return new Response('OK');
   });
   const result = await post(env, feedback, { 'MCP-Protocol-Version': '2025-11-25' });
-  assert.equal((await result.json()).result.structuredContent.delivered, true);
+  const receipt = (await result.json()).result.structuredContent;
+  assert.equal(receipt.submitted, true);
+  assert.equal(receipt.delivered, undefined);
+  assert.match(receipt.note, /unconfirmed/);
   assert.equal(mock.mock.callCount(), 2);
+  // A provider can return a generic HTML page with a 200 status.
+  mock.mock.resetCalls();
+  mock.mock.mockImplementation(async () => new Response('Form is closed'));
+  const legacy = await post(env, feedback);
+  assert.deepEqual(JSON.parse((await legacy.json()).result.content[0].text), receipt);
+  assert.equal(mock.mock.callCount(), 1);
   for (const reply of [
     () => Response.redirect('https://other.example/', 302),
     () => Response.redirect('https://docs.google.com/forms/again', 307),

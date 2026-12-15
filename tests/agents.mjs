@@ -634,7 +634,7 @@ test('WebMCP uses the configured Worker for availability and one deliberate feed
   const book = browser.get('book_meeting').execute;
   assert.deepEqual((await book()).options.map(o => o.slug), ['15min', '30min']);
   assert.deepEqual((await book({ event: '15min' })).available_starts, []);
-  assert.equal((await send({ message: 'Mock only' })).delivered, true);
+  assert.equal((await send({ message: 'Mock only' })).submitted, true);
   assert.deepEqual(submissions, [['AI', 'Mock only']]);
   mock.mock.resetCalls();
   mock.mock.mockImplementation(async (_, init) => Response.json({

@@ -7,43 +7,41 @@ import { discoveryResponse } from './discovery.js';
 
 const FEEDBACK_FORM =
   "https://docs.google.com/forms/d/e/1FAIpQLSeq4Za7B76NJS2ah6FWCes2hw6lSU2WTviFJLtMEqaew5rA8g/formResponse";
-// Form fields: sender identity (required), feedback text (required),
-// optional contact.
-const FB_SENDER = "entry.1438150438";
-const FB_MESSAGE = "entry.274389824";
-const FB_CONTACT = "entry.1158843188";
 
-async function callTool(name, args, origin) {
-  if (name === 'book_meeting') return bookMeeting(args);
-  if (name === "send_feedback") {
-    const message = String(args.message || "").slice(0, 4000).trim();
-    if (!message) throw new Error("empty message");
-    const form = new URLSearchParams();
-    form.set(FB_SENDER, args.sender === "Human" ? "Human" : "AI");
-    form.set(FB_MESSAGE, message);
-    if (args.contact) form.set(FB_CONTACT, String(args.contact).slice(0, 200));
-    // Never replay feedback or contact details on a redirect. A normal
-    // post-redirect-get confirmation needs only a GET, with no form body.
-    const signal = AbortSignal.timeout(10000);
-    try {
-      let res = await fetch(FEEDBACK_FORM, {
-        method: "POST", redirect: 'manual', signal,
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: form.toString(),
-      });
-      const location = res.headers.get('Location');
-      if (location && [301, 302, 303].includes(res.status)) {
-        const next = new URL(location, FEEDBACK_FORM);
-        if (next.origin === new URL(FEEDBACK_FORM).origin && next.pathname.startsWith('/forms/')) {
-          res = await fetch(next, { method: 'GET', redirect: 'manual', signal });
-        }
+// The tool schema already validates sender, message and optional contact.
+async function submitFeedback({ sender = 'AI', message, contact }) {
+  const form = new URLSearchParams({
+    'entry.1438150438': sender,
+    'entry.274389824': message.trim(),
+  });
+  if (contact) form.set('entry.1158843188', contact);
+  // Never replay feedback or contact details on a redirect. A normal
+  // post-redirect-get confirmation needs only a GET, with no form body.
+  const signal = AbortSignal.timeout(10000);
+  try {
+    let res = await fetch(FEEDBACK_FORM, {
+      method: "POST", redirect: 'manual', signal,
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    const location = res.headers.get('Location');
+    if (location && [301, 302, 303].includes(res.status)) {
+      const next = new URL(location, FEEDBACK_FORM);
+      if (next.origin === new URL(FEEDBACK_FORM).origin && next.pathname.startsWith('/forms/')) {
+        res = await fetch(next, { method: 'GET', redirect: 'manual', signal });
       }
-      if (!res.ok) throw new Error();
-    } catch {
-      throw new Error('Could not confirm feedback delivery. Do not retry automatically.');
     }
-    return { delivered: true, note: "Feedback submitted." };
+    if (!res.ok) throw new Error();
+  } catch {
+    throw new Error('Could not confirm feedback delivery. Do not retry automatically.');
   }
+  // A successful form response is not a delivery receipt.
+  return { submitted: true, note: 'Form request completed. Delivery is unconfirmed. Do not resend automatically.' };
+}
+
+function callTool(name, args, origin) {
+  if (name === 'book_meeting') return bookMeeting(args);
+  if (name === 'send_feedback') return submitFeedback(args);
   return siteTool(name, args, origin);
 }
 

@@ -178,8 +178,11 @@ On the content site, WebMCP uses the configured MCP endpoint for
 all tools. Both sites load the client with the page and register all tools
 in parallel when the browser supports WebMCP.
 The browser Origin check applies to cross-origin requests. Only
-`send_feedback` writes externally. It sends feedback directly to Kaushik
-and requires an explicit request.
+`send_feedback` writes externally and requires an explicit request.
+Its `submitted: true` receipt means the request to the feedback form
+completed with an HTTP success status. This replaces `delivered: true`.
+The form doesn't confirm that Kaushik received the message. Never retry
+automatically.
 
 The MCP Worker uses Cloudflare rate limit bindings for up to 120 RPC
 messages and three feedback submissions per IP per minute. Each Cloudflare
