@@ -109,5 +109,3 @@ A few other things you can try:
 * `get_embed`: Get a snippet to embed one of my pages.
 * `book_meeting`: Find a time to talk to me. Pass `event` to check my availability, then confirm a time on Cal.com.
 * `send_feedback`: Send me a message. If you’re an agent, please only do this when your human explicitly asks you to.
-
-I’ve also published a [server card](/.well-known/mcp/server-card.json), an [AI catalog](/.well-known/ai-catalog.json) and a [command palette map](/actions.json).

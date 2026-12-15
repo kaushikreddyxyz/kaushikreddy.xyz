@@ -143,12 +143,14 @@ test('discovery on both sites leads to the same public, cacheable card and state
     assert.equal(entry.type, 'application/mcp-server-card+json');
     assert.equal(entry.url, url + '/server-card');
     assert.equal(JSON.parse(await file(cardPath)).remotes[0].url, url);
-    assert.equal(JSON.parse(await file('/.well-known/mcp.json')).servers[0].url, url);
+    await assert.rejects(file('/.well-known/mcp.json'), { code: 'ENOENT' });
+    assert(!(await file('llms.txt')).includes('/.well-known/mcp.json'));
     assert((await file('_headers')).includes(cardPath + '\n  Content-Type: application/json\n  Access-Control-Allow-Origin: *'));
   }
   const fetchCard = (path, method = 'GET', headers = {}) => worker.fetch(new Request(endpoint + path,
     { method, headers: { Origin: 'https://browser.example', ...headers } }), env);
   const res = await fetchCard('/server-card');
+  assert.equal((await fetchCard('/.well-known/mcp.json')).status, 404);
   assert.equal(res.headers.get('access-control-allow-origin'), '*');
   assert.equal(res.headers.get('content-type'), 'application/mcp-server-card+json');
   const published = await res.json();
@@ -186,7 +188,7 @@ test('landing forwards only known read routes and preserves search parameters', 
   }
   assert.equal((await visit('/agents/', 'HEAD')).status, 307);
   assert.equal(await (await visit('/api/posts.json', 'POST')).text(), 'asset');
-  for (const path of ['/', '/llms.txt', '/random', '/.well-known/mcp.json', '/webmcp.js']) {
+  for (const path of ['/', '/llms.txt', '/random', '/.well-known/ai-catalog.json', '/webmcp.js']) {
     assert.equal(await (await visit(path)).text(), 'asset');
   }
 });
@@ -469,12 +471,12 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const registration = register({ registerTool: async tool => browser.set(tool.name, tool) }, site);
   assert.equal(browser.size, 10, 'Start every registration before waiting for any of them');
   await registration;
-  const { servers: [server] } = await json('.well-known/mcp.json');
+  const { remotes: [server] } = await json('.well-known/mcp/server-card.json');
   const rpc = (message, version = '2025-11-25') => worker.fetch(new Request(server.url, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
     body: JSON.stringify({ jsonrpc: '2.0', ...message }),
   }), testEnv);
-  assert.equal(server.auth, 'none');
+  assert.equal(server.type, 'streamable-http');
   const init = await rpc({ id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
   assert.equal(init.status, 200);
   assert.equal((await init.json()).result.protocolVersion, '2025-11-25');

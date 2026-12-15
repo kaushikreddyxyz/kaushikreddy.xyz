@@ -209,7 +209,6 @@ MCP host serve these public documents with wildcard CORS.
   Its entry points to the MCP host's `/server-card`.
 - `/.well-known/mcp/server-card.json` serves the same card as plain JSON
   for clients looking at the older path.
-- `/.well-known/mcp.json` retains the original site-specific directory.
 
 `mcp/server.json` is the [Registry manifest](https://modelcontextprotocol.io/registry/remote-servers).
 It supplies the server identity and version for the card and handshake.

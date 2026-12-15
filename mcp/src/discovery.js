@@ -1,10 +1,10 @@
-import { cardAlias, cardType, catalogPath, catalogType, cors, discovery, legacyPath } from '../discovery.mjs';
+import { cardAlias, cardType, catalogPath, catalogType, cors, discovery } from '../discovery.mjs';
 
 // Serve only public discovery documents with wildcard CORS. The RPC
 // endpoint keeps its separate Origin check and request limits.
 export async function discoveryResponse(request, site, endpoint) {
   const { pathname } = new URL(request.url);
-  if (!['/server-card', cardAlias, catalogPath, legacyPath].includes(pathname)) return null;
+  if (!['/server-card', cardAlias, catalogPath].includes(pathname)) return null;
   const headers = new Headers(cors);
   const { method } = request;
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers });
@@ -12,8 +12,8 @@ export async function discoveryResponse(request, site, endpoint) {
     headers.set('Allow', 'GET, HEAD, OPTIONS');
     return new Response(null, { status: 405, headers });
   }
-  const { card, catalog, legacy } = discovery(site, endpoint);
-  const body = JSON.stringify(pathname === catalogPath ? catalog : pathname === legacyPath ? legacy : card);
+  const { card, catalog } = discovery(site, endpoint);
+  const body = JSON.stringify(pathname === catalogPath ? catalog : card);
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   const tag = '"' + btoa(String.fromCharCode(...new Uint8Array(hash))) + '"';
   headers.set('ETag', tag);

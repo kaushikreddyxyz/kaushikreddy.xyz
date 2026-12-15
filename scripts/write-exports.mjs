@@ -59,7 +59,7 @@ export async function writeExports(dist, posts) {
 
 ## WebMCP and remote MCP
 
-WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadata](${site}/.well-known/mcp.json).
+WebMCP on ordinary pages and remote MCP offer the same tools.
 
 - Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint && t.name !== 'sudo'))}.
 - Use book_meeting to check my availability. Confirm the time on Cal.com.

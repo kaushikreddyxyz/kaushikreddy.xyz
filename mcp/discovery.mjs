@@ -9,7 +9,6 @@ export const cardType = 'application/mcp-server-card+json';
 export const catalogType = 'application/ai-catalog+json';
 export const cardAlias = '/.well-known/mcp/server-card.json';
 export const catalogPath = '/.well-known/ai-catalog.json';
-export const legacyPath = '/.well-known/mcp.json';
 export const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
@@ -23,7 +22,7 @@ export const cors = {
 export function preflight(request) {
   if (request.method !== 'OPTIONS') return null;
   const { pathname } = new URL(request.url);
-  if (![cardAlias, catalogPath, legacyPath].includes(pathname)) return null;
+  if (![cardAlias, catalogPath].includes(pathname)) return null;
   return new Response(null, { status: 204, headers: cors });
 }
 
@@ -42,9 +41,5 @@ export function discovery(site, endpoint = manifest.remotes[0].url) {
       url: endpoint.replace(/\/$/, '') + '/server-card',
     }],
   };
-  const legacy = { servers: [{
-    name, url: endpoint, transport: remote.type, auth: 'none', description,
-    documentation: site + '/agents/',
-  }] };
-  return { card, catalog, legacy };
+  return { card, catalog };
 }
