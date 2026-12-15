@@ -166,6 +166,12 @@ files for `list_posts`, `search`, `get_post` and `get_citation` when API routes
 are unavailable. Use `get_site_info` for email and site links, `get_random_post`
 for a random article, and `get_embed` for iframe HTML.
 
+Send the negotiated `MCP-Protocol-Version` header on each tool call. For
+`2025-06-18` and later, read successful results from `structuredContent`.
+The required `content` array stays empty to avoid duplicating long articles.
+Clients using `2025-03-26` or omitting the header receive JSON text in
+`content[0].text`. Tool errors use text for all versions.
+
 On the content site, WebMCP uses the configured MCP endpoint for
 `book_meeting` and `send_feedback`. The separate landing page uses it for
 all tools, and only loads its client if the browser supports WebMCP.

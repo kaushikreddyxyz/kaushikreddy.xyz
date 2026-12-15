@@ -84,6 +84,38 @@ test('only the advertised RPC routes accept calls, including older clients witho
   }
 });
 
+test('each protocol version returns a long article exactly once, even with interleaved clients', async t => {
+  const env = limits(20);
+  const doc = { collection: 'blog', slug: 'long', raw_url: origin + '/raw/blog/long.md' };
+  const markdown = '# Café\n' + 'Long article. '.repeat(4000);
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname === '/catalog.json') return Response.json({ posts: [doc] });
+    assert.equal(url.href, doc.raw_url);
+    return new Response(markdown);
+  });
+  const expected = { ...doc, markdown };
+  const clients = ['2025-11-25', '2025-03-26', '2025-06-18', undefined];
+  for (const protocolVersion of clients.filter(Boolean)) {
+    const init = await post(env, { ...ping, method: 'initialize', params: { protocolVersion } });
+    assert.equal((await init.json()).result.protocolVersion, protocolVersion);
+  }
+  for (const version of clients) {
+    const headers = version ? { 'MCP-Protocol-Version': version } : {};
+    for (const name of ['get_post', 'get_random_post']) {
+      const args = name === 'get_post' ? { collection: doc.collection, slug: doc.slug } : {};
+      const response = await post(env, { ...ping, method: 'tools/call', params: { name, arguments: args } }, headers);
+      const { result } = await response.json();
+      if (version === '2025-06-18' || version === '2025-11-25') {
+        assert.deepEqual(result, { content: [], structuredContent: expected });
+      } else {
+        assert.equal(result.structuredContent, undefined);
+        assert.equal(result.content.length, 1);
+        assert.deepEqual(JSON.parse(result.content[0].text), expected);
+      }
+    }
+  }
+});
+
 test('a repeated ID, ambiguous RPC message or wrong path cannot submit feedback', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'));
   const env = limits(10, 10);

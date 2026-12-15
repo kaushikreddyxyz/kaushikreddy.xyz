@@ -109,10 +109,11 @@ async function handleRpc(msg, origin, version) {
   try {
     validate(tool, args);
     const out = await callTool(tool.name, args, origin);
-    return rpcResult(id, {
-      content: [{ type: 'text', text: JSON.stringify(out, null, 2) }],
-      ...(version && version !== '2025-03-26' ? { structuredContent: out } : {}),
-    });
+    // Stateless HTTP clients echo the negotiated version on each call.
+    // Keep the required content array without sending the entire post twice.
+    if (version && version !== '2025-03-26')
+      return rpcResult(id, { content: [], structuredContent: out });
+    return rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(out) }] });
   } catch (error) {
     return rpcResult(id, {
       content: [{ type: 'text', text: 'Error: ' + error.message }], isError: true,
