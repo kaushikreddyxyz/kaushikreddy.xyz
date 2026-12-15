@@ -5,6 +5,7 @@
 //   public/search/index.json (dev-server copy; gitignored)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { parseFragment } from "parse5";
 import { embed, parseModelBin } from "../src/lib/m2v.js";
 import { writeExports } from "./write-exports.mjs";
 
@@ -13,21 +14,31 @@ const MAX_CHUNK = 1600; // chars of text per embedded chunk
 
 const { posts } = JSON.parse(await readFile(join(DIST, "catalog.json"), "utf8"));
 
-const strip = (html) =>
-  html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<annotation[\s\S]*?<\/annotation>/gi, " ")
-    .replace(/<a\b[^>]*\sdata-footnote-backref(?=[\s=>])[^>]*>[\s\S]*?<\/a>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/\s+/g, " ")
-    .trim();
+// KaTeX renders each expression twice (MathML and HTML). Index the original
+// TeX annotation instead, leaving both representations intact in the page.
+function findTex(node) {
+  if (node.tagName === "annotation" &&
+      node.attrs.some(a => a.name === "encoding" && a.value === "application/x-tex")) {
+    return node.childNodes.map(child => child.value).join("").trim();
+  }
+  for (const child of node.childNodes ?? []) {
+    const tex = findTex(child);
+    if (tex) return tex;
+  }
+}
+
+function searchText(node) {
+  if (node.nodeName === "#text") return node.value;
+  if (["script", "style", "annotation"].includes(node.tagName) ||
+      node.attrs?.some(a => a.name === "data-footnote-backref")) return "";
+  if (node.attrs?.some(a => a.name === "class" && a.value.split(/\s+/).includes("katex"))) {
+    const tex = findTex(node);
+    if (tex) return "$" + tex + "$";
+  }
+  return (node.childNodes ?? []).map(searchText).join(" ");
+}
+
+const strip = html => searchText(parseFragment(html)).replace(/\s+/g, " ").trim();
 
 function contentRegion(html) {
   // The searchable region of each page type, in priority order.

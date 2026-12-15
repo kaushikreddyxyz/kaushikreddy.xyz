@@ -65,6 +65,7 @@ before(async () => {
   await writeFile(join(root, 'src/content/blog/voyage.md'), [
     '---', 'title: "Voyage & currents [revisited]"', 'pubDate: 2026-02-01',
     'tags: ["Tide-Pools", "Demo"]', '---', '## Field notes', 'Coastal survey.[^1]',
+    '', 'Depth $\\ell$ metres.', '', '$$', 'a < b + \\alpha', '$$',
     '', '[^1]: ' + 'An observation. '.repeat(120) + ' Bathymetry',
   ].join('\n'));
   const dir = join(root, 'src/content/notes/nested');
@@ -214,6 +215,18 @@ test('both guides use working live examples and new tags propagate without confi
     const data = await get(path);
     assert((data.posts ?? data.results).some(doc => doc.collection === 'pages'), path);
   }
+});
+
+test('index inline and display math as TeX once, preserving the accessible HTML', async () => {
+  const html = await read('blog/voyage/index.html');
+  assert.match(html, /class="katex-mathml"/);
+  assert.match(html, /class="katex-html"/);
+  const { entries } = await json('search/index.json');
+  const entry = entries.find(e => e.u === '/blog/voyage/#field-notes');
+  assert.equal(entry.o, 'Coastal survey. 1 Depth $\\ell$ metres. $a < b + \\alpha$');
+  const { results } = await get('/api/search.json?mode=exact&q=' + encodeURIComponent('a < b + \\alpha'));
+  assert.equal(results.length, 1);
+  assert.equal(results[0].snippet, entry.o);
 });
 
 test('rank phrases, tags and long footnotes, returning match-centered snippets and working fragments', async () => {
