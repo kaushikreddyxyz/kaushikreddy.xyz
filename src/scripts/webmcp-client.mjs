@@ -30,7 +30,7 @@ async function remoteCall(endpoint, name, args, signal) {
 }
 
 export async function registerTools(context, endpoint, localCall) {
-  for (const tool of MCP_TOOLS) {
+  await Promise.all(MCP_TOOLS.map(async tool => {
     const { readOnlyHint, openWorldHint } = tool.annotations;
     try {
       await context.registerTool({
@@ -49,5 +49,5 @@ export async function registerTools(context, endpoint, localCall) {
     } catch (error) {
       console.warn('Could not register WebMCP tool', tool.name, error);
     }
-  }
+  }));
 }

@@ -174,7 +174,8 @@ Clients using `2025-03-26` or omitting the header receive JSON text in
 
 On the content site, WebMCP uses the configured MCP endpoint for
 `book_meeting` and `send_feedback`. The separate landing page uses it for
-all tools, and only loads its client if the browser supports WebMCP.
+all tools. Both sites load the client with the page and register all tools
+in parallel when the browser supports WebMCP.
 The browser Origin check applies to cross-origin requests. Only
 `send_feedback` writes externally. It sends feedback directly to Kaushik
 and requires an explicit request.

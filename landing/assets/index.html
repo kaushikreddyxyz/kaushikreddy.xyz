@@ -6,10 +6,10 @@
 <link rel="alternate" type="text/plain" href="/llms.txt" title="Site guide">
 <link rel="help" href="/agents/" title="AI Agent Guide">
 <script type="module">
+import { register } from "/webmcp.js";
 const context = document.modelContext ?? navigator.modelContext;
 if (typeof context?.registerTool === "function") {
-  const { register } = await import('/webmcp.js');
-  await register(context);
+  void register(context);
 }
 </script>
 <title>Home - Kaushik Reddy</title>

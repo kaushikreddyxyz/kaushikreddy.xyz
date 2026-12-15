@@ -465,7 +465,10 @@ test('an oversized field fails before matching and cannot silently truncate resu
 
 test('browser and remote reads agree with HTTP, including legacy MCP text responses', async t => {
   const browser = new Map();
-  await register({ registerTool: tool => browser.set(tool.name, tool) }, site);
+  // A client may enumerate tools just once when the DOM is ready.
+  const registration = register({ registerTool: async tool => browser.set(tool.name, tool) }, site);
+  assert.equal(browser.size, 10, 'Start every registration before waiting for any of them');
+  await registration;
   const { servers: [server] } = await json('.well-known/mcp.json');
   const rpc = (message, version = '2025-11-25') => worker.fetch(new Request(server.url, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
