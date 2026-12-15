@@ -1,102 +1,36 @@
 ---
-import Base from "../layouts/Base.astro";
-import { menuPages } from "../lib/embed-pages";
-import { MCP_URL } from "../lib/site-actions.mjs";
-import { MCP_TOOLS } from "../lib/agent-tools.mjs";
-import { describe, publishedEntries } from "../lib/catalog";
-import { agentExamples } from "../lib/agent-examples.mjs";
-import { render } from "astro:content";
+import { getEntry, render } from "astro:content";
+import Post from "../layouts/Post.astro";
+import { countWords } from "../lib/format";
 
-const entries = await publishedEntries();
-const posts = entries.map(entry => describe(entry, Astro.site!.origin));
-const { example, query, links } = agentExamples(posts);
-const entry = entries[posts.indexOf(example)];
-const section = (await render(entry)).headings.find(h => h.depth === 2 && h.slug !== "footnote-label");
-const path = (url: string) => new URL(url).pathname;
-const page = menuPages.agents;
-const name = "kaushik";
-const http = { type: "http", url: MCP_URL };
-const cursor = { url: MCP_URL };
-const clients = [
-  { label: "Claude Code", file: ".mcp.json", config: { mcpServers: { [name]: http } } },
-  { label: "Cursor", file: ".cursor/mcp.json", config: { mcpServers: { [name]: cursor } },
-    link: `cursor://anysphere.cursor-deeplink/mcp/install?name=${name}&config=${encodeURIComponent(btoa(JSON.stringify(cursor)))}` },
-  { label: "VS Code", file: ".vscode/mcp.json", config: { servers: { [name]: http } },
-    link: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name, ...http }))}` },
-];
+const guide = await getEntry("pages", "agents");
+if (!guide || guide.data.draft || !guide.data.pubDate) throw new Error("Missing published AI agent guide");
+const { Content, headings } = await render(guide);
 ---
-<Base title={page.title + " — Kaushik Reddy"} description={page.description}>
-  <article class="page agent-guide">
-    <header class="page-header"><h1>{page.title}</h1></header>
-    <div class="post-content page-content">
-      <p>Start with the <a href="/catalog.json">complete catalog</a> or download
-        <a href="/llms-full.txt">all published Markdown</a>. You can browse, search, read and cite with
-        ordinary GET requests. No JavaScript, account or connector is required.</p>
 
-      <h2>Browse and search</h2>
-      <ul>{links.map(([, q]) => <li><a href={q}><code>{q}</code></a></li>)}</ul>
-      <p>Filter by <code>collection</code> (blog, notes, research or pages) and
-        <code>tag</code>. Set <code>limit</code> from 1 to 100. Sort by
-        <code>newest</code>, <code>oldest</code> or <code>title</code>.
-        Listings default to newest first and include all entries.</p>
-      <p>Search covers titles, authors, descriptions, tags and full sections.
-        A query alone returns up to eight keyword matches ranked by relevance.
-        Use <code>mode=exact</code> for a phrase or <code>mode=semantic</code> for related concepts.
-        For an RE2 pattern, use <code>regex=true</code> with up to 128 characters,
-        without surrounding slashes. Lookaround and backreferences are unsupported.
-        Use <code>case_sensitive=true</code> or <code>whole_word=true</code> with
-        literal phrases or patterns. Omit these flags for related concepts.
-        Link to <code>url</code> for the matching section or <code>canonical_url</code>
-        for the article. Keep the full <code>slug</code>, including any slashes.</p>
-      {section && <p>Example section link for
-        <a href={path(example.url) + "#" + section.slug}>{section.text}</a>.</p>}
+<Post
+  title={guide.data.title}
+  description={guide.data.description}
+  pubDate={guide.data.pubDate}
+  updatedDate={guide.data.updated}
+  wordCount={countWords(guide.body)}
+  headings={headings}
+  backHref="/"
+  backLabel="Home"
+  standalone
+>
+  <Content />
+</Post>
 
-      <h2>Read and cite</h2>
-      <p>Request a published page with <code>Accept: text/markdown</code> or follow
-        <code>raw_url</code> directly. Use <code>citation_url</code> for BibTeX and
-        <code>pdf_url</code> for a PDF when available.</p>
-      <ul>
-        <li><a href={path(example.url)}>{example.title}</a>{example.pdf_url && <> · <a href={example.pdf_url}>PDF</a></>}</li>
-        <li>Markdown · <a href={path(example.raw_url)}><code>{path(example.raw_url)}</code></a></li>
-        <li>BibTeX · <a href={path(example.citation_url)} download><code>{path(example.citation_url)}</code></a></li>
-      </ul>
-      <p>Listings and search results include <code>code_url</code> for research code
-        when available and <code>mirrors</code> for other versions of the work.
-        Each mirror has a <code>kind</code> and a <code>url</code>.</p>
-      <p>For offline use, download the <a href="/llms.txt">annotated directory</a>,
-        <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>
-        or <a href="/sitemap.xml">sitemap</a>.</p>
-
-      <h2 id="mcp">Connect via MCP</h2>
-      <p><a href={MCP_URL}>{MCP_URL}</a><span data-copy={MCP_URL} data-copy-label="MCP URL"></span>
-        · Streamable HTTP · No sign-in required</p>
-      <details>
-        <summary>Set up Claude, Cursor or VS Code</summary>
-        <p>In Claude, add a custom connector and paste the URL above.
-          For an editor, open a setup link or merge the entry below into your configuration file.</p>
-        {clients.map(({ label, file, config, link }) => (
-          <section>
-            <h3>{label}</h3>
-            <p><code>{file}</code>{link && <> · <a href={link} data-astro-prefetch="false">Open in {label}</a></>}
-              <span data-copy={JSON.stringify(config, null, 2)} data-copy-label={label + " configuration"}></span>
-            </p>
-            <pre>{JSON.stringify(config, null, 2)}</pre>
-          </section>
-        ))}
-      </details>
-      <p>WebMCP browsers can discover the same tools directly on this site.
-        See the <a href={MCP_URL.replace(/\/$/, "") + "/server-card"}>server card</a>,
-        <a href="/.well-known/ai-catalog.json">AI catalog</a> and
-        <a href="/actions.json">command palette map</a>.</p>
-      <p>Call <code>search</code> with <code>{JSON.stringify({query})}</code>,
-        then pass a result’s <code>collection</code> and <code>slug</code> to <code>get_post</code>.</p>
-      <ul>{MCP_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
-    </div>
-  </article>
-</Base>
 <style>
-  .agent-guide { overflow-wrap: anywhere; }
-  .agent-guide code { white-space: normal; overflow-wrap: anywhere; }
-  .agent-guide summary { cursor: pointer; color: var(--accent); }
-  .agent-guide pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  :global(.agent-guide .post-meta) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.9rem;
+  }
+  :global(.agent-guide .article-exports) { margin-inline-start: 0; }
+  :global(.agent-guide .post-content summary) { cursor: pointer; color: var(--accent); }
+  :global(.agent-guide .post-content details) { margin: 1em 0; }
+  :global(.agent-guide .post-content :is(pre, code)) { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

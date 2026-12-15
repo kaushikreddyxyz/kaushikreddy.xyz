@@ -129,8 +129,13 @@ already being served, set `SEARCH_TEST_URL` to its local origin. Set
 ## Agent interfaces
 
 Start at `/agents/` or use the palette command `/agents` (alias `/mcp`).
-On the site Worker, GET and HEAD requests for articles, the homepage and
-`/now/` default to HTML. Send `Accept: text/markdown` to request Markdown
+Edit the guide in `src/content/pages/agents.md`. It uses the article layout
+and is available to agents as collection `pages`, slug `agents`. Standalone
+pages stay out of the writing feed and follow posts in date-sorted listings.
+The footer link is marked `data-nosnippet` to exclude its text from Google snippets.
+
+On the site Worker, GET and HEAD requests for articles, the homepage,
+`/now/` and `/agents/` default to HTML. Send `Accept: text/markdown` to request Markdown
 at the same URL. HTML wins ties with an explicit `text/html`.
 HTML responses advertise the raw URL via a `Link` header, and both formats
 send `Vary: Accept`. Run `npm run preview` to try both formats locally.
@@ -157,8 +162,7 @@ WebMCP and remote MCP expose the same ten tools from `src/lib/agent-tools.mjs`.
 Remote MCP uses Streamable HTTP without credentials. WebMCP can use static
 files for `list_posts`, `search`, `get_post` and `get_citation` when API routes
 are unavailable. Use `get_site_info` for email and site links, `get_random_post`
-for a random article, and `get_embed` for iframe HTML. The `sudo` joke grants
-no privileges and sends no report.
+for a random article, and `get_embed` for iframe HTML.
 
 WebMCP uses the configured MCP endpoint for `book_meeting` and `send_feedback`.
 The browser Origin check applies to cross-origin requests. Only
@@ -177,7 +181,7 @@ limits in this Cloudflare account.
 
 The Streamable HTTP endpoint is `https://mcp.kaushikreddy.xyz`. Use that
 URL directly, without adding a path. `/agents/#mcp` has a copy button,
-client settings and optional setup links. `/llms.txt` advertises the URL
+and copyable client settings. `/llms.txt` advertises the URL
 near the top. A client decides whether to offer or enable a connection.
 
 The [MCP Server Card extension](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
@@ -239,7 +243,8 @@ there are no slots, or null if Cal.com is unavailable. A person must confirm
 on Cal.com. No calendar credentials or booking writes are involved.
 
 The normal `npm run build` (including the CI build) regenerates these assets
-and the examples in both guides from published Markdown. New tags need no
+from published Markdown. The guide uses permanent pages as examples.
+The short index links a current tag when available. New tags need no
 registration. A content edit only requires the site build and deployment.
 Redeploy the separate MCP Worker when its code, shared tools or origin change.
 Use `draft: true` to keep an article out of the site and public exports.
@@ -259,7 +264,9 @@ to test the full build, including Cloudflare response headers. A static file
 server alone cannot serve filtered HTTP queries.
 
 For an independent retest, use a separate checkout. Run the following from
-its root, with the last command in a second terminal. Both discovery and content links will stay local.
+its root, with the last command in a second terminal. Discovery and WebMCP
+use the local endpoints. The guide’s copyable client settings always show
+the public URL from the registry manifest. Use the local endpoint for tests.
 
 ```sh
 SITE=http://127.0.0.1:8787 PUBLIC_MCP_URL=http://127.0.0.1:8788 npm run build

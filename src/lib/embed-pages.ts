@@ -9,10 +9,9 @@ export interface EmbedPage {
 }
 
 export const menuPages = {
-  blog: { path: "/blog/", title: "Blog", description: "Essays on AI safety, mechanistic interpretability, and deep learning." },
+  blog: { path: "/blog/", title: "Blog", description: "Essays and posts by Kaushik Reddy." },
   notes: { path: "/notes/", title: "Notes", description: "Short, informal notes — half-formed thoughts and working observations." },
   research: { path: "/research/", title: "Research", description: "Papers, preprints, and research write-ups." },
-  agents: { path: "/agents/", title: "For AI agents", description: "Browse, search, read and cite this site over HTTP, WebMCP or MCP." },
   search: { path: "/search/", title: "Search", description: "Search everything on this site." },
   tags: { path: "/tags/", title: "Tags", description: "Everything, by topic." },
 } satisfies Record<string, EmbedPage>;
@@ -30,7 +29,8 @@ export async function getEmbedPages(): Promise<EmbedPage[]> {
       path: new URL(doc.url).pathname,
       title: doc.title,
       description: doc.description || `${doc.title} by Kaushik Reddy.`,
-      ...(entry.collection === "pages" ? {} : { collection: entry.collection, date: entry.data.pubDate }),
+      date: entry.data.pubDate,
+      ...(entry.collection === "pages" ? {} : { collection: entry.collection }),
     });
     for (const tag of doc.tags) tags.add(tag);
   }

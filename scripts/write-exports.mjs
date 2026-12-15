@@ -47,13 +47,13 @@ export async function writeExports(dist, posts) {
   const { links } = agentExamples(posts);
   let guide = `# Kaushik Reddy
 
-> AI safety research, essays and notes.
+> Writing and notes by Kaushik Reddy.
 
 [Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication. [Server card](${MCP_URL.replace(/\/$/, '')}/server-card)
 
 ## Read over HTTP
 
-- [Agent guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
+- [AI Agent Guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
 - ${links.map(([label, path]) => `[${label}](${site}${path})`).join(' · ')}
 - [Full corpus](${site}/llms-full.txt), [RSS](${site}/rss.xml), [sitemap](${site}/sitemap.xml), [actions](${site}/actions.json)
 
@@ -63,7 +63,6 @@ WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadat
 
 - Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint))}.
 - book_meeting checks availability. A person confirms bookings on Cal.com.
-- sudo is a joke. It grants no privileges and reports nothing.
 - send_feedback sends a message directly to Kaushik. Use it only on explicit request.
 `;
   const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
@@ -80,7 +79,7 @@ WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadat
   const items = [];
   for (const doc of sorted) {
     corpus += `\n\n===== ${doc.url} =====\n\n${await read(doc.raw_url)}`;
-    if (!doc.date) continue;
+    if (doc.collection === 'pages' || !doc.date) continue;
     if (doc.pdf_url && new URL(doc.pdf_url).origin === site) {
       const pdf = await readFile(join(dist, decodeURIComponent(new URL(doc.pdf_url).pathname)));
       if (pdf.toString('ascii', 0, 5) !== '%PDF-') throw new Error('Invalid PDF: ' + doc.pdf_url);

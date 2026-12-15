@@ -18,16 +18,16 @@ interface Props {
 }
 
 const {
-  title, description = "AI safety researcher working on mechanistic interpretability.",
+  title, description = "Writing and notes by Kaushik Reddy.",
   published, updated, shareable = true,
 } = Astro.props;
 const path = Astro.url.pathname;
 const pagePath = path.replace(/\/$/, "");
 const publicOrigin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
 const pageURL = new URL(pagePath + "/", publicOrigin);
-const previewTitle = title.replace(/ — Kaushik Reddy$/, "");
+const previewTitle = title.replace(/(?: —|:) Kaushik Reddy$/, "");
 const image = new URL(published ? `/social${pagePath}.png` : "/portrait.webp", publicOrigin);
-const imageAlt = published ? `${previewTitle} — Kaushik Reddy` : "Portrait of Kaushik Reddy";
+const imageAlt = published ? title : "Portrait of Kaushik Reddy";
 const sections = ["Notes", "Blog", "Research"];
 const socialLinks = (await getEntry("pages", "home"))?.data.social ?? [];
 const doc = (await catalog(publicOrigin)).find(d => d.url === pageURL.href);
@@ -91,7 +91,7 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
     <link rel="ai-catalog" type="application/ai-catalog+json" href="/.well-known/ai-catalog.json" />
     <link rel="mcp-server" href={MCP_URL} />
     <meta name="mcp-server" content={MCP_URL} />
-    <link rel="help" href="/agents/" title="For AI agents" />
+    <link rel="help" href="/agents/" title="AI Agent Guide" />
     <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Kaushik Reddy" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="Site guide" />
@@ -130,7 +130,7 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
       </main>
     </div>
     <footer class="site-footer">
-      <p><a href="/agents/">For AI agents</a></p>
+      <p><span data-nosnippet><a href="/agents/">AI Agent Guide</a></span></p>
       {socialLinks.length > 0 && (
         <nav aria-label="Social links">
           <SocialIcons links={socialLinks} />

@@ -1,7 +1,7 @@
-// Both guides use live examples, even with no articles or no tags.
+// Use a permanent example in llms.txt and link a real tag only when available.
 export function agentExamples(posts) {
   const ordered = [...posts].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-  const example = ordered[0];
+  const example = posts.find(p => p.collection === 'pages' && p.slug === 'now') ?? ordered[0];
   const tag = ordered.flatMap(post => post.tags).find(t => t.trim() && t.length <= 512);
   const query = Array.from(example.title.trim() || example.authors[0]).slice(0, 64).join('').trim();
   const list = '/api/posts.json';

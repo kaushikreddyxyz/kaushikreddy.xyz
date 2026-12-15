@@ -8,9 +8,9 @@ import { formatDate } from "../../lib/format";
 export const prerender = true;
 
 export async function getStaticPaths() {
-  return (await getEmbedPages()).flatMap(page => page.collection && page.date ? [{
+  return (await getEmbedPages()).flatMap(page => page.date ? [{
     params: { slug: decodeURIComponent(page.path.slice(1, -1)) },
-    props: { title: page.title, byline: `Kaushik Reddy · ${menuPages[page.collection].title}`, date: formatDate(page.date) },
+    props: { title: page.title, byline: page.collection ? `Kaushik Reddy · ${menuPages[page.collection].title}` : 'Kaushik Reddy', date: formatDate(page.date) },
   }] : []);
 }
 

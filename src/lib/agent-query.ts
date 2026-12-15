@@ -23,6 +23,8 @@ async function semanticModel(load: Load): Promise<Model> {
 function compare(a: DocumentInfo, b: DocumentInfo, sort: string) {
   if (sort === 'relevance') return 0;
   if (sort === 'title') return a.title.localeCompare(b.title);
+  // A dated standalone guide should never displace the newest writing.
+  if ((a.collection === 'pages') !== (b.collection === 'pages')) return a.collection === 'pages' ? 1 : -1;
   if (!a.date || !b.date) return Number(!!b.date) - Number(!!a.date);
   return (sort === 'oldest' ? 1 : -1) * a.date.localeCompare(b.date);
 }

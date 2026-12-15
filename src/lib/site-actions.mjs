@@ -18,7 +18,7 @@ export const SITE_ACTIONS = [
   { command: "/email", tool: "get_site_info", description: "Copy my email address", payload: CONTACT_EMAIL },
   { command: "/latest", tool: "list_posts", description: "Open the newest post" },
   { command: "/random", tool: "get_random_post", description: "Open a random post" },
-  { command: "/agents", aliases: ["/mcp"], tool: "get_site_info", description: "For AI agents · HTTP, WebMCP and MCP", url: "/agents/" },
+  { command: "/agents", aliases: ["/mcp"], tool: "get_site_info", description: "AI Agent Guide: HTTP, WebMCP and MCP", url: "/agents/" },
   { command: "/url", tool: "get_post", description: "Copy URL for this page" },
   { command: "/md", tool: "get_post", description: "Open this page as Markdown (new tab)" },
   { command: "/rss", tool: null, description: "Open the RSS feed (new tab)", url: "/rss.xml", newTab: true },

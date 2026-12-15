@@ -64,6 +64,7 @@ before(async () => {
     await rm(folder, { recursive: true, force: true });
     await mkdir(folder);
   }
+  await cp('src/content/pages/agents.md', join(root, 'src/content/pages/agents.md'));
   for (const page of ['home', 'now']) {
     await writeFile(join(root, 'src/content/pages', page + '.md'),
       `---\ntitle: Test ${page}\n---\nA new ${page} page.`);
@@ -241,8 +242,18 @@ test('both guides use working live examples and new tags propagate without confi
   // Text-only fetchers may discard href attributes.
   const text = html.replace(/<[^>]*>/g, '');
   assert(text.includes('Accept: text/markdown'));
-  assert(text.includes('/raw/blog/voyage.md'));
-  assert(text.includes('/blog/voyage/citation.bib'));
+  assert(html.includes('/raw/pages/now.md'));
+  assert(html.includes('/now/citation.bib'));
+  assert.doesNotMatch(text, /[—·]|Easter egg|localhost|127\.0\.0\.1|tide-pools|voyage/i);
+  assert((await read('index.html')).includes('data-nosnippet'));
+  assert(html.includes('/social/agents.png'));
+  assert(html.includes('/agents/citation.bib'));
+  const md = await read('raw/pages/agents.md');
+  assert(md.startsWith('---\ntitle: "AI Agent Guide"'));
+  assert(md.includes(site + '/raw/pages/now.md'));
+  assert(!md.includes('Easter egg'));
+  assert(!(await read('rss.xml')).includes('/agents/</link>'));
+  assert.equal((await get('/api/posts.json?limit=1')).posts[0].slug, 'voyage');
   const paths = [];
   function collect(node) {
     const href = node.attrs?.find(a => a.name === 'href')?.value;
@@ -259,13 +270,13 @@ test('both guides use working live examples and new tags propagate without confi
   assert.equal(robots.split('\n')[0], '# AI crawlers and retrieval systems are all welcome here :)');
   assert(robots.includes('ai-train=yes'));
   const urls = [...guide.matchAll(/\]\((https?:\/\/[^)]+\/api\/[^)]+)\)/g)].map(m => m[1]);
-  assert.deepEqual(urls, paths.map(path => site + path));
-  assert(paths.some(path => path.includes('tag=tide-pools')));
+  assert(urls.some(path => path.includes('tag=tide-pools')));
+  assert(paths.length >= 4);
   assert(paths.some(path => path.includes('mode=exact')));
-  for (const path of paths) {
+  for (const path of [...paths, ...urls]) {
     const data = await get(path);
     const docs = data.posts ?? data.results;
-    assert(docs.some(doc => doc.slug === 'voyage'), path);
+    assert(docs.length > 0, path);
     assert(docs.every(doc => !Object.hasOwn(doc, 'sample')), path);
   }
   assert((await read('sitemap.xml')).includes(site + '/tags/tide-pools/'));
@@ -460,6 +471,12 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert((await call('book_meeting', { event: '15min', days: 8 })).result.isError);
   assert.deepEqual((await call('get_site_info')).result.structuredContent,
     { email: CONTACT_EMAIL, url: site + '/', agents_url: site + '/agents/' });
+  const guide = { collection: 'pages', slug: 'agents' };
+  for (const [name, field, file] of [['get_post', 'markdown', 'raw/pages/agents.md'], ['get_citation', 'bibtex', 'agents/citation.bib']]) {
+    const remote = (await call(name, guide)).result.structuredContent;
+    assert.deepEqual(await browser.get(name).execute(guide), remote);
+    assert.equal(remote[field], await read(file));
+  }
   const random = (await call('get_random_post')).result.structuredContent;
   assert.notEqual(random.collection, 'pages');
   assert.equal(random.markdown, await assets(random.raw_url).then(r => r.text()));
@@ -576,4 +593,35 @@ test('a second build drops the final post in a collection and its last tags', as
     await assert.rejects(read(path), { code: 'ENOENT' });
   }
   assert.deepEqual((await get('/api/search.json?q=Bathymetry')).results, []);
+});
+
+test('permanent guide and discovery still work after replacing all writing', async () => {
+  for (const collection of ['notes', 'research']) {
+    const path = join(root, 'src/content', collection);
+    await rm(path, { recursive: true });
+    await mkdir(path);
+  }
+  build();
+  const { posts } = await get('/api/posts.json');
+  assert.deepEqual(posts.map(doc => doc.slug).sort(), ['agents', 'home', 'now']);
+  assert(!(await read('rss.xml')).includes('<item>'));
+  assert(!(await read('llms.txt')).includes('tag='));
+  const md = await read('raw/pages/agents.md');
+  assert(!md.includes('nestedprobe'));
+  assert(!md.includes('byline-fixture'));
+  assert((await get('/api/search.json?q=WebMCP&mode=exact')).results.some(hit =>
+    hit.url === site + '/agents/#mcp'));
+  const home = await read('index.html');
+  assert.match(home, /<span data-nosnippet[^>]*><a href="\/agents\/">AI Agent Guide<\/a><\/span>/);
+  for (const match of md.matchAll(/\]\(<(https?:\/\/[^>]+)>\)/g)) {
+    const link = new URL(match[1]);
+    if (link.origin !== site) continue;
+    if (link.pathname.startsWith('/api/')) {
+      const result = await get(link.href);
+      assert((result.results || result.posts).length, link.href);
+    } else {
+      const asset = link.pathname.endsWith('/') ? link.pathname + 'index.html' : link.pathname;
+      assert((await read(asset)).length, link.href);
+    }
+  }
 });

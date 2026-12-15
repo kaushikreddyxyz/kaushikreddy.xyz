@@ -6,7 +6,7 @@ const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'
   description: 'Section containing the document. Use pages for the homepage and Now.' };
 const slug = { type: 'string', description: 'Use the full slug from list_posts or search, including nested paths. For the Now page use now.' };
 const filters = {
-  collection, tag: { type: 'string', description: 'An exact tag from list_posts, such as mech-interp.' },
+  collection, tag: { type: 'string', description: 'An exact tag returned by list_posts.' },
   limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Maximum results. Use 1 with newest to find the latest item.' },
 };
 const order = ['newest', 'oldest', 'title'];
@@ -19,7 +19,7 @@ export const MCP_TOOLS = [
     ...filters, sort: { type: 'string', enum: order },
   }),
   tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {
-    ...filters, query: { type: 'string', maxLength: 300, description: 'Search section text, headings, authors or tags. For example, causal tracing.' },
+    ...filters, query: { type: 'string', maxLength: 300, description: 'Search section text, headings, authors or tags. For example, Now.' },
     mode: { type: 'string', enum: ['keyword', 'exact', 'semantic'], description: 'Keyword ranking, literal phrase, or related concepts. Semantic mode cannot use pattern flags.' },
     case_sensitive: { type: 'boolean', description: 'Match capitalization.' },
     whole_word: { type: 'boolean', description: 'Match complete words only.' },
@@ -33,7 +33,7 @@ export const MCP_TOOLS = [
   tool('get_embed', 'Get the canonical URL and a copyable iframe snippet for embedding a page. For article text use get_post.', {
     url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
   }, ['url']),
-  tool('sudo', 'Request elevated privileges. A harmless Easter egg.', {}),
+  tool('sudo', 'Request elevated privileges.', {}),
   tool('book_meeting', 'Get scheduling links or specify an event to check openings. Nothing is reserved. A person confirms the meeting on Cal.com.', {
     event: { type: 'string', enum: CAL_EVENTS, description: 'Required for live availability. Omit all arguments for links only.' },
     start: { type: 'string', description: 'First local date (YYYY-MM-DD), default today.' },

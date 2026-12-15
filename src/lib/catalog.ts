@@ -10,7 +10,7 @@ export async function publishedEntries() {
     ...collections.map(c => getCollection(c, ({ data }) => !data.draft)),
   ] as const);
   // Only standalone entries with an actual page wrapper are public.
-  const standalone = ['home', 'now'].map(slug => {
+  const standalone = ['home', 'now', 'agents'].map(slug => {
     const page = pages.find(p => p.id.replace(/\.mdx?$/, '') === slug);
     if (!page) throw new Error(`Missing or unpublished required page: ${slug}`);
     return page;
@@ -50,7 +50,7 @@ export function describe(entry: PublishedEntry, origin: string) {
     !!article.pdf?.startsWith('/') && new URL(article.pdf, origin).pathname.startsWith(path);
   return {
     collection, slug, title: data.title, description: data.description ?? '',
-    authors, date: article?.pubDate.toISOString().slice(0, 10) ?? null,
+    authors, date: data.pubDate?.toISOString().slice(0, 10) ?? null,
     updated: updated?.toISOString().slice(0, 10) ?? null, tags, scholarly,
     url, raw_url: new URL(rawPath, origin).href,
     citation_url: url + 'citation.bib', pdf_url: pdf ? new URL(pdf, origin).href : null,
