@@ -131,11 +131,6 @@ export interface SearchMessage {
   text: string;
 }
 
-export const INVALID_REGEX: SearchMessage = {
-  kind: 'error',
-  text: 'Invalid regular expression. Edit the pattern or turn off Regex.',
-};
-
 export function setSearchMessage(element: HTMLElement, message: SearchMessage | null): void {
   const text = message?.text ?? '';
   const label = element.querySelector<HTMLSpanElement>('.ui-text')!;

@@ -59,19 +59,21 @@ export function patternText(entry: Entry): string {
   return entry.o + (entry.p ?? '');
 }
 
-export function patternHits(entries: Entry[], pattern: RegExp) {
-  return entries.map((entry) => {
-    const matches = patternText(entry).matchAll(pattern);
+export function patternHits(texts: string[], pattern: RegExp) {
+  return texts.map((text, position) => {
+    // Count all matches, but transfer only the offsets needed for previews.
+    const spans: { i: number; len: number }[] = [];
     let count = 0;
-    while (!matches.next().done) count++;
-    return { entry, count };
+    for (const m of text.matchAll(pattern)) {
+      if (count++ < 128) spans.push({ i: m.index!, len: m[0].length });
+    }
+    return { position, count, spans };
   }).filter((hit) => hit.count > 0)
     .sort((a, b) => b.count - a.count);
 }
 
-export function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
-  const hits = findMatches(o, regexes);
-  const out: string[] = [];
+export function excerptWindows(o: string, hits: { i: number; len: number }[], max: number) {
+  const out: { a: number; b: number }[] = [];
   let last = -1;
   for (const h of hits) {
     if (h.i < last) continue;
@@ -79,11 +81,16 @@ export function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
     let b = Math.min(o.length, h.i + h.len + 90);
     while (a > 0 && !/\s/.test(o[a])) a--;
     while (b < o.length && !/\s/.test(o[b])) b++;
-    out.push((a > 0 ? '… ' : '') + o.slice(a, b).trim() + (b < o.length ? ' …' : ''));
+    out.push({ a, b });
     last = b;
     if (out.length === max) break;
   }
   return out;
+}
+
+export function excerptsOf(o: string, regexes: RegExp[], max = 3): string[] {
+  return excerptWindows(o, findMatches(o, regexes), max)
+    .map(({ a, b }) => (a > 0 ? '… ' : '') + o.slice(a, b).trim() + (b < o.length ? ' …' : ''));
 }
 
 export function termRegexes(qTerms: string[]): RegExp[] {
