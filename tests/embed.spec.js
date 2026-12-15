@@ -98,6 +98,16 @@ test.describe('embeds without JavaScript', () => {
   });
 });
 
+test('a section embed links to the original heading and omits tracking parameters', async ({ page, request, baseURL }) => {
+  await page.goto(post);
+  const url = await page.locator('meta[property="og:url"]').getAttribute('content');
+  const response = await request.get('/oembed', { params: { url: url + '?ref=reader#some-text' } });
+  const card = await response.json();
+  await page.setContent(card.html.replace(new URL(url).origin, new URL(baseURL).origin));
+  const link = page.frameLocator('iframe').getByRole('link', { name: card.title });
+  await expect(link).toHaveJSProperty('href', new URL(post + '#some-text', baseURL).href);
+});
+
 test('oEmbed rejects unsupported formats, unrelated sites and unpublished paths', async ({ page, request }) => {
   await page.goto(post);
   const url = await page.locator('head meta[property="og:url"]').getAttribute('content');

@@ -25,6 +25,7 @@ export function iframeHTML(pageURL: URL, title: string, width = EMBED_WIDTH, hei
   const prefix = wordpress ? '/embed/' + WORDPRESS_CARD_SEGMENT : '/embed';
   const src = new URL(prefix + path, pageURL);
   if (wordpress && square) src.searchParams.set('shape', 'square');
+  if (!wordpress) src.hash = pageURL.hash;
   const style = square ? 'max-width:100%;height:auto;aspect-ratio:1;border:0' : 'max-width:100%;border:0';
   const label = escapeAttribute(title);
   const frame = `<iframe src="${escapeAttribute(src.href)}" title="${label}" width="${width}" height="${height}" loading="lazy" style="${style}"></iframe>`;

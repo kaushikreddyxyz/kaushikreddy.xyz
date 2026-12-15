@@ -521,14 +521,25 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const randomWeb = await browser.get('get_random_post').execute();
   assert.notEqual(randomWeb.collection, 'pages');
   assert.equal(randomWeb.markdown, await assets(randomWeb.raw_url).then(r => r.text()));
-  for (const path of ['/notes/nested/fixture/', '/blog/', '/now/', '/tags/tide-pools/']) {
-    const { url, html } = (await call('get_embed', { url: path + '?q=1#section' })).result.structuredContent;
-    assert.equal(url, site + path);
-    assert(html.includes('src="' + site + '/embed' + path + '"'));
+  for (const [input, path] of [
+    ['/', '/'], ['https://kaushikreddy.xyz/', '/'],
+    ['https://www.kaushikreddy.xyz/notes/nested/fixture?q=1#a-subsection', '/notes/nested/fixture/#a-subsection'],
+    [site + '/blog/?q=1', '/blog/'], ['/now/', '/now/'], ['/tags/tide-pools/', '/tags/tide-pools/'],
+  ]) {
+    const card = (await call('get_embed', { url: input })).result.structuredContent;
+    assert.equal(card.url, site + path);
+    assert(card.html.includes('src="' + site + '/embed' + path + '"'));
+    assert.deepEqual(await browser.get('get_embed').execute({ url: input }), card);
   }
   assert((await call('get_embed', { url: '/missing/' })).result.isError);
   const count = globalThis.fetch.mock.callCount();
-  assert((await call('get_embed', { url: 'https://other.example/notes/' })).result.isError);
+  for (const url of ['https://other.example/notes/', '//other.example/', 'https://kaushikreddy.xyz.example/',
+    'https://kaushikreddy.xyz:8080/', 'https://user@kaushikreddy.xyz/', 'http://kaushikreddy.xyz/',
+    'javascript:alert(1)', 'notes/']) {
+    const error = (await call('get_embed', { url })).result;
+    assert.equal(error.isError, true);
+    assert.match(error.content[0].text, /\/notes\//);
+  }
   assert.equal(globalThis.fetch.mock.callCount(), count);
   const post = { collection: 'notes', slug: 'nested/fixture' };
   const badRegex = (await call('search', { query: '[', regex: true })).result;

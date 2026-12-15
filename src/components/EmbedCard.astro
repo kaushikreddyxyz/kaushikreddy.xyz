@@ -80,6 +80,8 @@ const { page, wordpress } = Astro.props;
         {page.description && <p>{page.description}</p>}
       </a>
     </main>
-    {wordpress && <WordPressEmbedBridge />}
+    {wordpress ? <WordPressEmbedBridge /> : <script is:inline>
+      if (location.hash) document.querySelector('main a').hash = location.hash;
+    </script>}
   </body>
 </html>
