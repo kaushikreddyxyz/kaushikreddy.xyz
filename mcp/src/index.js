@@ -1,6 +1,7 @@
 // Stateless Streamable HTTP. The site owns all content and ranking.
-import { READ_TOOLS, REMOTE_TOOLS, readTool, validate } from '../../src/lib/agent-tools.mjs';
-import { DEFAULT_ORIGIN, CAL_URL as CAL_BASE } from '../../src/lib/site-actions.mjs';
+import { READ_TOOLS, REMOTE_TOOLS, readDocument, readTool, validate } from '../../src/lib/agent-tools.mjs';
+import { DEFAULT_ORIGIN, CAL_URL as CAL_BASE, CONTACT_EMAIL } from '../../src/lib/site-actions.mjs';
+import { getEmbed } from './embed.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
@@ -14,6 +15,16 @@ const FB_CONTACT = "entry.1158843188";
 
 async function callTool(name, args, origin) {
   if (READ_TOOLS.some(tool => tool.name === name)) return readTool(name, args, origin);
+  if (name === 'get_site_info') {
+    return { email: CONTACT_EMAIL, url: origin + '/', agents_url: origin + '/agents/' };
+  }
+  if (name === 'get_embed') return getEmbed(origin, args.url);
+  if (name === 'get_random_post') {
+    const { posts } = await readTool('list_posts', {}, origin);
+    const writing = posts.filter(post => post.collection !== 'pages');
+    if (!writing.length) throw new Error('No published articles yet.');
+    return readDocument(origin, writing[Math.floor(Math.random() * writing.length)]);
+  }
   if (name === "book_meeting") {
     // Probe candidate event slugs so renames on Cal.com are picked up
     // automatically. No meeting is booked.
@@ -34,11 +45,6 @@ async function callTool(name, args, origin) {
       options: options.length ? options : [{ slug: "all", url: CAL_BASE }],
       note: "Open the url to pick a time slot; booking completes on Cal.com.",
     };
-  }
-  if (name === "list_site_actions") {
-    const res = await fetch(`${origin}/actions.json`);
-    if (!res.ok) throw new Error(`actions fetch failed: ${res.status}`);
-    return await res.json();
   }
   if (name === "send_feedback") {
     const message = String(args.message || "").slice(0, 4000).trim();
@@ -78,8 +84,8 @@ async function handleRpc(msg, origin, version) {
     return rpcResult(id, {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'kaushikreddy-xyz', version: '1.3.0' },
-      instructions: 'Search sections, then use collection and slug to read or cite. Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
+      serverInfo: { name: 'kaushikreddy-xyz', version: '1.4.0' },
+      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
     });
   }
   if (method === 'ping') return rpcResult(id, {});

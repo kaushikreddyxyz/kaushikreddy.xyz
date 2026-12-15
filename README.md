@@ -134,8 +134,16 @@ alongside titles, tags and section text. Catalog entries and search results
 include `code_url` (null when absent) and `mirrors` (an array of `kind` and
 `url` pairs from `alsoOn`). Neither route calls Workers AI. WebMCP registers four
 read tools and falls back to the static data on hosts without API routes.
-Remote MCP also exposes scheduling links, palette actions and `send_feedback`.
-Only the last one sends a message. Avoid invoking it during tests.
+Remote MCP uses Streamable HTTP without credentials. It adds `get_site_info`
+(public email, homepage and agent guide), `get_random_post` (writing only),
+`get_embed` (a page URL or site path), `book_meeting` (scheduling links)
+and `send_feedback`. Only the last one sends a message. Avoid invoking it
+during tests. The browser Origin check still applies to cross-origin requests.
+
+Use `list_posts` with `limit: 1` for the newest post, `get_post` with
+`collection: "pages", slug: "now"` for the Now page, and `search` with
+`mode: "exact"` for a literal phrase. Results include page URLs.
+`/actions.json` maps the command palette to remote tools.
 
 The normal `npm run build` (including the CI build) regenerates these assets
 and the examples in both guides from published Markdown. New tags need no

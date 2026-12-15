@@ -53,7 +53,6 @@ export async function writeExports(dist, posts) {
 - [Agent guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
 - ${links.map(([label, path]) => `[${label}](${site}${path})`).join(' · ')}
 - [Full corpus](${site}/llms-full.txt), [RSS](${site}/rss.xml), [sitemap](${site}/sitemap.xml), [actions](${site}/actions.json)
-- [Section index](${site}/search/index.json) with optional [vectors](${site}/search/m2v.bin) and [vocabulary](${site}/search/vocab.json)
 
 ## Optional tools
 
@@ -106,7 +105,7 @@ ${urls.join('\n')}
   await write('llms.txt', guide);
   await write('llms-full.txt', corpus);
   await write('robots.txt',
-    '# Crawling, retrieval and model training welcome. tdm-reservation: 0\n' +
+    '# AI crawlers and retrieval systems are all welcome here :)\n' +
     'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n' +
     AI_BOTS.map(bot => `User-agent: ${bot}\nAllow: /\n`).join('\n') +
     `\nSitemap: ${site}/sitemap.xml\n# RSS: ${site}/rss.xml\n# ${site}/llms.txt\n# ${site}/agents/\n# MCP: ${MCP_URL}\n`);
@@ -114,7 +113,7 @@ ${urls.join('\n')}
   await mkdir(join(dist, '.well-known'), { recursive: true });
   await write('.well-known/mcp.json', JSON.stringify({ servers: [{
     name: 'kaushikreddy-xyz', url: MCP_URL, transport: 'streamable-http', auth: 'none',
-    description: 'Read, search and cite writing, get scheduling links or deliberately send general feedback.',
+    description: 'Search, read, cite and embed writing, find contact and scheduling details, or send feedback on request.',
     documentation: site + '/agents/',
   }] }, null, 2));
 }

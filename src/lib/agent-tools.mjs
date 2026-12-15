@@ -25,8 +25,12 @@ export const READ_TOOLS = [
 
 export const REMOTE_TOOLS = [
   ...READ_TOOLS,
+  tool('get_site_info', 'Get Kaushik Reddy’s public email address, homepage and guide for AI agents.'),
+  tool('get_random_post', 'Read one randomly selected blog post, note or research article in Markdown. Excludes standalone pages.'),
+  tool('get_embed', 'Get the canonical page URL and responsive iframe HTML for a published page.', {
+    url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
+  }, ['url']),
   tool('book_meeting', 'Return scheduling links only. A person chooses and confirms a time on Cal.com.'),
-  tool('list_site_actions', 'List public palette commands, URLs and corresponding MCP tools.'),
   tool('send_feedback', 'Write action. Sends general feedback directly to Kaushik Reddy. Only invoke when explicitly asked to send it. Anonymous unless contact details are supplied.', {
     message: { type: 'string', maxLength: 4000 },
     sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
@@ -34,7 +38,7 @@ export const REMOTE_TOOLS = [
   }, ['message']),
 ].map(t => {
   const read = t.name !== 'send_feedback';
-  return { ...t, annotations: { readOnlyHint: read, destructiveHint: false, idempotentHint: read,
+  return { ...t, annotations: { readOnlyHint: read, destructiveHint: false, idempotentHint: read && t.name !== 'get_random_post',
     openWorldHint: !read || t.name === 'book_meeting' } };
 });
 
@@ -58,32 +62,36 @@ export function validate(tool, args) {
 
 // Follow catalog links, never a caller-provided URL. A preview can serve a
 // production build locally without accidentally contacting production.
+async function getAsset(origin, path, signal) {
+  const response = await fetch(new URL(path, origin), { signal });
+  if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
+  return response;
+}
+
+export async function readDocument(origin, doc, cite = false, signal) {
+  const response = await getAsset(origin, new URL(cite ? doc.citation_url : doc.raw_url).pathname, signal);
+  // Workers treat application/x-bibtex as binary. Both exports are UTF-8.
+  const content = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer());
+  return { ...doc, [cite ? 'bibtex' : 'markdown']: content };
+}
+
 export async function readTool(name, args, origin, signal, staticFallback) {
   const definition = READ_TOOLS.find(t => t.name === name);
   if (!definition) throw new Error('Unknown read tool.');
   validate(definition, args);
-  async function get(path) {
-    const response = await fetch(new URL(path, origin), { signal });
-    if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
-    return response;
-  }
   if (name === 'list_posts' || name === 'search') {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(args)) params.set(k === 'query' ? 'q' : k, String(v));
     const path = name === 'search' ? '/api/search.json' : '/api/posts.json';
     const response = await fetch(new URL(path + '?' + params, origin), { signal });
     if (response.status === 404 && staticFallback) {
-      return staticFallback(name, args, async asset => (await get(asset)).json());
+      return staticFallback(name, args, async asset => (await getAsset(origin, asset, signal)).json());
     }
     if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
     return response.json();
   }
-  const { posts } = await (await get('/catalog.json')).json();
+  const { posts } = await (await getAsset(origin, '/catalog.json', signal)).json();
   const doc = posts.find(d => d.collection === args.collection && d.slug === args.slug);
   if (!doc) throw new Error('Post not found. Use the collection and slug returned by list_posts.');
-  const cite = name === 'get_citation';
-  const response = await get(new URL(cite ? doc.citation_url : doc.raw_url).pathname);
-  // Workers treat application/x-bibtex as binary. Both exports are UTF-8.
-  const content = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer());
-  return { ...doc, [cite ? 'bibtex' : 'markdown']: content };
+  return readDocument(origin, doc, name === 'get_citation', signal);
 }

@@ -11,6 +11,7 @@ import { parse } from 'parse5';
 import worker from '../mcp/src/index.js';
 import { register } from '../src/scripts/webmcp.mjs';
 import { agentExamples } from '../src/lib/agent-examples.mjs';
+import { CONTACT_EMAIL } from '../src/lib/site-actions.mjs';
 import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
 
 const site = 'https://preview.example.org';
@@ -28,7 +29,8 @@ async function request(path) {
   const url = new URL(path, site);
   assert.equal(url.origin, site);
   const route = routes.get(url.pathname);
-  return route ? route({ url, locals: { runtime: { env: { ASSETS: { fetch: assets } } } } }) : assets(url);
+  return route ? route({ request: new Request(url), site: new URL(site), url,
+    locals: { runtime: { env: { ASSETS: { fetch: assets } } } } }) : assets(url);
 }
 const get = async path => {
   const response = await request(path);
@@ -99,6 +101,8 @@ before(async () => {
     const route = await import(pathToFileURL(join(dist, '_worker.js/pages/api/' + name + '.json.astro.mjs')));
     routes.set('/api/' + name + '.json', route.page().GET);
   }
+  const embed = await import(pathToFileURL(join(dist, '_worker.js/pages/oembed.astro.mjs')));
+  routes.set('/oembed', embed.page().GET);
 });
 
 test('a draft has no public route, export, tag, search hit or social image', async () => {
@@ -184,6 +188,13 @@ test('both guides use working live examples and new tags propagate without confi
   }
   collect(parse(html));
   const guide = await read('llms.txt');
+  for (const text of [html, guide, await read('llms-full.txt')]) {
+    assert.doesNotMatch(text, /list_site_actions|m2v\.bin|vocab\.json|\/search\/index\.json/);
+    assert.match(text, /get_embed/);
+  }
+  const robots = await read('robots.txt');
+  assert.equal(robots.split('\n')[0], '# AI crawlers and retrieval systems are all welcome here :)');
+  assert(robots.includes('ai-train=yes'));
   const urls = [...guide.matchAll(/\]\((https?:\/\/[^)]+\/api\/[^)]+)\)/g)].map(m => m[1]);
   assert.deepEqual(urls, paths.map(path => site + path));
   assert(paths.some(path => path.includes('tag=tide-pools')));
@@ -242,10 +253,37 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
     method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
     body: JSON.stringify({ jsonrpc: '2.0', ...message }),
   }), { SITE_ORIGIN: site });
+  assert.equal(server.auth, 'none');
+  const init = await rpc({ id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
+  assert.equal(init.status, 200);
+  assert.equal((await init.json()).result.protocolVersion, '2025-11-25');
   const list = await (await rpc({ id: 1, method: 'tools/list' })).json();
-  assert.equal(list.result.tools.length, 7);
+  const names = list.result.tools.map(t => t.name);
+  assert.deepEqual(names, [...browser.keys(), 'get_site_info', 'get_random_post', 'get_embed', 'book_meeting', 'send_feedback']);
+  for (const action of (await json('actions.json')).actions) {
+    if (action.tool) assert(names.includes(action.tool), action.command);
+  }
   assert.deepEqual(list.result.tools.filter(t => !t.annotations.readOnlyHint).map(t => t.name), ['send_feedback']);
   t.mock.method(globalThis, 'fetch', request);
+  async function call(name, args = {}) {
+    const response = await rpc({ id: 6, method: 'tools/call', params: { name, arguments: args } });
+    return response.json();
+  }
+  assert.equal((await call('list_site_actions')).error.code, -32602);
+  assert.deepEqual((await call('get_site_info')).result.structuredContent,
+    { email: CONTACT_EMAIL, url: site + '/', agents_url: site + '/agents/' });
+  const random = (await call('get_random_post')).result.structuredContent;
+  assert.notEqual(random.collection, 'pages');
+  assert.equal(random.markdown, await assets(random.raw_url).then(r => r.text()));
+  for (const path of ['/notes/nested/fixture/', '/blog/', '/now/', '/tags/tide-pools/']) {
+    const { url, html } = (await call('get_embed', { url: path + '?q=1#section' })).result.structuredContent;
+    assert.equal(url, site + path);
+    assert(html.includes('src="' + site + '/embed' + path + '"'));
+  }
+  assert((await call('get_embed', { url: '/missing/' })).result.isError);
+  const count = globalThis.fetch.mock.callCount();
+  assert((await call('get_embed', { url: 'https://other.example/notes/' })).result.isError);
+  assert.equal(globalThis.fetch.mock.callCount(), count);
   const post = { collection: 'notes', slug: 'nested/fixture' };
   for (const [name, args] of [['list_posts', { sort: 'oldest', limit: 2 }], ['search', { query: 'Bathymetry' }],
     ['search', { query: 'Quillstone' }], ['search', { query: 'amberlight calibration', mode: 'exact' }],

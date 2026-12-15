@@ -49,10 +49,8 @@ const page = menuPages.agents;
         when available and <code>mirrors</code> for other versions of the work.
         Each mirror has a <code>kind</code> and a <code>url</code>.</p>
       <p>For offline use, download the <a href="/llms.txt">annotated directory</a>,
-        <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>,
-        <a href="/sitemap.xml">sitemap</a> or <a href="/search/index.json">section index</a>.
-        In the index, concatenate <code>o</code> and optional <code>p</code> for the
-        full text of a section. Its link is <code>u</code>.</p>
+        <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>
+        or <a href="/sitemap.xml">sitemap</a>.</p>
 
       <h2>Browser tools</h2>
       <p>Browsers with WebMCP can discover these read-only tools on any ordinary page.
@@ -63,9 +61,8 @@ const page = menuPages.agents;
       <h2>Remote MCP</h2>
       <p>Connect to <a href={MCP_URL}>{MCP_URL}</a> using Streamable HTTP.
         No authentication is required. See <a href="/.well-known/mcp.json">discovery metadata</a>
-        and the <a href="/actions.json">command palette map</a>. A minimal Claude Code setup is</p>
-      <pre><code>{`claude mcp add --transport http kaushik ${MCP_URL}`}</code></pre>
-      <p>The remote server offers the same four tools plus the following three.</p>
+        and the <a href="/actions.json">command palette map</a>.</p>
+      <p>The remote server also offers these tools.</p>
       <ul>{REMOTE_TOOLS.filter(t => !READ_TOOLS.some(r => r.name === t.name)).map(t =>
         <li><code>{t.name}</code> — {t.description}</li>)}</ul>
     </div>
@@ -74,5 +71,4 @@ const page = menuPages.agents;
 <style>
   .agent-guide { overflow-wrap: anywhere; }
   .agent-guide code { white-space: normal; overflow-wrap: anywhere; }
-  .agent-guide pre { white-space: pre-wrap; }
 </style>
