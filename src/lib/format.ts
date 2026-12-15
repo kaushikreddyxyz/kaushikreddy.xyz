@@ -1,6 +1,10 @@
 // Shared formatting — imported by Astro templates
 // (build time) and client scripts, so every surface agrees.
 
+export function tabTitle(title: string, path: string): string {
+  return (path === '/' ? 'Home' : title) + ' - Kaushik Reddy';
+}
+
 export function formatPageCount(count: number): string {
   return `${count} ${count === 1 ? 'page' : 'pages'}`;
 }

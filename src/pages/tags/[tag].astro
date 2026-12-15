@@ -34,7 +34,7 @@ const { tag, items } = Astro.props;
 const { title, description } = tagPage(tag);
 ---
 
-<Base title={`${title} — Kaushik Reddy`} description={description}>
+<Base title={title} description={description}>
   <section class="blog-list" data-sortable-menu>
     <h1>{title}</h1>
     <SortControls defaultOrder="newest" />

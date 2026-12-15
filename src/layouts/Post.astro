@@ -54,7 +54,7 @@ const kindLabels: Record<string, string> = {
 const alsoLinks = alsoOn.map((a) => ({ label: kindLabels[a.kind] || a.kind, url: a.url }));
 ---
 
-<Base title={title + (standalone ? ": " : " — ") + "Kaushik Reddy"} description={description || `${title} by Kaushik Reddy.`} published={pubDate} updated={updatedDate}>
+<Base title={title} description={description || `${title} by Kaushik Reddy.`} published={pubDate} updated={updatedDate}>
   <article class:list={["post", { "agent-guide": standalone }]}>
     <header class="post-header">
       <h1 id="article:title">{title}</h1>

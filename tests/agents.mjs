@@ -124,6 +124,8 @@ test('discovery on both sites leads to the same public, cacheable card and state
   const card = await json(cardPath);
   assert.equal(card.name, manifest.name);
   assert.equal(card.version, manifest.version);
+  assert.equal(card.title, "Kaushik Reddy's website");
+  assert.equal(card.description, "Browse Kaushik Reddy's website.");
   assert.equal(card.remotes[0].type, 'streamable-http');
   assert.equal(card.remotes[0].url, process.env.PUBLIC_MCP_URL || manifest.remotes[0].url);
   for (const [directory, url] of [[dist, card.remotes[0].url], [join(root, 'landing/dist'), endpoint]]) {
@@ -143,6 +145,8 @@ test('discovery on both sites leads to the same public, cacheable card and state
   assert.equal(res.headers.get('access-control-allow-origin'), '*');
   assert.equal(res.headers.get('content-type'), 'application/mcp-server-card+json');
   const published = await res.json();
+  assert.equal(published.title, card.title);
+  assert.equal(published.description, card.description);
   assert.equal(published.remotes[0].url, endpoint);
   assert.deepEqual(published, await (await fetchCard(cardPath)).json());
   assert((await fetchCard('/server-card', 'HEAD')).ok);
@@ -524,7 +528,9 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal(globalThis.fetch.mock.callCount(), before);
   const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), testEnv);
   assert.equal((await visit('text/event-stream')).status, 405);
-  assert((await (await visit('text/html')).text()).includes(site + '/agents/'));
+  const welcome = await (await visit('text/html')).text();
+  assert(welcome.includes(site + '/agents/'));
+  assert(welcome.includes('<title>MCP Server - Kaushik Reddy</title>'));
 });
 
 test('WebMCP uses the configured Worker for availability and one deliberate feedback submission', async t => {

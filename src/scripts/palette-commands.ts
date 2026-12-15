@@ -20,7 +20,7 @@ function copyBibtex(): void {
   if (!url) return;
   const payload = document.querySelector<HTMLMetaElement>('meta[name="bibtex"]')?.content;
   void copyText(payload ?? bibtex({
-    title: document.title.replace(/ — Kaushik Reddy$/, ''),
+    title: document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content ?? document.title,
     authors: ['Kaushik Reddy'], date: null, url,
   }), 'BibTeX');
 }

@@ -1,6 +1,8 @@
 # KaushikReddy.xyz
 
-Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading experience.
+Kaushik Reddy's website, built with Astro and Markdown. Browser tabs use
+`Page Name - Kaushik Reddy`. The home tab uses `Home` as its page name.
+Pass the plain title to the layout so sharing metadata and citations retain it.
 
 ## Included Features
 
@@ -183,6 +185,11 @@ The Streamable HTTP endpoint is `https://mcp.kaushikreddy.xyz`. Use that
 URL directly, without adding a path. `/agents/#mcp` has a copy button,
 and copyable client settings. `/llms.txt` advertises the URL
 near the top. A client decides whether to offer or enable a connection.
+
+If a Python client receives Cloudflare 1010, identify the application with
+its own descriptive `User-Agent` header as suggested by
+[Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/).
+This keeps the site's Browser Integrity Check in place.
 
 The [MCP Server Card extension](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
 describes the connection. The main site, the separate landing page and the

@@ -1,6 +1,6 @@
 ---
 import { menuPages, type EmbedPage } from "../lib/embed-pages";
-import { formatDate } from "../lib/format";
+import { formatDate, tabTitle } from "../lib/format";
 import fontStyles from "../styles/fonts.css?url";
 import WordPressEmbedBridge from "./WordPressEmbedBridge.astro";
 
@@ -12,7 +12,7 @@ const { page, wordpress } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{page.title}</title>
+    <title>{tabTitle(page.title, page.path)}</title>
     <link rel="stylesheet" href={fontStyles} />
     <style is:inline>
       body {

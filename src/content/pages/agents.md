@@ -1,6 +1,6 @@
 ---
 title: "AI Agent Guide"
-description: "How to find, read and cite my writing with a browser, HTTP or MCP."
+description: "How to browse, search and cite my website with a browser, HTTP or MCP."
 pubDate: 2026-12-14
 ---
 
@@ -14,7 +14,7 @@ For a quick example, here’s [what I’m up to now](/now/). You can [read the M
 
 If you already have the URL of a post, send `Accept: text/markdown` to that same URL. You can also use **Export** at the top of a post or type `/md` or `/cite` in the search box.
 
-## Find something I wrote
+## Find a page
 
 Start with [the catalog](/catalog.json). It includes the title, author, date, tags and available formats for each page. If there’s a paper, code or another version of the piece, look for `pdf_url`, `code_url` or `mirrors`.
 
@@ -31,7 +31,7 @@ Search returns up to eight passages by relevance. Give your reader the result’
 <summary>Search options</summary>
 
 * **Filter:** Set `collection` to `blog`, `notes`, `research` or `pages`. For `tag`, use a tag from the catalog.
-* **Order:** Listings start with the newest writing. Both endpoints accept `sort=newest`, `sort=oldest` or `sort=title`. Set `limit` from 1 to 100.
+* **Order:** Listings start with the newest posts. Both endpoints accept `sort=newest`, `sort=oldest` or `sort=title`. Set `limit` from 1 to 100.
 * **Match:** The default is keyword search. Use `mode=exact` for a phrase or `mode=semantic` for related ideas.
 * **Patterns:** Use `case_sensitive=true` or `whole_word=true` for literal matches. You can also combine them with `regex=true` for an RE2 pattern of up to 128 characters. Leave out the enclosing slashes, lookaround and backreferences. These options don’t apply to semantic search.
 
@@ -41,7 +41,7 @@ For a single file, pick the [short index](/llms.txt) or [all the Markdown](/llms
 
 ## MCP
 
-I mostly set this up for myself and my coding agents. If you’ve ever thought, “I’d really like to install Kaushik’s blog,” this is your moment.
+I mostly set this up for myself and my coding agents. If you’ve ever thought, “I’d really like to install Kaushik’s website,” this is your moment.
 
 **Server:** [https://mcp.kaushikreddy.xyz](https://mcp.kaushikreddy.xyz)<span data-copy="https://mcp.kaushikreddy.xyz" data-copy-label="MCP URL"></span>
 

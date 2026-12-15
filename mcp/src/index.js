@@ -143,16 +143,16 @@ export default {
       const title = 'Kaushik Reddy’s MCP server';
       const links = [
         ['Guide for AI agents', '/agents/#mcp'],
-        ['Article catalog (JSON)', '/catalog.json'],
+        ['Site catalog (JSON)', '/catalog.json'],
         ['Markdown index', '/llms.txt'],
-        ['All my writing in one file', '/llms-full.txt'],
+        ['All pages in Markdown', '/llms-full.txt'],
       ];
       if (request.method === 'GET' && accept.includes('text/html') && !accept.includes('text/event-stream')) {
         return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Server - Kaushik Reddy</title>
 <main style="max-width:36em;margin:10vh auto;padding:1em;font:1.1rem/1.6 system-ui">
 <h1>${title}</h1>
-<p>To search my writing or get a citation, add this URL to your MCP client using Streamable HTTP. You don’t need an account.</p>
+<p>To browse my website or get a citation, add this URL to your MCP client using Streamable HTTP. You don’t need an account.</p>
 <p><a href="/server-card">Server card</a></p>
 <ul>${links.map(([label, path]) => `<li><a href="${origin}${path}">${label}</a></li>`).join('')}</ul></main></html>`,
           { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });

@@ -15,10 +15,10 @@ function tool(name, description, properties = {}, required = []) {
 }
 
 export const MCP_TOOLS = [
-  tool('list_posts', 'Browse writing and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default.', {
+  tool('list_posts', 'Browse posts and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default.', {
     ...filters, sort: { type: 'string', enum: order },
   }),
-  tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {
+  tool('search', 'Search the site by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {
     ...filters, query: { type: 'string', maxLength: 300, description: 'Search section text, headings, authors or tags. For example, Now.' },
     mode: { type: 'string', enum: ['keyword', 'exact', 'semantic'], description: 'Keyword ranking, literal phrase, or related concepts. Semantic mode cannot use pattern flags.' },
     case_sensitive: { type: 'boolean', description: 'Match capitalization.' },

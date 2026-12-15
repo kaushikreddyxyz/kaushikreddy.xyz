@@ -9,14 +9,15 @@ test.describe('embeds without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('published pages advertise absolute previews and a working discovery URL', async ({ page, request, baseURL }) => {
-    for (const path of [post, '/notes/on-reading-slowly/', '/research/sae-feature-geometry/', '/', '/now/', '/blog/', '/tags/', '/tags/math/', '/search/']) {
+    for (const path of [post, '/notes/on-reading-slowly/', '/research/sae-feature-geometry/', '/', '/now/', '/agents/', '/blog/', '/tags/', '/tags/math/', '/search/']) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       const title = await page.locator('main h1').innerText();
       const meta = (key, kind = 'property') => page.locator(`head meta[${kind}="${key}"]`).getAttribute('content');
       const canonical = new URL(await meta('og:url'));
       expect(canonical.pathname).toBe(path);
-      expect(await meta('og:title')).toContain(title);
-      const isPost = /^\/(blog|notes|research)\/.+/.test(path);
+      expect(await page.title()).toBe((path === '/' ? 'Home' : title) + ' - Kaushik Reddy');
+      expect(await meta('og:title')).toBe(title);
+      const isPost = path === '/agents/' || /^\/(blog|notes|research)\/.+/.test(path);
       expect(await meta('og:type')).toBe(isPost ? 'article' : 'website');
       expect(await meta('og:description')).toBeTruthy();
       const image = new URL(await meta('og:image'));
@@ -31,7 +32,7 @@ test.describe('embeds without JavaScript', () => {
         const png = await thumbnail.body();
         expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
       }
-      expect(await meta('twitter:title', 'name')).toContain(title);
+      expect(await meta('twitter:title', 'name')).toBe(title);
       expect(await meta('twitter:image', 'name')).toBe(await meta('og:image'));
 
       const endpoint = new URL(await page.locator(discovery).getAttribute('href'));
@@ -41,7 +42,7 @@ test.describe('embeds without JavaScript', () => {
       // A local preview of a production build advertises its production origin.
       const result = await request.get(new URL(endpoint.pathname + endpoint.search, baseURL).href);
       expect(result.status(), path).toBe(200);
-      expect((await result.json()).title).toContain(title);
+      expect((await result.json()).title).toBe(title);
     }
   });
 

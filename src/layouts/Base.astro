@@ -4,6 +4,7 @@ import SocialIcons from "../components/SocialIcons.astro";
 import "../styles/global.css";
 import "katex/dist/katex.min.css";
 import "../styles/fonts.css";
+import { tabTitle } from "../lib/format";
 import { catalog } from "../lib/catalog";
 import { bibtex } from "../lib/citation";
 import { MCP_URL } from "../lib/site-actions.mjs";
@@ -18,14 +19,13 @@ interface Props {
 }
 
 const {
-  title, description = "Writing and notes by Kaushik Reddy.",
+  title, description = "Browse Kaushik Reddy's website.",
   published, updated, shareable = true,
 } = Astro.props;
 const path = Astro.url.pathname;
 const pagePath = path.replace(/\/$/, "");
 const publicOrigin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
 const pageURL = new URL(pagePath + "/", publicOrigin);
-const previewTitle = title.replace(/(?: —|:) Kaushik Reddy$/, "");
 const image = new URL(published ? `/social${pagePath}.png` : "/portrait.webp", publicOrigin);
 const imageAlt = published ? title : "Portrait of Kaushik Reddy";
 const sections = ["Notes", "Blog", "Research"];
@@ -65,7 +65,7 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
       <link rel="canonical" href={pageURL} />
       <meta property="og:type" content={published ? "article" : "website"} />
       <meta property="og:site_name" content="Kaushik Reddy" />
-      <meta property="og:title" content={previewTitle} />
+      <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={pageURL.href} />
       <meta property="og:image" content={image.href} />
@@ -76,11 +76,11 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
       {published && <meta property="article:published_time" content={published.toISOString()} />}
       {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
       <meta name="twitter:card" content={published ? "summary_large_image" : "summary"} />
-      <meta name="twitter:title" content={previewTitle} />
+      <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={image.href} />
       <meta name="twitter:image:alt" content={imageAlt} />
-      <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={previewTitle} />
+      <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={title} />
     </>}
     <link
       rel="search"
@@ -107,7 +107,7 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
       </>}
     </>}
     {shareable && <script type="application/ld+json" is:inline set:html={structured} />}
-    <title>{title}</title>
+    <title>{tabTitle(title, path)}</title>
   </head>
   <body>
     <header class="topbar">

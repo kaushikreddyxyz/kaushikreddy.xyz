@@ -47,7 +47,7 @@ export async function writeExports(dist, posts) {
   const { links } = agentExamples(posts);
   let guide = `# Kaushik Reddy
 
-> Writing and notes by Kaushik Reddy.
+> Browse Kaushik Reddy's website.
 
 [Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication. [Server card](${MCP_URL.replace(/\/$/, '')}/server-card)
 
@@ -91,7 +91,7 @@ WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadat
   }
   await write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
-<channel><title>Kaushik Reddy</title><link>${site}/</link><description>Research, essays and notes</description>
+<channel><title>Kaushik Reddy</title><link>${site}/</link><description>Updates from Kaushik Reddy's website</description>
 <atom:link href="${site}/rss.xml" rel="self" type="application/rss+xml"/>
 ${items.join('\n')}
 </channel></rss>\n`);
