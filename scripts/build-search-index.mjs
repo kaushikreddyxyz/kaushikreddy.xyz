@@ -5,7 +5,7 @@
 //   public/search/index.json (dev-server copy; gitignored)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { parseFragment } from "parse5";
+import { parse, parseFragment, serialize } from "parse5";
 import { embed, parseModelBin } from "../src/lib/m2v.js";
 import { writeExports } from "./write-exports.mjs";
 
@@ -27,6 +27,13 @@ function findTex(node) {
   }
 }
 
+// Inline tags can split words or sit next to punctuation. Insert spaces
+// only at boundaries where the reader sees a break in the text.
+const breaks = new Set([
+  "p", "div", "section", "br", "hr", "li", "dt", "dd", "pre", "blockquote",
+  "h1", "h2", "h3", "h4", "h5", "h6", "td", "th", "figure", "figcaption",
+]);
+
 function searchText(node) {
   if (node.nodeName === "#text") return node.value;
   if (["script", "style", "annotation"].includes(node.tagName) ||
@@ -35,24 +42,21 @@ function searchText(node) {
     const tex = findTex(node);
     if (tex) return "$" + tex + "$";
   }
-  return (node.childNodes ?? []).map(searchText).join(" ");
+  const text = (node.childNodes ?? []).map(searchText).join("");
+  const separate = breaks.has(node.tagName) || node.attrs?.some(a => a.name === "data-footnote-ref");
+  return separate ? " " + text + " " : text;
 }
 
 const strip = html => searchText(parseFragment(html)).replace(/\s+/g, " ").trim();
 
-function contentRegion(html) {
-  // The searchable region of each page type, in priority order.
-  for (const cls of ["post-content", "page-content", "home-bio", "blog-list"]) {
-    const m = html.indexOf(`class="${cls}`);
-    const m2 = m === -1 ? html.indexOf(`${cls}"`) : m;
-    if (m2 !== -1) {
-      // slice from AFTER the marker's opening tag (a mid-tag start would
-      // leak attribute fragments into the first chunk's text)
-      const tagEnd = html.indexOf(">", m2);
-      const start = tagEnd === -1 ? m2 : tagEnd + 1;
-      const end = html.indexOf("<footer", start);
-      return html.slice(start, end === -1 ? undefined : end);
-    }
+function contentRegion(node) {
+  const classes = node.attrs?.find(a => a.name === "class")?.value.split(/\s+/);
+  if (classes?.some(cls => ["post-content", "page-content", "home-bio", "blog-list"].includes(cls))) {
+    return serialize(node);
+  }
+  for (const child of node.childNodes ?? []) {
+    const region = contentRegion(child);
+    if (region !== null) return region;
   }
   return null;
 }
@@ -99,8 +103,8 @@ for (const doc of posts) {
   const { title, tags, date } = doc;
   const url = new URL(doc.url).pathname;
   const html = await readFile(join(DIST, decodeURIComponent(url), "index.html"), "utf8");
-  const region = contentRegion(html);
-  if (!region) throw new Error("Missing searchable content: " + url);
+  const region = contentRegion(parse(html));
+  if (region === null) throw new Error("Missing searchable content: " + url);
   const wordCount = html.match(/<div class="post-content"[^>]*\bdata-word-count="(\d+)"/);
   const length = wordCount ? Number(wordCount[1]) : strip(region).match(/\S+/g)?.length ?? 0;
   for (const c of chunks(region)) {

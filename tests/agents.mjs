@@ -82,7 +82,7 @@ before(async () => {
   ].join('\n'));
   await writeFile(join(dir, 'fixture.md'), [
     '---', 'title: "Café — A & B_1: 50%"', 'pubDate: 2026-01-01', '---',
-    '## A subsection', 'Find the nestedprobe here. Follow the rivulet. [Reference](../another/)',
+    '## A subsection', 'Find the nestedprobe here. Follow the rivulet. Café **price**: 10%. A **wet**land. [Reference](../another/)',
   ].join('\n'));
   const research = join(root, 'src/content/research');
   await writeFile(join(research, 'byline-fixture.md'), [
@@ -327,6 +327,8 @@ test('index inline and display math as TeX once, preserving the accessible HTML'
 
 test('rank phrases, tags and long footnotes, returning match-centered snippets and working fragments', async () => {
   const search = async q => (await get('/api/search.json?q=' + q)).results;
+  assert.equal((await search('Caf%C3%A9+price%3A+10%25&mode=exact'))[0].slug, 'nested/fixture');
+  assert.equal((await search('wetland&mode=exact'))[0].slug, 'nested/fixture');
   const [note] = await search('follow+the+rivulet');
   assert.equal(note.slug, 'nested/fixture');
   assert.match(note.snippet, /follow the rivulet/i);
