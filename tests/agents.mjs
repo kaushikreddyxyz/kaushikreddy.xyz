@@ -312,6 +312,8 @@ test('search defaults, literal modifiers and optional local semantic ranking', a
   assert.equal(response.warning, undefined);
   assert.equal(response.results.length, 1);
   assert.equal(response.results[0].slug, 'voyage');
+  assert(response.results[0].url.includes('#'));
+  assert(response.results[0].heading);
   assert(response.results[0].snippet);
   assert.deepEqual(await search({ q: 'ocean', collection: 'blog' }), []);
 });
