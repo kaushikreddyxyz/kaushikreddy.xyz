@@ -1,7 +1,7 @@
 import { bibtex } from '../lib/citation';
-import { index } from '../lib/search-engine';
+import { index, loadIndex } from '../lib/search-engine';
 import type { SearchMode } from '../lib/search-matching';
-import { SITE_ACTIONS, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL, EMBED_COMMAND, SUDO_MESSAGE } from '../lib/site-actions.mjs';
+import { SITE_ACTIONS, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CAL_URL, CONTACT_EMAIL, EMBED_COMMAND, SUDO_MESSAGE } from '../lib/site-actions.mjs';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
@@ -29,7 +29,6 @@ function copyBibtex(): void {
 // first use and opens their booking flow as an in-page modal (branded
 // with the site accent). If the embed fails to come up, fall back to
 // opening cal.com in a new tab so booking always works.
-const CAL_LINK = CAL_USERNAME;
 let calBooted = false;
 
 function bootCal(): void {
@@ -71,36 +70,29 @@ function bootCal(): void {
 
 function openCalBooking(): void {
   bootCal();
-  (window as any).Cal('modal', { calLink: CAL_LINK });
+  (window as any).Cal('modal', { calLink: CAL_USERNAME });
   // Fallback: if the embed modal hasn't materialized shortly, use a tab.
   setTimeout(() => {
     if (!document.querySelector('cal-modal-box')) {
-      window.open(`https://cal.com/${CAL_LINK}`, '_blank', 'noopener');
+      window.open(CAL_URL, '_blank', 'noopener');
     }
   }, 3500);
 }
 
-function openLatestPost(): void {
-  const docs = new Map<string, string>();
-  (index?.entries || []).forEach((e) => {
-    const u = e.u.split('#')[0];
-    if (/^(\/blog|\/notes|\/research)\//.test(u) && e.d) {
-      if (!docs.has(u) || e.d > docs.get(u)!) docs.set(u, e.d);
-    }
-  });
-  const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
-  if (best) location.assign(best[0]);
-}
-
-function openRandomPost(): void {
-  const docs = [
-    ...new Set(
-      (index?.entries || [])
-        .map((e) => e.u.split('#')[0])
-        .filter((u) => /^(\/blog|\/notes|\/research)\//.test(u))
-    ),
-  ];
-  if (docs.length) location.assign(docs[Math.floor(Math.random() * docs.length)]);
+async function openPost(choice: 'latest' | 'random') {
+  await loadIndex();
+  if (!index) return toast('Could not load posts.');
+  // A post can have many matching sections. Count each page once.
+  const posts = new Map<string, string>();
+  for (const { u, d } of index.entries) {
+    if (d && /^\/(blog|notes|research)\//.test(u)) posts.set(u.split('#')[0], d);
+  }
+  if (!posts.size) return toast('No published posts yet.');
+  const candidates = [...posts];
+  const [path] = choice === 'random'
+    ? candidates[Math.floor(Math.random() * candidates.length)]
+    : candidates.reduce((best, next) => next[1] > best[1] ? next : best);
+  location.assign(path);
 }
 
 export function createPaletteCommands(switchMode: (mode: SearchMode) => void): PaletteCommand[] {
@@ -111,8 +103,8 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
     '/feedback': () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
     '/cite': copyBibtex,
     '/email': () => copyText(CONTACT_EMAIL, 'email'),
-    '/latest': openLatestPost,
-    '/random': openRandomPost,
+    '/latest': () => openPost('latest'),
+    '/random': () => openPost('random'),
     '/url': () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
     '/md': () => window.open(md?.href ?? '/llms.txt', '_blank', 'noopener'),
     '/pattern': () => switchMode('grep'),

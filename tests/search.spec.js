@@ -50,6 +50,35 @@ test('palette opens RSS and the appropriate Markdown link in a new tab', async (
   }
 });
 
+test('latest waits for the index and keeps catalog order on tied dates', async ({ page }) => {
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route('**/search/index.json', async route => {
+    await promise;
+    await route.fulfill({ json: { dims: 1, entries: [
+      { ...note, u: '/agents/' }, { ...note, u: '/blog/first/#section' }, note,
+    ] } });
+  });
+  await page.route('**/blog/first/', route => route.fulfill({ body: 'First' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = page.getByRole('dialog').getByRole('combobox');
+  await input.fill('/latest');
+  await input.press('Enter');
+  resolve();
+  await expect(page).toHaveURL(/\/blog\/first\/$/);
+});
+
+test('random explains an empty catalog instead of opening a standalone page', async ({ page }) => {
+  await page.route('**/search/index.json', route =>
+    route.fulfill({ json: { dims: 1, entries: [{ ...note, u: '/agents/' }] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = page.getByRole('dialog').getByRole('combobox');
+  await input.fill('/random');
+  await input.press('Enter');
+  await expect(page.locator('.toast')).toHaveText('No published posts yet.');
+});
+
 test('articles load the search index when the palette opens', async ({ page }) => {
   const requests = [];
   page.on('request', request => {
