@@ -23,6 +23,7 @@
     "@fontsource-variable/geist-mono": "^5.2.7",
     "astro": "^5.2.0",
     "parse5": "^7.3.0",
+    "re2js": "2.11.0",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",

@@ -33,8 +33,10 @@ const page = menuPages.agents;
       <p>Search covers titles, authors, descriptions, tags and full sections.
         A query alone returns up to eight keyword matches ranked by relevance.
         Use <code>mode=exact</code> for a phrase or <code>mode=semantic</code> for related concepts.
-        Either <code>case_sensitive=true</code> or <code>whole_word=true</code>
-        switches to literal matching. You can use both together.
+        For an RE2 pattern, use <code>regex=true</code> with up to 128 characters,
+        without surrounding slashes. Lookaround and backreferences are unsupported.
+        Use <code>case_sensitive=true</code> or <code>whole_word=true</code> with
+        literal phrases or patterns. Omit these flags for related concepts.
         Link to <code>url</code> for the matching section or <code>canonical_url</code>
         for the article. Keep the full <code>slug</code>, including any slashes.</p>
       {section && <p>Example section link for

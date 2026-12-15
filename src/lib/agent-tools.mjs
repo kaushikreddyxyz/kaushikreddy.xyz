@@ -16,11 +16,12 @@ export const READ_TOOLS = [
   tool('list_posts', 'Browse writing and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default. Samples are labeled.', {
     ...filters, sort: { type: 'string', enum: order },
   }),
-  tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Any enabled pattern flag switches to exact matching.', {
+  tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {
     ...filters, query: { type: 'string', maxLength: 300 },
     mode: { type: 'string', enum: ['keyword', 'exact', 'semantic'], description: 'Keyword ranking, literal phrase, or related concepts. Semantic mode cannot use pattern flags.' },
     case_sensitive: { type: 'boolean', description: 'Match capitalization.' },
     whole_word: { type: 'boolean', description: 'Match complete words only.' },
+    regex: { type: 'boolean', description: 'Interpret query as an RE2 pattern, up to 128 characters, without enclosing slashes. No lookaround or backreferences.' },
     sort: { type: 'string', enum: ['relevance', ...order] },
   }, ['query']),
   tool('get_post', 'Read a complete published post or page as portable Markdown.', { collection, slug }, ['collection', 'slug']),
@@ -69,7 +70,8 @@ export function validate(tool, args) {
     if (key === 'tag' && !value.trim().replace(/^#/, '').trim()) throw new Error('Missing tag name.');
     if (field.enum && !field.enum.includes(value)) throw new Error(`${key} must be one of ${field.enum.join(', ')}.`);
   }
-  if (args.mode === 'semantic' && (args.case_sensitive || args.whole_word))
+  if (args.regex && args.query.length > 128) throw new Error('Use a regex of at most 128 characters.');
+  if (args.mode === 'semantic' && (args.regex || args.case_sensitive || args.whole_word))
     throw new Error('Use exact or omit mode when setting pattern flags.');
 }
 
@@ -101,7 +103,11 @@ export async function readTool(name, args, origin, signal, staticFallback) {
       return staticFallback(name, args, async asset => {
         const res = await getAsset(origin, asset, signal);
         return asset.endsWith('.bin') ? res.arrayBuffer() : res.json();
-      });
+      }, signal);
+    }
+    if (response.status === 400) {
+      const detail = await response.json().catch(() => null);
+      throw new Error(detail?.error || 'Invalid search or listing parameters.');
     }
     if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
     return response.json();

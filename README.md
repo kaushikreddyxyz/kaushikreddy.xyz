@@ -167,7 +167,24 @@ or set `limit` (1–100). Use `mode: "exact"` for a phrase. Enabling
 `case_sensitive` or `whole_word` also selects literal matching. For related
 concepts use `mode: "semantic"` without those flags. It loads the local model
 on demand and returns keyword matches with a warning if the model is missing.
-Regex remains a browser UI option only.
+
+For regex, set `regex: true` on the same search tool. For example,
+`{"query":"causal (tracing|inference)","regex":true}` or
+`/api/search.json?q=causal+(tracing%7Cinference)&regex=true`. Omit surrounding
+slashes. The HTTP API and both MCP interfaces use RE2JS. Patterns can
+combine with `case_sensitive` and `whole_word`, but not semantic search.
+Lookaround, backreferences and patterns matching empty text are unsupported.
+Queries exceeding 128 characters, the repetition budget, 256 compiled
+instructions or the scan budget return an error. Search uses the first match
+per field. Narrow a large search by collection or tag.
+
+The palette and full search page keep JavaScript regex syntax. A dedicated
+Web Worker runs each pattern, including patterns from shared URLs, and sends
+back counts and offsets for highlighting. A new search cancels the previous
+one. The browser terminates the worker after one second. Static WebMCP
+previews also run their RE2JS fallback in a dedicated worker. On Cloudflare,
+the safeguards are bounded work and the platform CPU limit. A JavaScript
+timer cannot interrupt a synchronous match.
 
 Calling `book_meeting` without arguments returns links. To check public
 availability, pass an event, for example

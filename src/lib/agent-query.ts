@@ -2,11 +2,12 @@ import type { DocumentInfo } from './catalog';
 import { buildGrepRegex, excerptsOf, patternText, terms, termRegexes } from './search-matching';
 import { SearchRanker, stemOf, type Model, type SearchIndex } from './search-ranking';
 import { parseModelBin } from './m2v.js';
+import { compilePattern } from './agent-regex';
 
 type Load = (path: string) => Promise<unknown>;
 interface Options {
   collection?: string; tag?: string; sort?: string; limit?: number; query?: string;
-  mode?: string; whole_word?: boolean; case_sensitive?: boolean;
+  mode?: string; whole_word?: boolean; case_sensitive?: boolean; regex?: boolean;
 }
 
 // Only explicit semantic requests need the model. Cache decoded data, never
@@ -26,9 +27,10 @@ function compare(a: DocumentInfo, b: DocumentInfo, sort: string) {
   return (sort === 'oldest' ? 1 : -1) * a.date.localeCompare(b.date);
 }
 
-function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model: Model | null) {
+function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model: Model | null,
+  regex?: Awaited<ReturnType<typeof compilePattern>>) {
   const query = args.query!.trim();
-  const exact = args.mode === 'exact' || args.case_sensitive || args.whole_word;
+  const exact = !!regex || args.mode === 'exact' || args.case_sensitive || args.whole_word;
   const sort = args.sort ?? 'relevance';
   const docs = new Map(posts.map(doc => [new URL(doc.url).pathname, doc]));
   // Attach metadata only to the unanchored intro, even when a post starts
@@ -44,8 +46,9 @@ function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model:
     const intro = intros.get(path) ?? { u: path, t: doc.title, h: null, o: '', v: '', x: '' };
     entries.push({ ...intro, x: (meta + '\n' + patternText(intro)).toLowerCase() });
   }
-  const phrase = buildGrepRegex(query, { regex: false, case: !!args.case_sensitive, word: !!args.whole_word })!;
-  const words = [...new Set(terms(query))];
+  const phrase = regex ? null : buildGrepRegex(query, { regex: false, case: !!args.case_sensitive, word: !!args.whole_word });
+  const match = regex ?? ((text: string) => excerptsOf(text, [phrase!], 1)[0]);
+  const words = exact ? [] : [...new Set(terms(query))];
   const regexes = termRegexes(words);
   const stems = termRegexes(words.map(stemOf).filter((t): t is string => !!t));
   // Keep the browser's hybrid ranking without scanning the full vocabulary
@@ -62,9 +65,9 @@ function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model:
     const body = patternText(entry);
     const heading = entry.h ?? '';
     const meta = metadata.get(entry.u) ?? '';
-    const passage = excerptsOf(body, [phrase], 1)[0];
-    const inHeading = heading.search(phrase) >= 0;
-    const metaMatch = meta && excerptsOf(meta, [phrase], 1)[0];
+    const passage = match(body);
+    const inHeading = !!match(heading);
+    const metaMatch = match(meta);
     const literal = !!passage || inHeading || !!metaMatch;
     if (!literal && exact) continue;
     // Prefer the actual phrase over any number of scattered keywords.
@@ -94,6 +97,7 @@ export async function queryCatalog(
   args: Options,
   load: Load,
 ) {
+  const regex = args.regex ? await compilePattern(args.query!, args.case_sensitive, args.whole_word) : undefined;
   const { posts } = await load('/catalog.json') as { posts: DocumentInfo[] };
   const tag = args.tag?.trim().toLowerCase().replace(/^#/, '');
   const filtered = posts.filter(doc =>
@@ -112,7 +116,7 @@ export async function queryCatalog(
       // Keep search usable if an optional asset is unavailable.
     }
   }
-  const results = search(filtered, index, args, model).slice(0, args.limit ?? 8);
+  const results = search(filtered, index, args, model, regex).slice(0, args.limit ?? 8);
   return args.mode === 'semantic' && !model
     ? { results, warning: 'Semantic search unavailable. Showing keyword results.' }
     : { results };

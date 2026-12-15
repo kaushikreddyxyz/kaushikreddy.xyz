@@ -305,7 +305,7 @@ test('search defaults, literal modifiers and optional local semantic ranking', a
   assert.equal((await search({ q: 'café', whole_word: true }))[0].slug, 'nested/fixture');
   assert.equal((await search({ q: 'coast', whole_word: false, mode: 'exact' }))[0].slug, 'voyage');
   assert.deepEqual(await search({ q: 'coast.*', mode: 'exact' }), []);
-  for (const invalid of ['whole_word=maybe', 'case_sensitive=1', 'regex=true', 'mode=semantic&whole_word=true']) {
+  for (const invalid of ['whole_word=maybe', 'case_sensitive=1', 'regex=yes', 'mode=semantic&whole_word=true', 'mode=semantic&regex=true']) {
     assert.equal((await request('/api/search.json?q=voyage&' + invalid)).status, 400);
   }
   const response = await get('/api/search.json?q=ocean&mode=semantic&collection=blog&limit=1');
@@ -316,6 +316,42 @@ test('search defaults, literal modifiers and optional local semantic ranking', a
   assert(response.results[0].heading);
   assert(response.results[0].snippet);
   assert.deepEqual(await search({ q: 'ocean', collection: 'blog' }), []);
+});
+
+test('opt-in RE2 search respects boundaries, filters, metadata and section anchors', async () => {
+  const search = async (q, extra = {}) => (await get('/api/search.json?' +
+    new URLSearchParams({ q, regex: true, ...extra }))).results;
+  const [foot] = await search('bath(y|i)metry', { collection: 'blog', tag: 'tide-pools' });
+  assert.equal(foot.url, site + '/blog/voyage/#footnote-label');
+  assert.match(foot.snippet, /Bathymetry/);
+  assert.deepEqual(await search('bath(y|i)metry', { case_sensitive: true }), []);
+  assert.deepEqual(await search('coast', { whole_word: true }), []);
+  assert.equal((await search('caf[éè]', { whole_word: true }))[0].slug, 'nested/fixture');
+  assert.equal((await search('Zoë Q[a-z]+'))[0].slug, 'byline-fixture');
+  assert.equal((await search('^a subsec.ion$'))[0].heading, 'A subsection');
+  assert.equal((await search('an observation', { limit: 1 })).length, 1);
+  assert.equal((await search('Coast.*', { regex: false, mode: 'exact' })).length, 0);
+  assert.equal((await search('Coast.*'))[0].slug, 'voyage');
+  assert((await search('An observation.*'))[0].snippet.length < 340);
+});
+
+test('invalid or oversized RE2 searches give a useful client error', async () => {
+  for (const q of ['[', '(?=note)', '(ab)\\1', 'x*', 'x'.repeat(129), 'x{600}', 'x{300}']) {
+    const res = await request('/api/search.json?' + new URLSearchParams({ q, regex: true }));
+    assert.equal(res.status, 400, q);
+    assert.match((await res.json()).error, /regex|RE2/i);
+  }
+});
+
+test('an oversized field fails before matching and cannot silently truncate results', async () => {
+  const { entries } = await json('search/index.json');
+  const entry = { ...entries[0], o: 'x'.repeat(1_000_001) };
+  const fetch = href => new URL(href).pathname === '/search/index.json'
+    ? Response.json({ entries: [entry] }) : assets(href);
+  const url = new URL('/api/search.json?q=x&regex=true&limit=1', site);
+  const res = await routes.get(url.pathname)({ url, locals: { runtime: { env: { ASSETS: { fetch } } } } });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /budget exceeded/);
 });
 
 test('browser and remote reads agree with HTTP, including legacy MCP text responses', async t => {
@@ -364,7 +400,12 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert((await call('get_embed', { url: 'https://other.example/notes/' })).result.isError);
   assert.equal(globalThis.fetch.mock.callCount(), count);
   const post = { collection: 'notes', slug: 'nested/fixture' };
+  const badRegex = (await call('search', { query: '[', regex: true })).result;
+  assert.equal(badRegex.isError, true);
+  assert.match(badRegex.content[0].text, /Invalid RE2/);
+  await assert.rejects(browser.get('search').execute({ query: '[', regex: true }), /Invalid RE2/);
   for (const [name, args] of [['list_posts', { sort: 'oldest', limit: 2 }], ['search', { query: 'Bathymetry' }],
+    ['search', { query: 'Coast[a-z]+', regex: true, whole_word: true, case_sensitive: true }],
     ['search', { query: 'ocean', mode: 'semantic' }],
     ['search', { query: 'Coastal', case_sensitive: true, whole_word: true }],
     ['search', { query: 'Quillstone' }], ['search', { query: 'amberlight calibration', mode: 'exact' }],
