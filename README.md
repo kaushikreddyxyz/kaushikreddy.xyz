@@ -16,7 +16,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   filter. In the palette, **Elsewhere** groups external `@` destinations.
   Click one or press Enter to open it in a new tab. Tab completes it as a
   chip so you can search destinations that support it. Type `/` to browse commands and
-  press Esc to return to search. Use **Full search** in the palette to keep your
+  press Esc to return to search. `/rss` opens the feed in a new tab. `/md` opens
+  the current page’s Markdown or the site’s Markdown index if the page has no mirror.
+  Use **Full search** in the palette to keep your
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
   search page, sort by relevance, date, title, or length. Wider screens offer

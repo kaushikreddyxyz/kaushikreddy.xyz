@@ -114,19 +114,21 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
     '/latest': openLatestPost,
     '/random': openRandomPost,
     '/url': () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
+    '/md': () => window.open(md?.href ?? '/llms.txt', '_blank', 'noopener'),
     '/pattern': () => switchMode('grep'),
     '/semantic': () => switchMode('smart'),
     '/sudo': () => toast(SUDO_MESSAGE),
   };
-  if (md) handlers['/md'] = () => window.open(md.href, '_blank', 'noopener');
   if (embed) handlers[EMBED_COMMAND] = () => {
     const pageURL = new URL(embed.href).searchParams.get('url')!;
     return copyText(iframeHTML(new URL(pageURL), embed.title), 'embed code');
   };
   const commands: PaletteCommand[] = [];
-  for (const { command: name, description, aliases, url } of SITE_ACTIONS) {
-    const run = handlers[name] ?? (url && (() => location.assign(url)));
-    if (run) commands.push({ name, description, run, aliases, keep: ['/pattern', '/semantic'].includes(name) });
+  for (const { command: name, description, aliases, url, newTab } of SITE_ACTIONS) {
+    const run = handlers[name] ?? (url && (() => newTab ? window.open(url, '_blank', 'noopener') : location.assign(url)));
+    if (!run) continue;
+    const label = name === '/md' && !md ? 'Open the Markdown index (new tab)' : description;
+    commands.push({ name, description: label, run, aliases, keep: ['/pattern', '/semantic'].includes(name) });
   }
   if (import.meta.env.DEV) {
     commands.push({ name: '/fonts', description: 'Open the font lab', run: toggleFontLab });

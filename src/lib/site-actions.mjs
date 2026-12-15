@@ -21,6 +21,7 @@ export const SITE_ACTIONS = [
   { command: "/agents", aliases: ["/mcp"], tool: "get_site_info", description: "For AI agents · HTTP, WebMCP and MCP", url: "/agents/" },
   { command: "/url", tool: "get_post", description: "Copy URL for this page" },
   { command: "/md", tool: "get_post", description: "Open this page as Markdown (new tab)" },
+  { command: "/rss", tool: null, description: "Open the RSS feed (new tab)", url: "/rss.xml", newTab: true },
   { command: "/pattern", tool: "search", description: "Use pattern search" },
   { command: "/semantic", tool: "search", description: "Use semantic search" },
   { command: "/sudo", tool: "sudo", description: "Request elevated privileges" },

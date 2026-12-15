@@ -26,6 +26,30 @@ test.beforeEach(async ({ page }) => {
   await page.context().route('**/search/{vocab.json,m2v.bin}', route => route.fulfill({ status: 404 }));
 });
 
+test('palette opens RSS and the appropriate Markdown link in a new tab', async ({ page }) => {
+  // RSS and the index are generated at build time. Use plain text so neither
+  // browser starts a download when checking the new tab's destination.
+  await page.context().route(/\/(rss\.xml|llms\.txt|raw\/.*\.md)$/, route =>
+    route.fulfill({ contentType: 'text/plain', body: 'test' }));
+  for (const [path, command, label, destination] of [
+    ['/', '/rss', 'RSS feed', '/rss.xml'],
+    ['/', '/md', 'page as Markdown', '/raw/pages/home.md'],
+    ['/blog/localizing-factual-recall/', '/md', 'page as Markdown', '/raw/blog/localizing-factual-recall.md'],
+    ['/blog/', '/md', 'Markdown index', '/llms.txt'],
+  ]) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill(command);
+    await expect(dialog.getByRole('option')).toContainText(label);
+    const opened = page.context().waitForEvent('page');
+    await dialog.getByRole('combobox').press('Enter');
+    const tab = await opened;
+    await expect(tab).toHaveURL(new URL(destination, page.url()).href);
+    await tab.close();
+  }
+});
+
 test('articles load the search index when the palette opens', async ({ page }) => {
   const requests = [];
   page.on('request', request => {
