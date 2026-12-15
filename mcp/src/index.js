@@ -142,10 +142,10 @@ export default {
       const guide = origin + '/agents/#mcp';
       if (request.method === 'GET' && accept.includes('text/html') && !accept.includes('text/event-stream')) {
         return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Server - Kaushik Reddy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Endpoint - Kaushik Reddy</title>
 <meta name="color-scheme" content="light dark">
 <main style="margin:15vh auto;text-align:center;line-height:1.6">
-You found my MCP server :)<br>
+You found my MCP endpoint :)<br>
 <a href="${guide}">How to use it</a>
 </main></html>`,
           { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });

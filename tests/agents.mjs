@@ -590,7 +590,9 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal(page.status, 200);
   const welcome = await page.text();
   assert.deepEqual([...welcome.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [site + '/agents/#mcp']);
-  assert(welcome.includes('<title>MCP Server - Kaushik Reddy</title>'));
+  assert(welcome.includes('<title>MCP Endpoint - Kaushik Reddy</title>'));
+  assert(welcome.includes('You found my MCP endpoint :)'));
+  assert(welcome.includes('name="color-scheme" content="light dark"'));
   assert((await read('agents/index.html')).includes('id="mcp"'));
 });
 
