@@ -22,12 +22,26 @@ async function callTool(name, args, origin) {
     form.set(FB_SENDER, args.sender === "Human" ? "Human" : "AI");
     form.set(FB_MESSAGE, message);
     if (args.contact) form.set(FB_CONTACT, String(args.contact).slice(0, 200));
-    const res = await fetch(FEEDBACK_FORM, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
-    });
-    if (!res.ok) throw new Error(`form submission failed: ${res.status}`);
+    // Never replay feedback or contact details on a redirect. A normal
+    // post-redirect-get confirmation needs only a GET, with no form body.
+    const signal = AbortSignal.timeout(10000);
+    try {
+      let res = await fetch(FEEDBACK_FORM, {
+        method: "POST", redirect: 'manual', signal,
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
+      });
+      const location = res.headers.get('Location');
+      if (location && [301, 302, 303].includes(res.status)) {
+        const next = new URL(location, FEEDBACK_FORM);
+        if (next.origin === new URL(FEEDBACK_FORM).origin && next.pathname.startsWith('/forms/')) {
+          res = await fetch(next, { method: 'GET', redirect: 'manual', signal });
+        }
+      }
+      if (!res.ok) throw new Error();
+    } catch {
+      throw new Error('Could not confirm feedback delivery. Do not retry automatically.');
+    }
     return { delivered: true, note: "Feedback submitted." };
   }
   return siteTool(name, args, origin);
@@ -58,7 +72,8 @@ async function checkLimit(limiter, key, headers) {
 
 function validMessage(msg) {
   return msg?.jsonrpc === '2.0' && typeof msg.method === 'string' &&
-    (!('id' in msg) || ['number', 'string'].includes(typeof msg.id));
+    !('result' in msg) && !('error' in msg) &&
+    (!('id' in msg) || typeof msg.id === 'string' || Number.isFinite(msg.id));
 }
 
 function submitsFeedback(msg) {
@@ -110,8 +125,10 @@ export default {
     const origin = new URL(env.SITE_ORIGIN || DEFAULT_ORIGIN).origin;
     const metadata = await discoveryResponse(request, origin, env.PUBLIC_MCP_URL);
     if (metadata) return metadata;
+    const endpoint = new URL(request.url);
+    if (!['/', '/mcp', '/mcp/'].includes(endpoint.pathname)) return new Response('Not found', { status: 404 });
     const browser = request.headers.get('Origin');
-    if (browser && ![origin, new URL(request.url).origin, ...(env.ALLOWED_ORIGINS ?? '').split(',')].includes(browser))
+    if (browser && ![origin, endpoint.origin, ...(env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim())].includes(browser))
       return new Response('Origin not allowed', { status: 403 });
     const headers = {
       'Access-Control-Allow-Origin': browser || '*',
@@ -174,6 +191,12 @@ export default {
     for (let i = 1; i < messages.length; i++) {
       const denied = await checkLimit(env.MCP_LIMIT, key, headers);
       if (denied) return denied;
+    }
+    if (batch) {
+      const ids = messages.filter(m => m?.id !== undefined).map(m => m.id);
+      if (new Set(ids).size !== ids.length) {
+        return Response.json(rpcError(null, -32600, 'Use a unique request ID for each batch entry.'), { status: 400, headers });
+      }
     }
     for (const message of messages) {
       if (!submitsFeedback(message)) continue;

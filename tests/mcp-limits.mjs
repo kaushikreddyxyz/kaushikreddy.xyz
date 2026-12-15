@@ -53,12 +53,77 @@ test('invalid POSTs count, and missing connecting IPs use a shared fallback', as
 test('legacy batches count each message, cap batch size, and check quotas before dispatch', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('mock'));
   const env = limits(2);
-  assert.equal((await post(env, [ping, ping])).status, 200);
+  assert.equal((await post(env, [ping, { ...ping, id: 2 }])).status, 200);
   assert.equal((await post(env)).status, 429);
   assert.equal((await post(limits(20), Array(11).fill(ping))).status, 400);
-  assert.equal((await post(limits(1, 1), [feedback, ping])).status, 429);
-  assert.equal((await post(limits(10, 1), [feedback, feedback])).status, 429);
+  assert.equal((await post(limits(1, 1), [feedback, { ...ping, id: 2 }])).status, 429);
+  assert.equal((await post(limits(10, 1), [feedback, { ...feedback, id: 2 }])).status, 429);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('only the advertised RPC routes accept calls, including older clients without version headers', async () => {
+  const env = limits(10);
+  const method = 'POST';
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+  const request = (path, msg) => worker.fetch(new Request('https://mcp.example' + path,
+    { method, headers, body: JSON.stringify(msg) }), env);
+  const card = await worker.fetch(new Request('https://mcp.example/server-card',
+    { headers: { Origin: 'https://reader.example' } }), env);
+  assert.equal(card.headers.get('Access-Control-Allow-Origin'), '*');
+  const { name, version } = await card.json();
+  for (const path of ['/', '/mcp', '/mcp/']) {
+    const init = await request(path, { ...ping, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
+    assert.equal(init.headers.get('Mcp-Session-Id'), null);
+    const { result } = await init.json();
+    assert.equal(result.protocolVersion, '2025-03-26');
+    assert.equal(result.serverInfo.name, name);
+    assert.equal(result.serverInfo.version, version);
+    const { result: read } = await (await request(path, { ...ping, method: 'tools/call', params: { name: 'get_site_info' } })).json();
+    assert.equal(read.structuredContent, undefined);
+    assert.equal(JSON.parse(read.content[0].text).url, origin + '/');
+  }
+});
+
+test('a repeated ID, ambiguous RPC message or wrong path cannot submit feedback', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'));
+  const env = limits(10, 10);
+  assert.equal((await post(env, [feedback, feedback])).status, 400);
+  for (const field of ['result', 'error']) {
+    const reply = await post(env, { ...feedback, [field]: {} });
+    assert.equal((await reply.json()).error.code, -32600);
+  }
+  const wrong = new Request('https://mcp.example/missing', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(feedback),
+  });
+  assert.equal((await worker.fetch(wrong, env)).status, 404);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('feedback handles confirmation pages but never replays a POST or claims unknown delivery', async t => {
+  const env = limits(10, 10);
+  const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.redirect, 'manual');
+    if (init.method === 'POST') return new Response(null, { status: 303, headers: { Location: '/forms/confirmed' } });
+    assert.equal(init.method, 'GET');
+    assert.equal(init.body, undefined);
+    assert.equal(String(url), 'https://docs.google.com/forms/confirmed');
+    return new Response('OK');
+  });
+  const result = await post(env, feedback, { 'MCP-Protocol-Version': '2025-11-25' });
+  assert.equal((await result.json()).result.structuredContent.delivered, true);
+  assert.equal(mock.mock.callCount(), 2);
+  for (const reply of [
+    () => Response.redirect('https://other.example/', 302),
+    () => Response.redirect('https://docs.google.com/forms/again', 307),
+    () => { throw new Error('mock timeout'); },
+  ]) {
+    mock.mock.resetCalls();
+    mock.mock.mockImplementation(reply);
+    const { result } = await (await post(env, feedback)).json();
+    assert(result.isError);
+    assert.match(result.content[0].text, /Do not retry automatically/);
+    assert.equal(mock.mock.callCount(), 1);
+  }
 });
 
 test('only valid submissions consume the tighter quota and reads still work', async t => {
