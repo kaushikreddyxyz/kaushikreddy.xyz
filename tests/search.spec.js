@@ -26,6 +26,59 @@ test.beforeEach(async ({ page }) => {
   await page.context().route('**/search/{vocab.json,m2v.bin}', route => route.fulfill({ status: 404 }));
 });
 
+test('palette opens RSS and the appropriate Markdown link in a new tab', async ({ page }) => {
+  // RSS and the index are generated at build time. Use plain text so neither
+  // browser starts a download when checking the new tab's destination.
+  await page.context().route(/\/(rss\.xml|llms\.txt|raw\/.*\.md)$/, route =>
+    route.fulfill({ contentType: 'text/plain', body: 'test' }));
+  for (const [path, command, label, destination] of [
+    ['/', '/rss', 'RSS feed', '/rss.xml'],
+    ['/', '/md', 'page as Markdown', '/raw/pages/home.md'],
+    ['/blog/localizing-factual-recall/', '/md', 'page as Markdown', '/raw/blog/localizing-factual-recall.md'],
+    ['/blog/', '/md', 'Markdown index', '/llms.txt'],
+  ]) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').fill(command);
+    await expect(dialog.getByRole('option')).toContainText(label);
+    const opened = page.context().waitForEvent('page');
+    await dialog.getByRole('combobox').press('Enter');
+    const tab = await opened;
+    await expect(tab).toHaveURL(new URL(destination, page.url()).href);
+    await tab.close();
+  }
+});
+
+test('latest waits for the index and keeps catalog order on tied dates', async ({ page }) => {
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route('**/search/index.json', async route => {
+    await promise;
+    await route.fulfill({ json: { dims: 1, entries: [
+      { ...note, u: '/agents/' }, { ...note, u: '/blog/first/#section' }, note,
+    ] } });
+  });
+  await page.route('**/blog/first/', route => route.fulfill({ body: 'First' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = page.getByRole('dialog').getByRole('combobox');
+  await input.fill('/latest');
+  await input.press('Enter');
+  resolve();
+  await expect(page).toHaveURL(/\/blog\/first\/$/);
+});
+
+test('random explains an empty catalog instead of opening a standalone page', async ({ page }) => {
+  await page.route('**/search/index.json', route =>
+    route.fulfill({ json: { dims: 1, entries: [{ ...note, u: '/agents/' }] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const input = page.getByRole('dialog').getByRole('combobox');
+  await input.fill('/random');
+  await input.press('Enter');
+  await expect(page.locator('.toast')).toHaveText('No published posts yet.');
+});
+
 test('articles load the search index when the palette opens', async ({ page }) => {
   const requests = [];
   page.on('request', request => {
@@ -110,6 +163,88 @@ test('Pattern search reads URL settings and keeps the address stable as controls
   await expect(count).toHaveText('2 pages', { useInnerText: true });
   await expect(rows.first()).toContainText(note.t);
 });
+
+test('Regex keeps palette and URL matches, case, highlights and grouped counts in sync', async ({ page }) => {
+  // Matching and highlighting must both avoid compiling the pattern on the UI thread.
+  await page.addInitScript(() => {
+    window.RegExp = new Proxy(RegExp, {
+      construct(target, args) {
+        if (String(args[0]).includes('N[e]edle')) window.compiledOnMain = true;
+        return Reflect.construct(target, args);
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const palette = page.getByRole('dialog');
+  await palette.getByRole('button', { name: 'Pattern', exact: true }).click();
+  await palette.getByRole('button', { name: 'Regex' }).click();
+  await palette.getByRole('button', { name: 'Match case' }).click();
+  await palette.getByRole('combobox').fill('N[e]edle');
+  await expect(palette.getByRole('option')).toHaveCount(1);
+  await expect(palette.getByRole('option')).toContainText(note.t);
+  await expect(palette.locator('mark')).toHaveText('Needle');
+  expect(await page.evaluate(() => window.compiledOnMain)).toBeFalsy();
+  await palette.getByRole('link', { name: 'Full search' }).click();
+  await expect(page).toHaveURL(/[?&]regex=1(?:&|$)/);
+  const rows = page.locator('#sp-results > li');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator('mark')).toHaveText('Needle');
+  await page.getByRole('button', { name: 'Grouped', exact: true }).click();
+  await page.getByRole('button', { name: 'Match case' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('100 matches');
+  await expect(rows.first().locator('mark')).toHaveText('needle');
+  // A pending worker has no results yet and must not reset the requested page.
+  await page.goto('/search/?mode=pattern&regex=1&q=N%5Be%5Dedle&page=2');
+  await expect(page.locator('#sp-count-value')).toHaveText('101 / 101 results');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator('mark')).toHaveText('Needle');
+  expect(await page.evaluate(() => window.compiledOnMain)).toBeFalsy();
+});
+
+for (const surface of ['page', 'palette']) {
+  test(`Regex timeout, invalid input and recovery on the ${surface}`, async ({ page }) => {
+    // Stall the first regex worker without evaluating an expensive pattern.
+    // The next query uses a real worker, including on WebKit.
+    await page.addInitScript(() => {
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          super(url, options);
+          this.stall = options?.name === 'search-regex' && !window.regexState;
+        }
+        postMessage(...args) {
+          if (!this.stall) return super.postMessage(...args);
+          window.regexState = 'pending';
+        }
+        terminate() {
+          if (this.stall) window.regexState = 'terminated';
+          super.terminate();
+        }
+      };
+    });
+    await page.goto('/search/?mode=pattern&regex=1' + (surface === 'page' ? '&q=needle' : ''));
+    const palette = page.getByRole('dialog');
+    const input = surface === 'page' ? page.locator('#sp-input') : palette.getByRole('combobox');
+    const message = surface === 'page' ? page.locator('#sp-message') : palette.locator('.search-message');
+    const rows = surface === 'page' ? page.locator('#sp-results > li') : palette.getByRole('option');
+    if (surface === 'palette') {
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await input.fill('needle');
+    }
+    await page.waitForFunction(() => window.regexState === 'pending', undefined, { timeout: 3000 });
+    await expect(input).toBeEditable();
+    await expect(message).toContainText('timed out');
+    expect(await page.evaluate(() => window.regexState)).toBe('terminated');
+    await expect(rows).toHaveCount(0);
+    await input.fill('[');
+    await expect(message).toContainText('Invalid regular expression');
+    await input.fill('bea[c]on');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator('mark')).toHaveText('beacon');
+    await expect(message).toBeHidden();
+  });
+}
 
 test('menu sorting reads the initial order from the URL and keeps the address stable', async ({ page }) => {
   const initial = '/tags/demo/?sort=title';

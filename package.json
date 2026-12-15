@@ -5,14 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/build-search-index.mjs",
+    "build": "astro build --force && node scripts/build-search-index.mjs",
     "build:dev-ci": "node scripts/check-fonts.mjs --require-private && SITE=https://dev.kaushikreddy.xyz npm run build",
-    "preview": "npm run build && wrangler dev",
+    "preview": "SITE=http://127.0.0.1:${PORT:-8787} npm run build && wrangler dev --local --ip 127.0.0.1 --port ${PORT:-8787}",
     "check": "astro check",
+    "test:agents": "node --test tests/agents.mjs tests/availability.mjs tests/mcp-limits.mjs tests/exports.mjs",
     "test:search": "playwright test",
     "predeploy": "node scripts/check-fonts.mjs",
     "deploy": "SITE=https://dev.kaushikreddy.xyz npm run build && wrangler deploy",
-    "deploy:public": "wrangler deploy --config landing/wrangler.jsonc",
+    "build:landing": "node scripts/build-landing.mjs",
+    "deploy:public": "npm run build:landing && wrangler deploy --config landing/wrangler.jsonc",
     "cf-typegen": "wrangler types",
     "deploy:mcp": "wrangler deploy --config mcp/wrangler.toml"
   },
@@ -21,17 +23,23 @@
     "@fontsource-variable/geist": "^5.2.8",
     "@fontsource-variable/geist-mono": "^5.2.7",
     "astro": "^5.2.0",
+    "parse5": "^7.3.0",
+    "re2js": "2.11.0",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",
     "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
     "sharp": "^0.34.5",
-    "unist-util-visit": "^5.1.0"
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
+    "yaml": "2.8.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.6",
     "@playwright/test": "1.62.1",
     "@types/node": "^22.13.4",
+    "esbuild": "0.25.12",
     "typescript": "^5.8.2",
     "wrangler": "^4.107.0"
   }

@@ -1,235 +1,48 @@
-// MCP server for kaushikreddy.xyz — stateless Streamable HTTP transport.
-// Exposes the site's machine-access surface (raw markdown mirrors +
-// static search index) as MCP tools: list_posts, get_post, search.
-// Data is fetched from the deployed static site (SITE_ORIGIN); the
-// worker holds no state of its own beyond an in-isolate cache.
+// Stateless Streamable HTTP. The site owns all content and ranking.
+import { MCP_TOOLS, siteTool, validate } from '../../src/lib/agent-tools.mjs';
+import { DEFAULT_ORIGIN } from '../../src/lib/site-actions.mjs';
+import { bookMeeting } from './availability.js';
+import { serverInfo, versions } from '../discovery.mjs';
+import { discoveryResponse } from './discovery.js';
 
-const PROTOCOL_VERSION = "2025-03-26";
-
-const TOOLS = [
-  {
-    name: "list_posts",
-    description:
-      "List everything published on kaushikreddy.xyz (blog posts, notes, research write-ups) with title, date, tags, HTML url, and raw markdown url.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "get_post",
-    description:
-      "Fetch the full raw Markdown of one post. Use the collection and slug from list_posts (e.g. collection='blog', slug='localizing-factual-recall').",
-    inputSchema: {
-      type: "object",
-      properties: {
-        collection: { type: "string", enum: ["blog", "notes", "research", "pages"] },
-        slug: { type: "string" },
-      },
-      required: ["collection", "slug"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "search",
-    description:
-      "Search the site's per-section index. Returns matching sections with title, heading, deep-link url, and a snippet.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string" },
-        limit: { type: "number", description: "Max results (default 8)" },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "get_citation",
-    description:
-      "Get a BibTeX citation for a post (same output as the site's /cite command).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        collection: { type: "string", enum: ["blog", "notes", "research"] },
-        slug: { type: "string" },
-      },
-      required: ["collection", "slug"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "book_meeting",
-    description:
-      "Get Kaushik's meeting-booking links (Cal.com). Returns direct scheduling URLs for 15- and 30-minute slots; give the URL to your human to pick a time (the booking page itself is interactive).",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "list_site_actions",
-    description:
-      "The parity map between the human UI (command palette) and this MCP server: every human-facing site action with its command name, MCP tool equivalent, and URL. Fetch this to see everything a human can do here.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "send_feedback",
-    description:
-      "Send Kaushik feedback (anonymous by default; same form humans use). Kaushik aspires to Crocker's Rules — be maximally clear and direct. The form asks whether the sender is a human or an AI; identify accordingly (default: AI).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        message: { type: "string", description: "The feedback text (max ~4000 chars)" },
-        sender: {
-          type: "string",
-          enum: ["AI", "Human"],
-          description: "Who this feedback is from — 'AI' if you (the agent) authored it, 'Human' only when relaying a human's words verbatim. Default: AI.",
-        },
-        contact: { type: "string", description: "Optional contact info (email/handle) if a reply is wanted." },
-      },
-      required: ["message"],
-      additionalProperties: false,
-    },
-  },
-];
-
-const CAL_BASE = "https://cal.com/kaushikreddyxyz";
 const FEEDBACK_FORM =
   "https://docs.google.com/forms/d/e/1FAIpQLSeq4Za7B76NJS2ah6FWCes2hw6lSU2WTviFJLtMEqaew5rA8g/formResponse";
-// Form fields: sender identity (required), feedback text (required),
-// optional contact.
-const FB_SENDER = "entry.1438150438";
-const FB_MESSAGE = "entry.274389824";
-const FB_CONTACT = "entry.1158843188";
 
-let indexCache = null;
-let indexCacheAt = 0;
-const INDEX_TTL_MS = 5 * 60 * 1000;
-
-async function loadIndex(origin) {
-  const now = Date.now();
-  if (indexCache && now - indexCacheAt < INDEX_TTL_MS) return indexCache;
-  const res = await fetch(`${origin}/search/index.json`);
-  if (!res.ok) throw new Error(`index fetch failed: ${res.status}`);
-  const j = await res.json();
-  // index.json is { dims, calib, entries: [...] }
-  indexCache = j.entries || j;
-  indexCacheAt = now;
-  return indexCache;
-}
-
-function docsFrom(entries, origin) {
-  const seen = new Map();
-  for (const e of entries) {
-    const path = e.u.split("#")[0];
-    if (seen.has(path)) continue;
-    const m = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
-    seen.set(path, {
-      title: e.t,
-      url: origin + path,
-      raw_url: m ? `${origin}/raw/${m[1]}/${m[2]}.md` : undefined,
-      collection: m ? m[1] : "pages",
-      slug: m ? m[2] : undefined,
-      date: e.d || undefined,
-      tags: e.g || [],
-    });
-  }
-  return [...seen.values()];
-}
-
-function lexScore(entry, terms) {
-  const hay = (entry.t + " " + (entry.h || "") + " " + entry.o).toLowerCase();
-  let score = 0;
-  for (const t of terms) {
-    if (!t) continue;
-    const inTitle = (entry.t + " " + (entry.h || "")).toLowerCase().includes(t);
-    const n = hay.split(t).length - 1;
-    if (n > 0) score += Math.log(1 + n) + (inTitle ? 2 : 0);
-  }
-  return score;
-}
-
-async function callTool(name, args, origin) {
-  if (name === "list_posts") {
-    const idx = await loadIndex(origin);
-    return { posts: docsFrom(idx, origin) };
-  }
-  if (name === "get_post") {
-    const { collection, slug } = args;
-    if (!/^[a-z0-9-]+$/i.test(slug)) throw new Error("bad slug");
-    const res = await fetch(`${origin}/raw/${collection}/${slug}.md`);
-    if (!res.ok) throw new Error(`not found: ${collection}/${slug} (${res.status})`);
-    return { markdown: await res.text(), url: `${origin}/${collection}/${slug}/` };
-  }
-  if (name === "search") {
-    const idx = await loadIndex(origin);
-    const terms = String(args.query).toLowerCase().split(/\s+/).filter(Boolean);
-    const limit = Math.min(Math.max(args.limit || 8, 1), 25);
-    const scored = idx
-      .map((e) => ({ e, s: lexScore(e, terms) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, limit);
-    return {
-      results: scored.map(({ e }) => ({
-        title: e.t,
-        heading: e.h || null,
-        url: origin + e.u,
-        date: e.d || undefined,
-        tags: e.g || [],
-        snippet: e.o.slice(0, 240),
-      })),
-    };
-  }
-  if (name === "get_citation") {
-    const { collection, slug } = args;
-    const idx = await loadIndex(origin);
-    const doc = docsFrom(idx, origin).find(
-      (d) => d.collection === collection && d.slug === slug
-    );
-    if (!doc) throw new Error(`not found: ${collection}/${slug}`);
-    const year = (doc.date || "").slice(0, 4) || "n.d.";
-    const key = `reddy${year}${slug.replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
-    const bib = `@misc{${key},\n  author = {Reddy, Kaushik},\n  title = {${doc.title}},\n  year = {${year}},\n  howpublished = {\\url{${doc.url}}}\n}`;
-    return { bibtex: bib };
-  }
-  if (name === "book_meeting") {
-    // Probe candidate event slugs so renames on Cal.com are picked up
-    // automatically (cached with the index TTL semantics).
-    const candidates = ["chat", "15min", "30min", "book-meeting"];
-    const checks = await Promise.all(
-      candidates.map(async (s) => {
-        try {
-          const r = await fetch(`${CAL_BASE}/${s}`, { method: "HEAD" });
-          return r.ok ? { slug: s, url: `${CAL_BASE}/${s}` } : null;
-        } catch {
-          return null;
-        }
-      })
-    );
-    const options = checks.filter(Boolean);
-    return {
-      booking_page: CAL_BASE,
-      options: options.length ? options : [{ slug: "all", url: CAL_BASE }],
-      note: "Open the url to pick a time slot; booking completes on Cal.com.",
-    };
-  }
-  if (name === "list_site_actions") {
-    const res = await fetch(`${origin}/actions.json`);
-    if (!res.ok) throw new Error(`actions fetch failed: ${res.status}`);
-    return await res.json();
-  }
-  if (name === "send_feedback") {
-    const message = String(args.message || "").slice(0, 4000).trim();
-    if (!message) throw new Error("empty message");
-    const form = new URLSearchParams();
-    form.set(FB_SENDER, args.sender === "Human" ? "Human" : "AI");
-    form.set(FB_MESSAGE, message);
-    if (args.contact) form.set(FB_CONTACT, String(args.contact).slice(0, 200));
-    const res = await fetch(FEEDBACK_FORM, {
-      method: "POST",
+// The tool schema already validates sender, message and optional contact.
+async function submitFeedback({ sender = 'AI', message, contact }) {
+  const form = new URLSearchParams({
+    'entry.1438150438': sender,
+    'entry.274389824': message.trim(),
+  });
+  if (contact) form.set('entry.1158843188', contact);
+  // Never replay feedback or contact details on a redirect. A normal
+  // post-redirect-get confirmation needs only a GET, with no form body.
+  const signal = AbortSignal.timeout(10000);
+  try {
+    let res = await fetch(FEEDBACK_FORM, {
+      method: "POST", redirect: 'manual', signal,
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: form.toString(),
     });
-    if (!res.ok) throw new Error(`form submission failed: ${res.status}`);
-    return { delivered: true, note: "Feedback submitted anonymously." };
+    const location = res.headers.get('Location');
+    if (location && [301, 302, 303].includes(res.status)) {
+      const next = new URL(location, FEEDBACK_FORM);
+      if (next.origin === new URL(FEEDBACK_FORM).origin && next.pathname.startsWith('/forms/')) {
+        res = await fetch(next, { method: 'GET', redirect: 'manual', signal });
+      }
+    }
+    if (!res.ok) throw new Error();
+  } catch {
+    throw new Error('Could not confirm feedback delivery. Do not retry automatically.');
   }
-  throw new Error(`unknown tool: ${name}`);
+  // A successful form response is not a delivery receipt.
+  return { submitted: true, note: 'Form request completed. Delivery is unconfirmed. Do not resend automatically.' };
+}
+
+function callTool(name, args, origin) {
+  if (name === 'book_meeting') return bookMeeting(args);
+  if (name === 'send_feedback') return submitFeedback(args);
+  return siteTool(name, args, origin);
 }
 
 function rpcResult(id, result) {
@@ -240,64 +53,151 @@ function rpcError(id, code, message) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-async function handleRpc(msg, env) {
+// The binding reports success, not the exact reset time. Give clients one
+// full window and never dispatch a write if the binding is unavailable.
+async function checkLimit(limiter, key, headers) {
+  let status = 503;
+  try {
+    if ((await limiter.limit({ key })).success) return null;
+    status = 429;
+  } catch {
+    // No client identifiers or request contents in logs or error responses.
+  }
+  return Response.json({ error: status === 429 ? 'Too many requests.' : 'Rate limiter unavailable.' }, {
+    status, headers: { ...headers, 'Retry-After': '60', 'Cache-Control': 'no-store' },
+  });
+}
+
+function validMessage(msg) {
+  return msg?.jsonrpc === '2.0' && typeof msg.method === 'string' &&
+    !('result' in msg) && !('error' in msg) &&
+    (!('id' in msg) || typeof msg.id === 'string' || Number.isFinite(msg.id));
+}
+
+function submitsFeedback(msg) {
+  if (!validMessage(msg) || msg.id === undefined || msg.method !== 'tools/call' ||
+      msg.params?.name !== 'send_feedback') return false;
+  try {
+    validate(MCP_TOOLS.find(t => t.name === 'send_feedback'), msg.params.arguments);
+    return true;
+  } catch {
+    return false; // handleRpc will return the normal validation error.
+  }
+}
+
+async function handleRpc(msg, origin, version) {
+  if (!validMessage(msg)) return rpcError(null, -32600, 'Invalid JSON-RPC request.');
   const { id, method, params } = msg;
-  if (method === "initialize") {
+  // Never dispatch a tool from a notification, including in legacy batches.
+  if (id === undefined) return null;
+  if (method === 'initialize') {
     return rpcResult(id, {
-      protocolVersion: PROTOCOL_VERSION,
+      protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: "kaushikreddy-xyz", version: "1.2.0" },
-      instructions:
-        "Tools for reading and searching kaushikreddy.xyz. Cite sections with their deep-link urls (heading anchors are stable).",
+      serverInfo,
+      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback sends a message to the site owner. Invoke it solely on explicit request.',
     });
   }
-  if (method === "ping") return rpcResult(id, {});
-  if (method === "tools/list") return rpcResult(id, { tools: TOOLS });
-  if (method === "tools/call") {
-    try {
-      const out = await callTool(params.name, params.arguments || {}, env.SITE_ORIGIN);
-      return rpcResult(id, {
-        content: [{ type: "text", text: JSON.stringify(out, null, 2) }],
-      });
-    } catch (err) {
-      return rpcResult(id, {
-        content: [{ type: "text", text: `Error: ${err.message}` }],
-        isError: true,
-      });
-    }
+  if (method === 'ping') return rpcResult(id, {});
+  if (method === 'tools/list') return rpcResult(id, { tools: MCP_TOOLS });
+  if (method !== 'tools/call') return rpcError(id, -32601, 'Method not found: ' + method);
+  const tool = MCP_TOOLS.find(t => t.name === params?.name);
+  if (!tool) return rpcError(id, -32602, 'Unknown tool. See tools/list.');
+  const args = params.arguments === undefined ? {} : params.arguments;
+  try {
+    validate(tool, args);
+    const out = await callTool(tool.name, args, origin);
+    // Stateless HTTP clients echo the negotiated version on each call.
+    // Keep the required content array without sending the entire post twice.
+    if (version && version !== '2025-03-26')
+      return rpcResult(id, { content: [], structuredContent: out });
+    return rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(out) }] });
+  } catch (error) {
+    return rpcResult(id, {
+      content: [{ type: 'text', text: 'Error: ' + error.message }], isError: true,
+    });
   }
-  if (method?.startsWith("notifications/")) return null; // ack, no body
-  return rpcError(id, -32601, `method not found: ${method}`);
 }
 
 export default {
   async fetch(request, env) {
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type, mcp-session-id, mcp-protocol-version",
+    const origin = new URL(env.SITE_ORIGIN || DEFAULT_ORIGIN).origin;
+    const metadata = await discoveryResponse(request, origin, env.PUBLIC_MCP_URL);
+    if (metadata) return metadata;
+    const endpoint = new URL(request.url);
+    if (!['/', '/mcp', '/mcp/'].includes(endpoint.pathname)) return new Response('Not found', { status: 404 });
+    const browser = request.headers.get('Origin');
+    if (browser && ![origin, endpoint.origin, ...(env.ALLOWED_ORIGINS ?? '').split(',').map(s => s.trim())].includes(browser))
+      return new Response('Origin not allowed', { status: 403 });
+    const headers = {
+      'Access-Control-Allow-Origin': browser || '*',
+      'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type, mcp-session-id, mcp-protocol-version',
+      'Access-Control-Expose-Headers': 'Retry-After',
+      'Vary': 'Origin, Accept',
     };
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (request.method !== "POST") {
-      return new Response(
-        "kaushikreddy.xyz MCP server. POST JSON-RPC (MCP Streamable HTTP) to this URL.",
-        { status: 405, headers: cors }
-      );
+    if (request.method === 'OPTIONS') return new Response(null, { headers });
+    if (request.method !== 'POST') {
+      const accept = request.headers.get('Accept') ?? '';
+      const guide = origin + '/agents/#mcp';
+      if (request.method === 'GET' && accept.includes('text/html') && !accept.includes('text/event-stream')) {
+        return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Server - Kaushik Reddy</title>
+<meta name="color-scheme" content="light dark">
+<main style="margin:15vh auto;text-align:center;line-height:1.6">
+You found my MCP server :)<br>
+<a href="${guide}">How to use it</a>
+</main></html>`,
+          { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      return new Response(`MCP (Streamable HTTP). POST JSON-RPC here. No sign-in required.\n${guide}`,
+        { status: 405, headers: { ...headers, Allow: 'POST, OPTIONS' } });
     }
+    // Cloudflare supplies the connecting IP. Missing IPs (e.g. local
+    // previews) share one bucket; never trust a client-supplied forwarded IP.
+    const key = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const blocked = await checkLimit(env.MCP_LIMIT, key, headers);
+    if (blocked) return blocked;
+    const version = request.headers.get('MCP-Protocol-Version');
+    if (version && !versions.includes(version))
+      return new Response('Unsupported MCP protocol version', { status: 400, headers });
     let body;
     try {
       body = await request.json();
     } catch {
-      return Response.json(rpcError(null, -32700, "parse error"), { status: 400, headers: cors });
+      return Response.json(rpcError(null, -32700, 'Invalid JSON.'), { status: 400, headers });
     }
-    const messages = Array.isArray(body) ? body : [body];
+    const batch = Array.isArray(body);
+    if (batch && (!body.length || (version && version !== '2025-03-26'))) {
+      return Response.json(rpcError(null, -32600, 'Expected one JSON-RPC message.'), { status: 400, headers });
+    }
+    const messages = batch ? body : [body];
+    if (messages.length > 10) {
+      return Response.json(rpcError(null, -32600, 'Maximum batch size is 10.'), { status: 400, headers });
+    }
+    // Reserve the entire batch before any side effects. The first message
+    // was charged above. This Wrangler version lacks weighted limit calls.
+    for (let i = 1; i < messages.length; i++) {
+      const denied = await checkLimit(env.MCP_LIMIT, key, headers);
+      if (denied) return denied;
+    }
+    if (batch) {
+      const ids = messages.filter(m => m?.id !== undefined).map(m => m.id);
+      if (new Set(ids).size !== ids.length) {
+        return Response.json(rpcError(null, -32600, 'Use a unique request ID for each batch entry.'), { status: 400, headers });
+      }
+    }
+    for (const message of messages) {
+      if (!submitsFeedback(message)) continue;
+      const denied = await checkLimit(env.FEEDBACK_LIMIT, key, headers);
+      if (denied) return denied;
+    }
     const replies = [];
-    for (const m of messages) {
-      const r = await handleRpc(m, env);
-      if (r && m.id !== undefined) replies.push(r);
+    for (const message of messages) {
+      const reply = await handleRpc(message, origin, version);
+      if (reply) replies.push(reply);
     }
-    if (replies.length === 0) return new Response(null, { status: 202, headers: cors });
-    const payload = Array.isArray(body) ? replies : replies[0];
-    return Response.json(payload, { headers: cors });
+    if (!replies.length) return new Response(null, { status: 202, headers });
+    return Response.json(batch ? replies : replies[0], { headers });
   },
 };

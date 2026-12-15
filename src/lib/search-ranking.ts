@@ -35,7 +35,7 @@ export function hasOnlyRepeatedLetterRuns(queryTerms: string[]): boolean {
 
 // Light stemming so plurals and simple suffixes still match — used only
 // until the model is ready; embedding expansion below is strictly better.
-function stemOf(t: string): string | null {
+export function stemOf(t: string): string | null {
   if (t.length < 5) return null;
   if (t.endsWith('ing')) return t.slice(0, -3);
   if (t.endsWith('es')) return t.slice(0, -2);
@@ -69,7 +69,8 @@ export class SearchRanker {
   private vocabTokens: { tok: string; id: number }[] | null = null;
   private readonly expCache = new Map<string, { w: string; wt: number }[]>();
 
-  constructor(private readonly index: SearchIndex, private readonly model: Model | null = null) {}
+  constructor(private readonly index: SearchIndex, private readonly model: Model | null = null,
+    private readonly expandTerms = true) {}
 
   // Embedding-based query expansion: each query term pulls in its nearest
   // vocabulary neighbours ("editing" → "edit", "edits") which contribute to
@@ -114,7 +115,7 @@ export class SearchRanker {
   }
 
   private variantsOf(term: string): { w: string; wt: number }[] {
-    if (this.model) {
+    if (this.model && this.expandTerms) {
       return [{ w: term, wt: 1 }, ...this.expansionsOf(term, this.model)];
     }
     const stem = stemOf(term);
@@ -180,6 +181,7 @@ export class SearchRanker {
     if (this.model && mode === 'smart') {
       const qv = embed(this.model, distinctQueryWords(text));
       const sem = pool.map((e) => {
+        if (!e.v) return 0; // A catalog-only metadata entry has no passage vector.
         const v = decodeVec(e);
         let dot = 0;
         for (let d = 0; d < this.index.dims; d++) dot += qv[d] * v[d];

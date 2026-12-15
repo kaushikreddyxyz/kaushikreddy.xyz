@@ -7,17 +7,16 @@
 import {
   index, indexFacets, loadIndex, modelState, onSearchUpdate, RERANK_DEPTH, smartResults, warmSearchModel,
 } from '../lib/search-engine';
+import { termRegexes, terms, type SearchMode } from '../lib/search-matching';
+import { PatternSearch, patternSnippets } from './pattern-search';
 import {
-  buildGrepRegex, excerptsOf, filteredEntries, patternHits, patternText, termRegexes, terms, type SearchMode,
-} from '../lib/search-matching';
-import {
-  chipLabel, compactSearchUI, EXTERNAL, filterSuggestions, filterValues, grepOpts, hasChip, isFilterCompletionKey,
+  chipLabel, compactSearchUI, EXTERNAL, filterSuggestions, filterValues, hasChip, isFilterCompletionKey,
   modeBarHTML, pendingToken, searchMode, seeAllUrl, setMode, wireModeBar, wireSearchInput, type Chip,
 } from './search-controls';
 import { initSearchPage } from './search-page';
 import { createPaletteCommands } from './palette-commands';
 import {
-  chipHTML, esc, formatMatchCount, indexMessage, INVALID_REGEX, markMatches, matchIndicator,
+  chipHTML, esc, formatMatchCount, indexMessage, markMatches, matchIndicator,
   modelProgressMessage, noResults, pageCountHeading, pageCountHTML, resultMeta, resultShares,
   resultTitle, setSearchMessage, visibleSemanticResults, type SearchMessage,
 } from './search-presentation';
@@ -51,6 +50,7 @@ type Row =
   | { kind: 'run'; run: () => void; keep?: boolean; command?: string };
 
 const commands = createPaletteCommands(switchPaletteMode);
+const patterns = new PatternSearch();
 
 let overlay: HTMLDivElement | null = null;
 let palette: HTMLDivElement;
@@ -374,9 +374,10 @@ function render(): void {
 
   // Only a single leading slash token opens the command view.
   if (/^\/[a-z-]*\s*$/i.test(raw)) {
+    patterns.cancel();
     setPaletteView('commands');
     const part = raw.trim().toLowerCase().replace(/^\/standard$/, '/pattern');
-    commands.filter(({ name }) => name.startsWith(part)).forEach(({ name, description, run, keep }) => {
+    commands.filter(({ name, aliases }) => name.startsWith(part) || aliases?.some(a => a.startsWith(part))).forEach(({ name, description, run, keep }) => {
       rows.push({ kind: 'run', command: name, run, keep });
       html.push(
         rowHTML(
@@ -407,6 +408,7 @@ function render(): void {
   const text = (completingFilter ? raw.slice(0, -pending.length) : raw).trim();
   const { scopes, tags } = filterValues(chips);
   const externalChip = chips.find((c) => c.kind === 'external');
+  if (externalChip || !text || searchMode !== 'grep') patterns.cancel();
   fullSearchLink.href = seeAllUrl(completingFilter ? text : raw, scopes, tags);
 
   // completion suggestions for a filter being typed
@@ -488,26 +490,15 @@ function render(): void {
     if (!index) {
       message = indexMessage();
     } else if (searchMode === 'grep' && text) {
-      // grep mode in the palette: literal/regex matches, ranked by count
-      const re = buildGrepRegex(text, grepOpts);
-      if (!re) {
-        message = INVALID_REGEX;
-      } else {
-        const pool = filteredEntries(index.entries, scopes, tags);
-        const hits = patternHits(pool, re).slice(0, 5);
-        if (hits.length === 0 && !completingFilter) message = noResults(text);
-        hits.forEach((h) => {
-          rows.push({ kind: 'nav', u: h.entry.u });
-          const ex = excerptsOf(patternText(h.entry), [re], 1);
-          html.push(
-            rowHTML(
-              rows.length - 1,
-              resultTitle(h.entry),
-              ex.length ? markMatches(ex[0], [re]) : esc(h.entry.o),
-              resultMeta(h.entry, `<span class="kbar-kind">${formatMatchCount(h.count)}</span>`)
-            )
-          );
-        });
+      const result = patterns.search(index.entries, text, scopes, tags, render);
+      message = result.message;
+      if (!message && !result.hits.length && !completingFilter) message = noResults(text);
+      for (const hit of result.hits.slice(0, 5)) {
+        rows.push({ kind: 'nav', u: hit.entry.u });
+        html.push(rowHTML(
+          rows.length - 1, resultTitle(hit.entry), patternSnippets(hit, 1)[0],
+          resultMeta(hit.entry, `<span class="kbar-kind">${formatMatchCount(hit.count)}</span>`)
+        ));
       }
     } else {
       const sections = new Set<string>();
@@ -643,6 +634,7 @@ function openPalette(): void {
 
 function closePalette(): void {
   if (!overlay || !open) return;
+  patterns.cancel();
   const restoreFocus = overlay.contains(document.activeElement);
   open = false;
   overlay.classList.remove('open');

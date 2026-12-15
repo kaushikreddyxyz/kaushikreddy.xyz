@@ -1,15 +1,15 @@
 import { smartResults } from '../lib/search-engine';
 import {
-  buildGrepRegex, excerptsOf, filteredEntries, patternHits, patternText, termRegexes, terms,
+  excerptsOf, filteredEntries, termRegexes, terms,
   type Entry, type Result,
 } from '../lib/search-matching';
-import { grepOpts, searchMode } from './search-controls';
+import { searchMode } from './search-controls';
+import { patternSnippets, type PatternSearch, type PatternHit } from './pattern-search';
 import {
-  esc, formatMatchCount, INVALID_REGEX, markMatches, matchIndicator, noResults,
+  esc, formatMatchCount, markMatches, matchIndicator, noResults,
   resultMeta, resultShares, resultTitle, visibleSemanticResults, type SearchMessage,
 } from './search-presentation';
 
-type PatternHit = ReturnType<typeof patternHits>[number];
 type PageHit = Result | PatternHit;
 
 interface PageResults {
@@ -54,19 +54,18 @@ function bestPassages(hits: Result[]): Result[] {
 
 // The list and its counts consume the same accepted matches. When browsing with
 // no query the sidebar instead describes every page eligible under the chips.
-export function searchPageResults(entries: Entry[], query: PageQuery): PageResults {
+export function searchPageResults(entries: Entry[], query: PageQuery, patterns: PatternSearch, refresh: () => void): PageResults {
   const { text, scopes, tags, completingFilter, grouped } = query;
+  if (searchMode !== 'grep' || !text) patterns.cancel();
   if (searchMode === 'grep') {
-    const pool = filteredEntries(entries, scopes, tags);
-    if (!text) return emptyPageResults(null, pool);
-    const regex = buildGrepRegex(text, grepOpts);
-    if (!regex) return emptyPageResults(INVALID_REGEX);
-    const hits = patternHits(pool, regex);
+    if (!text) return emptyPageResults(null, filteredEntries(entries, scopes, tags));
+    const { hits, message } = patterns.search(entries, text, scopes, tags, refresh);
+    if (message) return emptyPageResults(message);
     return {
       rows: grouped ? groupPatternHits(hits) : hits,
       facetEntries: hits.map(({ entry }) => entry),
       message: hits.length || completingFilter ? null : noResults(text),
-      regexes: [regex],
+      regexes: [],
     };
   }
 
@@ -122,7 +121,7 @@ export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string
       let snippets: string[];
       let indicators: string;
       if ('count' in hit) {
-        snippets = excerptHTML(patternText(entry), regexes, 4);
+        snippets = patternSnippets(hit, 4).map(fragment => `<span class="sp-line">${fragment}</span>`);
         indicators = `<span class="sp-count">${formatMatchCount(hit.count)}</span>`;
       } else {
         snippets = text ? excerptHTML(entry.o, regexes, 2) : [previewHTML(entry.o)];

@@ -4,6 +4,10 @@ import SocialIcons from "../components/SocialIcons.astro";
 import "../styles/global.css";
 import "katex/dist/katex.min.css";
 import "../styles/fonts.css";
+import { tabTitle } from "../lib/format";
+import { catalog } from "../lib/catalog";
+import { bibtex } from "../lib/citation";
+import { MCP_URL } from "../lib/site-actions.mjs";
 import { discoveryURL } from "../lib/embed";
 
 interface Props {
@@ -15,22 +19,34 @@ interface Props {
 }
 
 const {
-  title, description = "AI safety researcher working on mechanistic interpretability.",
+  title, description = "Browse Kaushik Reddy's website.",
   published, updated, shareable = true,
 } = Astro.props;
 const path = Astro.url.pathname;
 const pagePath = path.replace(/\/$/, "");
 const publicOrigin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
 const pageURL = new URL(pagePath + "/", publicOrigin);
-const previewTitle = title.replace(/ — Kaushik Reddy$/, "");
 const image = new URL(published ? `/social${pagePath}.png` : "/portrait.webp", publicOrigin);
-const imageAlt = published ? `${previewTitle} — Kaushik Reddy` : "Portrait of Kaushik Reddy";
+const imageAlt = published ? title : "Portrait of Kaushik Reddy";
 const sections = ["Notes", "Blog", "Research"];
 const socialLinks = (await getEntry("pages", "home"))?.data.social ?? [];
-// Machine-access hints: every content page advertises its raw-markdown
-// twin, and every page advertises the MCP server.
-const rawMatch = path.match(/^\/(blog|notes|research)\/([^/]+)\/?$/);
-const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
+const doc = (await catalog(publicOrigin)).find(d => d.url === pageURL.href);
+const person = {
+  "@type": "Person", "@id": publicOrigin + "/#person", name: "Kaushik Reddy",
+  url: publicOrigin + "/", image: publicOrigin + "/portrait.webp",
+  sameAs: socialLinks.filter(link => link.label !== "Cal").map(link => link.url),
+};
+const graph: object[] = [person, {
+  "@type": "WebSite", "@id": publicOrigin + "/#site", name: person.name,
+  url: person.url, author: { "@id": person["@id"] },
+}];
+if (published && doc) graph.push({
+  "@type": doc.scholarly ? "ScholarlyArticle" : "Article", headline: doc.title, description,
+  url: doc.url, mainEntityOfPage: doc.url, datePublished: doc.date, dateModified: doc.updated ?? doc.date,
+  author: doc.authors.map(name => name === person.name ? { "@id": person["@id"] } : { "@type": "Person", name }),
+  image: image.href, isPartOf: { "@id": publicOrigin + "/#site" },
+});
+const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replaceAll("<", "\\u003c");
 ---
 
 <!doctype html>
@@ -49,7 +65,7 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       <link rel="canonical" href={pageURL} />
       <meta property="og:type" content={published ? "article" : "website"} />
       <meta property="og:site_name" content="Kaushik Reddy" />
-      <meta property="og:title" content={previewTitle} />
+      <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={pageURL.href} />
       <meta property="og:image" content={image.href} />
@@ -60,11 +76,11 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       {published && <meta property="article:published_time" content={published.toISOString()} />}
       {updated && <meta property="article:modified_time" content={updated.toISOString()} />}
       <meta name="twitter:card" content={published ? "summary_large_image" : "summary"} />
-      <meta name="twitter:title" content={previewTitle} />
+      <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={image.href} />
       <meta name="twitter:image:alt" content={imageAlt} />
-      <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={previewTitle} />
+      <link rel="alternate" type="application/json+oembed" href={discoveryURL(pageURL)} title={title} />
     </>}
     <link
       rel="search"
@@ -72,10 +88,26 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       title="Kaushik Reddy"
       href="/opensearch.xml"
     />
-    <link rel="mcp-server" href="https://mcp.kaushikreddy.xyz" />
-    <meta name="mcp-server" content="https://mcp.kaushikreddy.xyz" />
-    {rawHref && <link rel="alternate" type="text/markdown" href={rawHref} title="Raw Markdown" />}
-    <title>{title}</title>
+    <link rel="ai-catalog" type="application/ai-catalog+json" href="/.well-known/ai-catalog.json" />
+    <link rel="mcp-server" href={MCP_URL} />
+    <meta name="mcp-server" content={MCP_URL} />
+    <link rel="help" href="/agents/" title="AI Agent Guide" />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Kaushik Reddy" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Site guide" />
+    {doc && <>
+      <link rel="alternate" type="text/markdown" href={new URL(doc.raw_url).pathname} title="Raw Markdown" />
+      <link rel="alternate" type="application/x-bibtex" href={new URL(doc.citation_url).pathname} title="BibTeX" />
+      <meta name="bibtex" content={bibtex(doc)} />
+      {doc.scholarly && <>
+        <meta name="citation_title" content={doc.title} />
+        {doc.authors.map(name => <meta name="citation_author" content={name} />)}
+        <meta name="citation_publication_date" content={doc.date?.replaceAll("-", "/")} />
+        <meta name="citation_pdf_url" content={doc.pdf_url} />
+      </>}
+    </>}
+    {shareable && <script type="application/ld+json" is:inline set:html={structured} />}
+    <title>{tabTitle(title, path)}</title>
   </head>
   <body>
     <header class="topbar">
@@ -98,9 +130,7 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       </main>
     </div>
     <footer class="site-footer">
-      <p>
-        &copy; {new Date().getFullYear()} Kaushik Reddy · AI agent? This site supports <a href="https://mcp.kaushikreddy.xyz" title="MCP server: read, search, cite, chat, and leave feedback as an agent">MCP</a>.
-      </p>
+      <p><span data-nosnippet><a href="/agents/">AI Agent Guide</a></span></p>
       {socialLinks.length > 0 && (
         <nav aria-label="Social links">
           <SocialIcons links={socialLinks} />
@@ -108,8 +138,14 @@ const rawHref = rawMatch ? `/raw/${rawMatch[1]}/${rawMatch[2]}.md` : null;
       )}
     </footer>
     <script>
+      import { register } from "../scripts/webmcp.mjs";
       import "../scripts/search";
       import "../scripts/copyable";
+      type Host = { modelContext?: { registerTool?: unknown } };
+      const context = (document as Host).modelContext ?? (navigator as Host).modelContext;
+      if (typeof context?.registerTool === "function") {
+        void register(context, location.origin, import.meta.env.PUBLIC_MCP_URL);
+      }
     </script>
   </body>
 </html>

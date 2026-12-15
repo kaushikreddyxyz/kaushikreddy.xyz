@@ -1,6 +1,7 @@
-import { index } from '../lib/search-engine';
+import { bibtex } from '../lib/citation';
+import { index, loadIndex } from '../lib/search-engine';
 import type { SearchMode } from '../lib/search-matching';
-import { MCP_URL, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL, EMBED_COMMAND } from '../lib/site-actions.mjs';
+import { SITE_ACTIONS, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CAL_URL, CONTACT_EMAIL, EMBED_COMMAND, SUDO_MESSAGE } from '../lib/site-actions.mjs';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
@@ -11,33 +12,23 @@ interface PaletteCommand {
   description: string;
   run: () => void;
   keep?: boolean;
+  aliases?: string[];
 }
 
-// BibTeX for the current page (title/date/url are already in the DOM).
 function copyBibtex(): void {
-  const title =
-    document.querySelector('.post-header h1')?.textContent?.trim() ||
-    document.title.replace(/ — Kaushik Reddy$/, '');
-  const dt = document.querySelector('.post-meta time')?.getAttribute('datetime');
-  const year = dt ? dt.slice(0, 4) : String(new Date().getFullYear());
-  const slug = (location.pathname.split('/').filter(Boolean).pop() || 'site').replace(
-    /[^a-z0-9]/gi,
-    ''
-  );
-  const bib = `@misc{reddy${year}${slug},
-  author = {Reddy, Kaushik},
-  title = {${title}},
-  year = {${year}},
-  howpublished = {\\url{https://kaushikreddy.xyz${location.pathname}}}
-}`;
-  void copyText(bib, 'BibTeX');
+  const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  if (!url) return;
+  const payload = document.querySelector<HTMLMetaElement>('meta[name="bibtex"]')?.content;
+  void copyText(payload ?? bibtex({
+    title: document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content ?? document.title,
+    authors: ['Kaushik Reddy'], date: null, url,
+  }), 'BibTeX');
 }
 
 // /calendar: native Cal.com booking. The embed SDK is loaded lazily on
 // first use and opens their booking flow as an in-page modal (branded
 // with the site accent). If the embed fails to come up, fall back to
 // opening cal.com in a new tab so booking always works.
-const CAL_LINK = CAL_USERNAME;
 let calBooted = false;
 
 function bootCal(): void {
@@ -79,87 +70,57 @@ function bootCal(): void {
 
 function openCalBooking(): void {
   bootCal();
-  (window as any).Cal('modal', { calLink: CAL_LINK });
+  (window as any).Cal('modal', { calLink: CAL_USERNAME });
   // Fallback: if the embed modal hasn't materialized shortly, use a tab.
   setTimeout(() => {
     if (!document.querySelector('cal-modal-box')) {
-      window.open(`https://cal.com/${CAL_LINK}`, '_blank', 'noopener');
+      window.open(CAL_URL, '_blank', 'noopener');
     }
   }, 3500);
 }
 
-function openLatestPost(): void {
-  const docs = new Map<string, string>();
-  (index?.entries || []).forEach((e) => {
-    const u = e.u.split('#')[0];
-    if (/^(\/blog|\/notes|\/research)\//.test(u) && e.d) {
-      if (!docs.has(u) || e.d > docs.get(u)!) docs.set(u, e.d);
-    }
-  });
-  const best = [...docs.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1))[0];
-  if (best) location.assign(best[0]);
-}
-
-function openRandomPost(): void {
-  const docs = [
-    ...new Set(
-      (index?.entries || [])
-        .map((e) => e.u.split('#')[0])
-        .filter((u) => /^(\/blog|\/notes|\/research)\//.test(u))
-    ),
-  ];
-  if (docs.length) location.assign(docs[Math.floor(Math.random() * docs.length)]);
-}
-
-function openMarkdown(): void {
-  const m = location.pathname.match(/^(\/blog|\/notes|\/research)\/([^/]+)\/?$/);
-  const raw = m
-    ? `/raw/${m[1]}/${m[2]}.md`
-    : location.pathname === '/'
-      ? '/raw/pages/home.md'
-      : location.pathname.startsWith('/now')
-        ? '/raw/pages/now.md'
-        : null;
-  if (raw) window.open(raw, '_blank', 'noopener');
+async function openPost(choice: 'latest' | 'random') {
+  await loadIndex();
+  if (!index) return toast('Could not load posts.');
+  // A post can have many matching sections. Count each page once.
+  const posts = new Map<string, string>();
+  for (const { u, d } of index.entries) {
+    if (d && /^\/(blog|notes|research)\//.test(u)) posts.set(u.split('#')[0], d);
+  }
+  if (!posts.size) return toast('No published posts yet.');
+  const candidates = [...posts];
+  const [path] = choice === 'random'
+    ? candidates[Math.floor(Math.random() * candidates.length)]
+    : candidates.reduce((best, next) => next[1] > best[1] ? next : best);
+  location.assign(path);
 }
 
 export function createPaletteCommands(switchMode: (mode: SearchMode) => void): PaletteCommand[] {
-  const commands: PaletteCommand[] = [
-    { name: CAL_COMMAND, description: 'Open my booking calendar', run: openCalBooking },
-    {
-      name: '/feedback', description: 'Send me anonymous feedback (new tab)',
-      run: () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
-    },
-    { name: '/now', description: 'See what I’m doing now', run: () => location.assign('/now/') },
-    { name: '/cite', description: 'Copy BibTeX for this page', run: copyBibtex },
-    { name: '/email', description: 'Copy my email address', run: () => copyText(CONTACT_EMAIL, 'email') },
-    { name: '/latest', description: 'Open the newest post', run: openLatestPost },
-    { name: '/random', description: 'Open a random post', run: openRandomPost },
-    {
-      name: '/mcp', description: 'Copy the URL for the MCP endpoint',
-      run: () => copyText(MCP_URL, 'MCP endpoint'),
-    },
-    {
-      name: '/url', description: 'Copy URL for this page',
-      run: () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
-    },
-    { name: '/md', description: 'Open this page as Markdown (new tab)', run: openMarkdown },
-    { name: '/pattern', description: 'Use pattern search', run: () => switchMode('grep'), keep: true },
-    { name: '/semantic', description: 'Use semantic search', run: () => switchMode('smart'), keep: true },
-    {
-      name: '/sudo', description: 'Request elevated privileges',
-      run: () => toast('Nice try. This incident will be reported.'),
-    },
-  ];
-  const discovery = document.querySelector<HTMLLinkElement>('link[type="application/json+oembed"]');
-  if (discovery) {
-    commands.push({
-      name: EMBED_COMMAND, description: 'Copy embed code for this page',
-      run: () => {
-        const pageURL = new URL(discovery.href).searchParams.get('url')!;
-        return copyText(iframeHTML(new URL(pageURL), discovery.title), 'embed code');
-      },
-    });
+  const md = document.querySelector<HTMLLinkElement>('link[type="text/markdown"]');
+  const embed = document.querySelector<HTMLLinkElement>('link[type="application/json+oembed"]');
+  const handlers: Partial<Record<string, () => void>> = {
+    [CAL_COMMAND]: openCalBooking,
+    '/feedback': () => window.open(FEEDBACK_FORM_URL, '_blank', 'noopener'),
+    '/cite': copyBibtex,
+    '/email': () => copyText(CONTACT_EMAIL, 'email'),
+    '/latest': () => openPost('latest'),
+    '/random': () => openPost('random'),
+    '/url': () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
+    '/md': () => window.open(md?.href ?? '/llms.txt', '_blank', 'noopener'),
+    '/pattern': () => switchMode('grep'),
+    '/semantic': () => switchMode('smart'),
+    '/sudo': () => toast(SUDO_MESSAGE),
+  };
+  if (embed) handlers[EMBED_COMMAND] = () => {
+    const pageURL = new URL(embed.href).searchParams.get('url')!;
+    return copyText(iframeHTML(new URL(pageURL), embed.title), 'embed code');
+  };
+  const commands: PaletteCommand[] = [];
+  for (const { command: name, description, aliases, url, newTab } of SITE_ACTIONS) {
+    const run = handlers[name] ?? (url && (() => newTab ? window.open(url, '_blank', 'noopener') : location.assign(url)));
+    if (!run) continue;
+    const label = name === '/md' && !md ? 'Open the Markdown index (new tab)' : description;
+    commands.push({ name, description: label, run, aliases, keep: ['/pattern', '/semantic'].includes(name) });
   }
   if (import.meta.env.DEV) {
     commands.push({ name: '/fonts', description: 'Open the font lab', run: toggleFontLab });

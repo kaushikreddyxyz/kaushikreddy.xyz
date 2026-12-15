@@ -51,6 +51,21 @@ the missing scaffolding.
 
 ## Content & launch
 
+- [ ] **Before replacing the sample articles**, preserve the pages the browser
+  tests use (especially `stress-test` and `localizing-factual-recall`) as
+  test-only fixtures. Run `npm run test:search` against those fixtures and
+  keep them out of the public build. `npm run test:agents` already builds
+  its own temporary content.
+
+- [ ] **Retire the temporary landing page when launching Astro on the main domain.**
+  - Set the production build and MCP content origin to the final site URL.
+  - Move both `kaushikreddy.xyz` and `www.kaushikreddy.xyz` to the full site
+    or its canonical redirect. Remove the old `kaushikreddy-landing` routes.
+  - Verify both homepages, `/agents/`, Markdown, search and WebMCP. Confirm
+    `get_site_info` and `get_post` return production links without a detour to `dev.`.
+  - Retire the unused landing Worker and remove `landing/`, its build script,
+    npm commands and landing-only tests and docs. Keep `mcp.kaushikreddy.xyz`.
+
 - Real bio, portrait photo, now page, social URLs sanity check.
 - Bake font choice from the lab into tokens; drop unused font files.
 - OG/social meta, RSS feed, favicon, sitemap.

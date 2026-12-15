@@ -1,0 +1,36 @@
+---
+import { getEntry, render } from "astro:content";
+import Post from "../layouts/Post.astro";
+import { countWords } from "../lib/format";
+
+const guide = await getEntry("pages", "agents");
+if (!guide || guide.data.draft || !guide.data.pubDate) throw new Error("Missing published AI agent guide");
+const { Content, headings } = await render(guide);
+---
+
+<Post
+  title={guide.data.title}
+  description={guide.data.description}
+  pubDate={guide.data.pubDate}
+  updatedDate={guide.data.updated}
+  wordCount={countWords(guide.body)}
+  headings={headings}
+  backHref="/"
+  backLabel="Home"
+  standalone
+>
+  <Content />
+</Post>
+
+<style>
+  :global(.agent-guide .post-meta) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.9rem;
+  }
+  :global(.agent-guide .article-exports) { margin-inline-start: 0; }
+  :global(.agent-guide .post-content summary) { cursor: pointer; color: var(--accent); }
+  :global(.agent-guide .post-content details) { margin: 1em 0; }
+  :global(.agent-guide .post-content :is(pre, code)) { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

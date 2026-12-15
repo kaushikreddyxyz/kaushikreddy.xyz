@@ -3267,3 +3267,29 @@ a:hover {
     opacity: 1;
   }
 }
+
+.article-exports {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+  vertical-align: top;
+}
+.article-exports .post-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+.article-exports .post-action:is(:hover, :focus-visible) { color: var(--text); }
+.article-exports > summary {
+  list-style: none;
+  width: fit-content;
+}
+.article-exports > summary::-webkit-details-marker { display: none; }
+.article-exports[open] > :not(summary, [hidden]) {
+  display: block;
+  margin-block: 0.4rem;
+}

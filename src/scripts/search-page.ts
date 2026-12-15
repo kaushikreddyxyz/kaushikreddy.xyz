@@ -6,6 +6,7 @@ import {
 } from './search-controls';
 import { initPageFilters } from './search-page-filters';
 import { renderPageHits, searchPageResults } from './search-page-results';
+import { PatternSearch } from './pattern-search';
 import { indexMessage, modelProgressMessage, NO_RESULTS, pageUnitHTML, setSearchMessage, type SearchMessage } from './search-presentation';
 import { findSortOrder, sortRows, wireSortControls } from './sort-controls';
 
@@ -51,6 +52,7 @@ export function initSearchPage() {
   let resultPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   let resultContext: string | null = null;
   const expandedExcerpts = new Set<string>();
+  const patterns = new PatternSearch();
   const pageChips: Chip[] = [
     ...(params.get('in') || '').split(',').filter(Boolean).map(
       (s): Chip => ({ kind: 'scope', value: s })
@@ -116,7 +118,8 @@ export function initSearchPage() {
   const resultSlice = <T>(rows: T[], unit: 'page' | 'result'): T[] => {
     const total = rows.length;
     const pageCount = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
-    resultPage = Math.min(resultPage, pageCount);
+    // Keep a requested page number while the regex worker is still matching.
+    if (pageResultsMessage?.kind !== 'loading') resultPage = Math.min(resultPage, pageCount);
     const start = (resultPage - 1) * RESULTS_PER_PAGE;
     const end = Math.min(total, start + RESULTS_PER_PAGE);
     const count = spResultsBar.hidden || (!total && pageResultsMessage?.kind === 'loading')
@@ -158,7 +161,7 @@ export function initSearchPage() {
     for (const button of viewButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.view === (grouped ? 'grouped' : 'flat')));
     }
-    const results = searchPageResults(index.entries, { text, scopes, tags, completingFilter, grouped });
+    const results = searchPageResults(index.entries, { text, scopes, tags, completingFilter, grouped }, patterns, paint);
     filters.paintFacets(results.facetEntries);
     const toolbarWasHidden = spResultsBar.hidden;
     spResultsBar.hidden = searchMode === 'grep' && !text;

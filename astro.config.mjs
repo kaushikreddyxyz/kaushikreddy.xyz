@@ -9,7 +9,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import cloudflare from "@astrojs/cloudflare";
-import { CAL_URL, FEEDBACK_FORM_URL } from "./src/lib/site-actions.mjs";
+import { DEFAULT_ORIGIN, CAL_URL, FEEDBACK_FORM_URL } from "./src/lib/site-actions.mjs";
 
 // Bare email addresses stay plain text: GFM's autolink-literal would wrap
 // every literal address in a mailto link, but the site's convention is a
@@ -49,7 +49,9 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
-  site: process.env.SITE || "https://dev.kaushikreddy.xyz",
+  // Keep the content store local even when a test build shares node_modules.
+  cacheDir: "./.astro/cache",
+  site: process.env.SITE || DEFAULT_ORIGIN,
   redirects: {
     "/calendar": { status: 302, destination: CAL_URL },
     "/feedback": { status: 302, destination: FEEDBACK_FORM_URL },

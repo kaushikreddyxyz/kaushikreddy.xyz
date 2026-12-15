@@ -7,6 +7,18 @@ compatibility_date = "2026-06-01"
 routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
 
 [vars]
-# Interim origin (GitHub Pages); flip to https://kaushikreddy.xyz once
-# the main site moves to Cloudflare Pages.
-SITE_ORIGIN = "https://dev.kaushikreddy.xyz"
+ALLOWED_ORIGINS = "https://kaushikreddy.xyz,https://www.kaushikreddy.xyz"
+
+# Counters are per Cloudflare location. Keep Retry-After in sync with period.
+[[ratelimits]]
+name = "MCP_LIMIT"
+namespace_id = "6183701"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "6183702"
+simple = { limit = 3, period = 60 }
+
+# Defaults to the Astro origin. For a different deployment, set SITE_ORIGIN
+# with --var SITE_ORIGIN:https://example.org to point at that site's catalog.

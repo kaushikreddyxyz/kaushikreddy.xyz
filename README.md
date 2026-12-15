@@ -1,6 +1,8 @@
 # KaushikReddy.xyz
 
-Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading experience.
+Kaushik Reddy's website, built with Astro and Markdown. Browser tabs use
+`Page Name - Kaushik Reddy`. The home tab uses `Home` as its page name.
+Pass the plain title to the layout so sharing metadata and citations retain it.
 
 ## Included Features
 
@@ -16,7 +18,9 @@ Static, Markdown-first academic blog scaffold with a LessWrong-inspired reading 
   filter. In the palette, **Elsewhere** groups external `@` destinations.
   Click one or press Enter to open it in a new tab. Tab completes it as a
   chip so you can search destinations that support it. Type `/` to browse commands and
-  press Esc to return to search. Use **Full search** in the palette to keep your
+  press Esc to return to search. `/rss` opens the feed in a new tab. `/md` opens
+  the current page’s Markdown or the site’s Markdown index if the page has no mirror.
+  Use **Full search** in the palette to keep your
   query, filters, and matching options on the full page. Switch to **Pattern**
   for literal, case-sensitive, whole-word, or regex matching. On the full
   search page, sort by relevance, date, title, or length. Wider screens offer
@@ -124,7 +128,192 @@ uses a small fixture index and a controlled reranker response. To test a build
 already being served, set `SEARCH_TEST_URL` to its local origin. Set
 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed copy of Chrome.
 
+## Agent interfaces
+
+Start at `/agents/` or use the palette command `/agents` (alias `/mcp`).
+Edit the guide in `src/content/pages/agents.md`. It uses the article layout
+and is available to agents as collection `pages`, slug `agents`. Standalone
+pages stay out of the writing feed and follow posts in date-sorted listings.
+The footer link is marked `data-nosnippet` to exclude its text from Google snippets.
+
+On the site Worker, GET and HEAD requests for articles, the homepage,
+`/now/` and `/agents/` default to HTML. Send `Accept: text/markdown` to request Markdown
+at the same URL. HTML wins ties with an explicit `text/html`.
+HTML responses advertise the raw URL via a `Link` header, and both formats
+send `Vary: Accept`. Run `npm run preview` to try both formats locally.
+
+```sh
+curl -I http://127.0.0.1:8787/now/
+curl -H 'Accept: text/markdown' http://127.0.0.1:8787/now/
+```
+
+The Worker uses the published catalog to identify these pages. Keep
+`assets.run_worker_first` in `wrangler.jsonc` in sync with new content routes.
+On static hosts or the Astro dev server, use the direct `raw_url` instead.
+
+The catalog, portable Markdown, BibTeX, feed, sitemap and section index are
+static. The site Worker handles `/api/posts.json` and `/api/search.json`
+using those assets. Search matches authors and descriptions once per article
+alongside titles, tags and section text. The index stores each KaTeX expression
+once as TeX while the article retains its visual layout and MathML.
+Catalog entries and search results include `code_url` (null when absent)
+and `mirrors` (an array of `kind` and
+`url` pairs from `alsoOn`). Neither route calls Workers AI.
+
+WebMCP and remote MCP expose the same ten tools from `src/lib/agent-tools.mjs`.
+Remote MCP uses Streamable HTTP without credentials. On the content site,
+WebMCP uses the site Worker for `list_posts`, `search` and `get_embed`. Run
+`npm run preview` to test these locally. Articles and citations still come
+from static files. Use `get_site_info` for email and site links, `get_random_post`
+for a random article, and `get_embed` for iframe HTML.
+
+Send the negotiated `MCP-Protocol-Version` header on each tool call. For
+`2025-06-18` and later, read successful results from `structuredContent`.
+The required `content` array stays empty to avoid duplicating long articles.
+Clients using `2025-03-26` or omitting the header receive JSON text in
+`content[0].text`. Tool errors use text for all versions.
+
+On the content site, WebMCP uses the configured MCP endpoint for
+`book_meeting` and `send_feedback`. The separate landing page uses it for
+all tools. Both sites load the client with the page and register all tools
+in parallel when the browser supports WebMCP.
+The browser Origin check applies to cross-origin requests. Only
+`send_feedback` writes externally and requires an explicit request.
+Its `submitted: true` receipt means the request to the feedback form
+completed with an HTTP success status. This replaces `delivered: true`.
+The form doesn't confirm that Kaushik received the message. Never retry
+automatically.
+
+The MCP Worker uses Cloudflare rate limit bindings for up to 120 RPC
+messages and three feedback submissions per IP per minute. Each Cloudflare
+location counts separately, so these are approximate limits. Legacy batches
+are capped at ten messages and counted individually. On HTTP 429, wait for
+`Retry-After` (60 seconds). WebMCP never retries feedback automatically.
+Missing bindings return 503. Keep both namespace IDs distinct from other
+limits in this Cloudflare account.
+
+### Remote MCP discovery
+
+The Streamable HTTP endpoint is `https://mcp.kaushikreddy.xyz`. Use that
+URL directly, without adding a path. `/agents/#mcp` has a copy button,
+and copyable client settings. `/llms.txt` advertises the URL
+near the top. A client decides whether to offer or enable a connection.
+
+If a Python client receives Cloudflare 1010, identify the application with
+its own descriptive `User-Agent` header as suggested by
+[Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/).
+This keeps the site's Browser Integrity Check in place.
+
+The [MCP Server Card extension](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+describes the connection. The main site, the separate landing page and the
+MCP host serve these public documents with wildcard CORS.
+
+- `/.well-known/ai-catalog.json` follows the [AI Catalog 0.9 release candidate](https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md).
+  Its entry points to the MCP host's `/server-card`.
+- `/.well-known/mcp/server-card.json` serves the same card as plain JSON
+  for clients looking at the older path.
+
+`mcp/server.json` is the [Registry manifest](https://modelcontextprotocol.io/registry/remote-servers).
+It supplies the server identity and version for the card and handshake.
+Use `(cd mcp && mcp-publisher validate server.json)` after changing it.
+Deployment does not publish a Registry listing. First verify discovery and
+an anonymous tool call against the live hosts. Publishing under
+`xyz.kaushikreddy/writing` requires [domain authentication](https://modelcontextprotocol.io/registry/authentication)
+for `kaushikreddy.xyz`. Only public verification material belongs in DNS
+or the landing site. Keep the signing key outside this repository.
+
+### Tool usage
+
+Use `list_posts` with `limit: 1` for the newest post and `get_post` with
+`collection: "pages", slug: "now"` for the Now page. Results include page URLs.
+`/actions.json` maps the command palette to the shared tools.
+
+Only `query` is required for `search` (use `q` over HTTP). By default it returns
+up to eight keyword matches by relevance. Filter by `collection` or `tag`,
+or set `limit` (1–100). Use `mode: "exact"` for a phrase. Enabling
+`case_sensitive` or `whole_word` also selects literal matching. For related
+concepts use `mode: "semantic"` without those flags. It loads the local model
+on demand and returns keyword matches with a warning if the model is missing.
+
+For regex, set `regex: true` on the same search tool. For example,
+`{"query":"causal (tracing|inference)","regex":true}` or
+`/api/search.json?q=causal+(tracing%7Cinference)&regex=true`. Omit surrounding
+slashes. The HTTP API and both MCP interfaces use RE2JS. Patterns can
+combine with `case_sensitive` and `whole_word`, but not semantic search.
+Lookaround, backreferences and patterns matching empty text are unsupported.
+Queries exceeding 128 characters, the repetition budget, 256 compiled
+instructions or the scan budget return an error. Search uses the first match
+per field. Narrow a large search by collection or tag.
+
+The palette and full search page keep JavaScript regex syntax. A dedicated
+Web Worker runs each pattern, including patterns from shared URLs, and sends
+back counts and offsets for highlighting. A new search cancels the previous
+one. The browser terminates the worker after one second. On Cloudflare,
+the safeguards are bounded work and the platform CPU limit. A JavaScript
+timer cannot interrupt a synchronous match.
+
+Calling `book_meeting` without arguments returns links. To check public
+availability, pass an event, for example
+`{"event":"15min","days":3,"time_zone":"America/Los_Angeles"}`.
+The optional `start` is a local YYYY-MM-DD date. Defaults are today, seven
+days and UTC. `available_starts` contains ISO timestamps, an empty array if
+there are no slots, or null if Cal.com is unavailable. A person must confirm
+on Cal.com. No calendar credentials or booking writes are involved.
+
+The normal `npm run build` (including the CI build) regenerates these assets
+from published Markdown. The guide uses permanent pages as examples.
+The short index links a current tag when available. New tags need no
+registration. A content edit only requires the site build and deployment.
+Redeploy the separate MCP Worker when its code, shared tools or origin change.
+Use `draft: true` to exclude an article from the site and its exports.
+**Files in `public/` are still published**, even if only a draft links to them.
+Keep unpublished PDFs and images outside `public/` until release.
+
+Optional frontmatter fields include `authors` (a list of names), `pdf`
+(a site-relative path or HTTPS URL) and, for research, `code` (an HTTPS
+URL that takes precedence over a GitHub mirror in `alsoOn`).
+
+For a scholarly paper, set `scholarly: true` and specify the full paper as
+a local `pdf` under that article’s URL, for example
+`/research/my-paper/paper.pdf`. The build checks the file. Ordinary web
+articles omit Scholar metadata.
+
+Run `npm run test:agents` for an isolated production build with replacement
+articles, unfamiliar tags, a draft and a nested post. Use `npm run preview`
+to test embeds and Cloudflare response headers at `http://127.0.0.1:8787/`.
+Use `PORT=8790 npm run preview` to change both the listening port and the
+origin in generated links. A static server cannot serve filtered HTTP queries.
+
+For an independent retest, use a separate checkout. Run the following from
+its root, with the last command in a second terminal. Discovery and WebMCP
+use the local endpoints. The guide’s copyable client settings always show
+the public URL from the registry manifest. Use the local endpoint for tests.
+
+```sh
+SITE=http://127.0.0.1:8787 PUBLIC_MCP_URL=http://127.0.0.1:8788 npm run build
+npx wrangler dev --local --port 8787
+npx wrangler dev --local --config mcp/wrangler.toml --port 8788 --var SITE_ORIGIN:http://127.0.0.1:8787 --var PUBLIC_MCP_URL:http://127.0.0.1:8788
+```
+
+Start at `http://127.0.0.1:8787/`. Check the guide with JavaScript disabled,
+then use a WebMCP-capable browser and a Streamable HTTP client separately.
+Compare the section link, Markdown and BibTeX for the same search hit.
+Leave `send_feedback` untouched even in local previews.
+
+Deploy the site before updating the separate MCP Worker with `npm run deploy:mcp`.
+For a different host, set `SITE` for the site build and point the MCP Worker's
+`SITE_ORIGIN` at that same origin. When overriding the endpoint, set
+`PUBLIC_MCP_URL` for both site builds and the MCP Worker. Keep the registry
+manifest aligned with the public endpoint.
+
 ## Deployment
+
+> **Full site launch only**
+>
+> Retire the temporary `kaushikreddy-landing` Worker when Astro takes over
+> `kaushikreddy.xyz` and `www.kaushikreddy.xyz`. Follow the
+> [launch checklist](TODO.md#content--launch). Until then, `npm run deploy:public`
+> publishes only the temporary links page.
 
 Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
 `dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, verifies the
@@ -135,8 +324,15 @@ rebuilds the search index. A successful build runs
 For a manual dev deployment, run `npm run deploy`. To update a font,
 push it to the private font repository, then commit the new submodule
 revision in the site repository.
-Run `npm run deploy:public` to publish the separate landing page in
-`landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
+Run `npm run build:landing` to stage `landing/assets` with the discovery
+documents and a short `llms.txt` in `landing/dist`. This build omits articles.
+`npm run deploy:public` rebuilds and publishes that separate landing page
+at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
+Both domains temporarily redirect known content and API reads to the site
+Worker (`SITE_ORIGIN` or the default content origin). They keep their homepages,
+discovery documents and WebMCP client local. Allow the two exact browser
+origins in the remote Worker's `ALLOWED_ORIGINS`. Keep the official website
+and MCP addresses in `mcp/server.json` independent of this routing.
 
 Each production build stages the WOFF2 files declared in
 `src/styles/fonts.css` from the private submodule. Local builds can also

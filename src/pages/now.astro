@@ -3,12 +3,12 @@ import { getEntry, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 
 const now = await getEntry("pages", "now");
-if (!now) throw new Error("Missing src/content/pages/now.md");
+if (!now || now.data.draft) throw new Error("Missing src/content/pages/now.md");
 const { Content } = await render(now);
 import { formatDate } from "../lib/format";
 ---
 
-<Base title={`${now.data.title} — Kaushik Reddy`} description={now.data.description}>
+<Base title={now.data.title} description={now.data.description}>
   <article class="page">
     <header class="page-header">
       <h1>{now.data.title}</h1>

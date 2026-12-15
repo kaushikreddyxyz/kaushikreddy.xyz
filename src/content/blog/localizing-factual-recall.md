@@ -9,8 +9,6 @@ tags:
 alsoOn:
   - kind: lesswrong
     url: "https://lesswrong.com/users/kaushikreddyxyz"
-  - kind: pdf
-    url: "/papers/localizing-factual-recall.pdf"
   - kind: scholar
     url: "https://scholar.google.com/citations?user=GNC3dEkAAAAJ&hl=en"
 ---
