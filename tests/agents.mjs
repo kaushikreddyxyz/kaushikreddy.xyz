@@ -577,14 +577,15 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal((await rpc({ method: 'tools/call', params: { name: 'list_posts' } })).status, 202);
   assert.equal(globalThis.fetch.mock.callCount(), before);
   const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), testEnv);
-  assert.equal((await visit('text/event-stream')).status, 405);
-  const welcome = await (await visit('text/html')).text();
-  assert(welcome.includes(site + '/agents/'));
+  const stream = await visit('text/event-stream');
+  assert.equal(stream.status, 405);
+  assert((await stream.text()).includes(site + '/agents/#mcp'));
+  const page = await visit('text/html');
+  assert.equal(page.status, 200);
+  const welcome = await page.text();
+  assert.deepEqual([...welcome.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [site + '/agents/#mcp']);
   assert(welcome.includes('<title>MCP Server - Kaushik Reddy</title>'));
-  assert(welcome.includes(manifest.title));
-  assert.doesNotMatch(welcome, /\bwriting\b|[·—]|\bsudo\b/i);
-  assert(welcome.includes(manifest.title));
-  assert.doesNotMatch(welcome, /[·—]|\bwriting\b|\bsudo\b/i);
+  assert((await read('agents/index.html')).includes('id="mcp"'));
 });
 
 test('WebMCP reports missing routes without fetching a second set of assets', async t => {

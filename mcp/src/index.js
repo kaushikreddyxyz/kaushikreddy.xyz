@@ -141,28 +141,18 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers });
     if (request.method !== 'POST') {
       const accept = request.headers.get('Accept') ?? '';
-      const title = serverInfo.title;
-      const links = [
-        ['My AI Agent Guide', '/agents/#mcp'],
-        ['Site catalog (JSON)', '/catalog.json'],
-        ['Markdown index', '/llms.txt'],
-        ['All pages in Markdown', '/llms-full.txt'],
-      ];
+      const guide = origin + '/agents/#mcp';
       if (request.method === 'GET' && accept.includes('text/html') && !accept.includes('text/event-stream')) {
         return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Server - Kaushik Reddy</title>
-<main style="max-width:36em;margin:10vh auto;padding:1em;font:1.1rem/1.6 system-ui">
-<h1>${title}</h1>
-<p>I use this server to give my agents access to my website. You can use it too: add this URL to your MCP client and choose Streamable HTTP. No sign-in required.</p>
-<p><a href="/server-card">Server card</a></p>
-<ul>${links.map(([label, path]) => `<li><a href="${origin}${path}">${label}</a></li>`).join('')}</ul></main></html>`,
+<meta name="color-scheme" content="light dark">
+<main style="margin:15vh auto;text-align:center;line-height:1.6">
+You found my MCP server :)<br>
+<a href="${guide}">How to use it</a>
+</main></html>`,
           { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
       }
-      return new Response([
-        title, 'POST JSON-RPC to this URL using Streamable HTTP. No authentication required.',
-        'There’s no standalone event stream.', '',
-        ...links.map(([label, path]) => `${label}  ${origin}${path}`),
-      ].join('\n'),
+      return new Response(`MCP (Streamable HTTP). POST JSON-RPC here. No sign-in required.\n${guide}`,
         { status: 405, headers: { ...headers, Allow: 'POST, OPTIONS' } });
     }
     // Cloudflare supplies the connecting IP. Missing IPs (e.g. local
