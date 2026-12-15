@@ -1,7 +1,7 @@
 import { READ_TOOLS, readTool } from '../lib/agent-tools.mjs';
 
 // Static previews have the published assets but no Worker routes. Load
-// lexical ranking only on demand if a query route is missing.
+// local ranking only on demand if a query route is missing.
 async function staticQuery(name, args, load) {
   const { queryCatalog } = await import('../lib/agent-query');
   return queryCatalog(name, args, load);

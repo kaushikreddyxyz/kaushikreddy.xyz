@@ -20,7 +20,7 @@ export const SITE_ACTIONS = [
   { command: "/url", tool: "get_post", description: "Copy URL for this page" },
   { command: "/md", tool: "get_post", description: "Open this page as Markdown (new tab)" },
   { command: "/pattern", tool: "search", description: "Use pattern search" },
-  { command: "/semantic", tool: null, description: "Use semantic search" },
+  { command: "/semantic", tool: "search", description: "Use semantic search" },
   { command: "/sudo", tool: null, description: "Request elevated privileges" },
   { command: EMBED_COMMAND, tool: "get_embed", description: "Copy embed code for this page" },
 ];

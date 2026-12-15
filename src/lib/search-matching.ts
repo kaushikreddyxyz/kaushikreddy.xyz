@@ -31,6 +31,11 @@ export interface PatternOptions {
 
 export function buildGrepRegex(text: string, options: PatternOptions): RegExp | null {
   let src = options.regex ? text : text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // JS \b treats accented letters as separators, so "Café" would miss
+  // "Café" and "Caf" would match. Apply Unicode boundaries to literals.
+  if (options.word && !options.regex) {
+    return new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])${src}(?![\\p{L}\\p{N}\\p{M}_])`, options.case ? 'gu' : 'giu');
+  }
   if (options.word) src = `\\b(?:${src})\\b`;
   try {
     return new RegExp(src, options.case ? 'g' : 'gi');

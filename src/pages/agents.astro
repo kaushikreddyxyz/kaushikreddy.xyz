@@ -31,8 +31,10 @@ const page = menuPages.agents;
         Listings default to newest first and include all entries. A true
         <code>sample</code> flag marks demos and filler.</p>
       <p>Search covers titles, authors, descriptions, tags and full sections.
-        It returns eight results by relevance unless you specify a sort or limit.
-        Use <code>mode=exact</code> for a case-insensitive literal phrase.
+        A query alone returns up to eight keyword matches ranked by relevance.
+        Use <code>mode=exact</code> for a phrase or <code>mode=semantic</code> for related concepts.
+        Either <code>case_sensitive=true</code> or <code>whole_word=true</code>
+        switches to literal matching. You can use both together.
         Link to <code>url</code> for the matching section or <code>canonical_url</code>
         for the article. Keep the full <code>slug</code>, including any slashes.</p>
       {section && <p>Example section link for

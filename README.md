@@ -157,10 +157,17 @@ Remote MCP uses Streamable HTTP without credentials. It adds `get_site_info`
 and `send_feedback`. Only the last one sends a message. Avoid invoking it
 during tests. The browser Origin check still applies to cross-origin requests.
 
-Use `list_posts` with `limit: 1` for the newest post, `get_post` with
-`collection: "pages", slug: "now"` for the Now page, and `search` with
-`mode: "exact"` for a literal phrase. Results include page URLs.
+Use `list_posts` with `limit: 1` for the newest post and `get_post` with
+`collection: "pages", slug: "now"` for the Now page. Results include page URLs.
 `/actions.json` maps the command palette to remote tools.
+
+Only `query` is required for `search` (use `q` over HTTP). By default it returns
+up to eight keyword matches by relevance. Filter by `collection` or `tag`,
+or set `limit` (1–100). Use `mode: "exact"` for a phrase. Enabling
+`case_sensitive` or `whole_word` also selects literal matching. For related
+concepts use `mode: "semantic"` without those flags. It loads the local model
+on demand and returns keyword matches with a warning if the model is missing.
+Regex remains a browser UI option only.
 
 The normal `npm run build` (including the CI build) regenerates these assets
 and the examples in both guides from published Markdown. New tags need no

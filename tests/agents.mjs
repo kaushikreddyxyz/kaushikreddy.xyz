@@ -24,7 +24,7 @@ const routes = new Map();
 const assets = async href => {
   const url = new URL(href);
   assert.equal(url.origin, site);
-  return new Response(await read(decodeURIComponent(url.pathname)));
+  return new Response(await readFile(join(dist, decodeURIComponent(url.pathname))));
 };
 async function request(path) {
   const url = new URL(path, site);
@@ -295,6 +295,27 @@ test('rank phrases, tags and long footnotes, returning match-centered snippets a
   }
 });
 
+test('search defaults, literal modifiers and optional local semantic ranking', async () => {
+  const search = async params => (await get('/api/search.json?' + new URLSearchParams(params))).results;
+  assert.deepEqual(await search({ q: 'survey' }), await search({ q: 'survey', mode: 'keyword', sort: 'relevance', limit: 8 }));
+  assert.equal((await search({ q: 'coastal', case_sensitive: true })).length, 0);
+  assert.equal((await search({ q: 'Coastal', case_sensitive: true, whole_word: true }))[0].slug, 'voyage');
+  assert.equal((await search({ q: 'coast', whole_word: true })).length, 0);
+  assert.equal((await search({ q: 'Caf', whole_word: true })).length, 0);
+  assert.equal((await search({ q: 'café', whole_word: true }))[0].slug, 'nested/fixture');
+  assert.equal((await search({ q: 'coast', whole_word: false, mode: 'exact' }))[0].slug, 'voyage');
+  assert.deepEqual(await search({ q: 'coast.*', mode: 'exact' }), []);
+  for (const invalid of ['whole_word=maybe', 'case_sensitive=1', 'regex=true', 'mode=semantic&whole_word=true']) {
+    assert.equal((await request('/api/search.json?q=voyage&' + invalid)).status, 400);
+  }
+  const response = await get('/api/search.json?q=ocean&mode=semantic&collection=blog&limit=1');
+  assert.equal(response.warning, undefined);
+  assert.equal(response.results.length, 1);
+  assert.equal(response.results[0].slug, 'voyage');
+  assert(response.results[0].snippet);
+  assert.deepEqual(await search({ q: 'ocean', collection: 'blog' }), []);
+});
+
 test('browser and remote reads agree with HTTP, including legacy MCP text responses', async t => {
   const browser = new Map();
   await register({ registerTool: tool => browser.set(tool.name, tool) }, site);
@@ -337,6 +358,8 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal(globalThis.fetch.mock.callCount(), count);
   const post = { collection: 'notes', slug: 'nested/fixture' };
   for (const [name, args] of [['list_posts', { sort: 'oldest', limit: 2 }], ['search', { query: 'Bathymetry' }],
+    ['search', { query: 'ocean', mode: 'semantic' }],
+    ['search', { query: 'Coastal', case_sensitive: true, whole_word: true }],
     ['search', { query: 'Quillstone' }], ['search', { query: 'amberlight calibration', mode: 'exact' }],
     ['get_post', post], ['get_citation', post]]) {
     const expected = await browser.get(name).execute(args);

@@ -7,11 +7,16 @@ export function api(name: 'search' | 'list_posts'): APIRoute {
   const tool = READ_TOOLS.find(t => t.name === name)!;
   return async ({ url, locals }) => {
     const params = url.searchParams;
-    const args: Record<string, string | number> = Object.create(null);
+    const args: Record<string, string | number | boolean> = Object.create(null);
     try {
       for (const [key, value] of params) {
         if (params.getAll(key).length > 1 || key === 'query') throw new Error('Use each parameter once and q for the search query.');
-        args[key === 'q' ? 'query' : key] = key === 'limit' ? Number(value) : value;
+        if (['case_sensitive', 'whole_word'].includes(key)) {
+          if (!['true', 'false'].includes(value)) throw new Error(`${key} must be true or false.`);
+          args[key] = value === 'true';
+        } else {
+          args[key === 'q' ? 'query' : key] = key === 'limit' ? Number(value) : value;
+        }
       }
       validate(tool, args);
     } catch (err) {
@@ -21,7 +26,7 @@ export function api(name: 'search' | 'list_posts'): APIRoute {
       const href = new URL(path, url).href;
       const response = import.meta.env.DEV ? await fetch(href) : await (locals as Runtime).runtime.env.ASSETS.fetch(href);
       if (!response.ok) throw new Error('Missing asset ' + path);
-      return response.json();
+      return path.endsWith('.bin') ? response.arrayBuffer() : response.json();
     }
     try {
       return Response.json(await queryCatalog(name, args, load));

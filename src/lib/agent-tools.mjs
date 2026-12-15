@@ -14,9 +14,11 @@ export const READ_TOOLS = [
   tool('list_posts', 'Browse writing and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default. Samples are labeled.', {
     ...filters, sort: { type: 'string', enum: order },
   }),
-  tool('search', 'Search titles, authors, descriptions, tags and full sections. Returns excerpts, links, code and publication mirrors. Use exact for a case-insensitive phrase. Defaults to eight results.', {
+  tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Any enabled pattern flag switches to exact matching.', {
     ...filters, query: { type: 'string', maxLength: 300 },
-    mode: { type: 'string', enum: ['keyword', 'exact'] },
+    mode: { type: 'string', enum: ['keyword', 'exact', 'semantic'], description: 'Keyword ranking, literal phrase, or related concepts. Semantic mode cannot use pattern flags.' },
+    case_sensitive: { type: 'boolean', description: 'Match capitalization.' },
+    whole_word: { type: 'boolean', description: 'Match complete words only.' },
     sort: { type: 'string', enum: ['relevance', ...order] },
   }, ['query']),
   tool('get_post', 'Read a complete published post or page as portable Markdown.', { collection, slug }, ['collection', 'slug']),
@@ -49,7 +51,9 @@ export function validate(tool, args) {
   for (const [key, value] of Object.entries(args)) {
     if (!Object.hasOwn(properties, key)) throw new Error('Unknown parameter: ' + key);
     const field = properties[key];
-    if (field.type === 'integer') {
+    if (field.type === 'boolean') {
+      if (typeof value !== 'boolean') throw new Error(`${key} must be true or false.`);
+    } else if (field.type === 'integer') {
       if (!Number.isInteger(value) || value < field.minimum || value > field.maximum)
         throw new Error(`${key} must be an integer from ${field.minimum} to ${field.maximum}.`);
     } else if (typeof value !== 'string' || !value.trim() || value.length > (field.maxLength ?? 512)) {
@@ -58,6 +62,8 @@ export function validate(tool, args) {
     if (key === 'tag' && !value.trim().replace(/^#/, '').trim()) throw new Error('Missing tag name.');
     if (field.enum && !field.enum.includes(value)) throw new Error(`${key} must be one of ${field.enum.join(', ')}.`);
   }
+  if (args.mode === 'semantic' && (args.case_sensitive || args.whole_word))
+    throw new Error('Use exact or omit mode when setting pattern flags.');
 }
 
 // Follow catalog links, never a caller-provided URL. A preview can serve a
@@ -85,7 +91,10 @@ export async function readTool(name, args, origin, signal, staticFallback) {
     const path = name === 'search' ? '/api/search.json' : '/api/posts.json';
     const response = await fetch(new URL(path + '?' + params, origin), { signal });
     if (response.status === 404 && staticFallback) {
-      return staticFallback(name, args, async asset => (await getAsset(origin, asset, signal)).json());
+      return staticFallback(name, args, async asset => {
+        const res = await getAsset(origin, asset, signal);
+        return asset.endsWith('.bin') ? res.arrayBuffer() : res.json();
+      });
     }
     if (!response.ok) throw new Error(`Site request failed (${response.status}): ${path}`);
     return response.json();
