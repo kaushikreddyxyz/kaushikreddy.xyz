@@ -1,4 +1,4 @@
-export async function getEmbed(origin, url) {
+export async function getEmbed(origin, url, signal, staticEmbed) {
   const hint = 'Provide a page URL on this site or a path starting with /.';
   let page;
   try {
@@ -12,11 +12,12 @@ export async function getEmbed(origin, url) {
   page.search = page.hash = '';
   if (!page.pathname.endsWith('/')) page.pathname += '/';
 
-  // Only the site's oEmbed endpoint decides which pages have cards.
+  // Static previews have the same public title catalog but no oEmbed handler.
   const endpoint = new URL('/oembed', origin);
   endpoint.searchParams.set('url', page.href);
   endpoint.searchParams.set('format', 'json');
-  const response = await fetch(endpoint, { redirect: 'manual' });
+  const response = await fetch(endpoint, { redirect: 'manual', signal });
+  if (response.status === 404 && staticEmbed) return staticEmbed(page, signal);
   if (response.status === 404) throw new Error('No embed for this page. Use a published page URL.');
   if (!response.ok) throw new Error(`Embed request failed (${response.status}).`);
   const { html } = await response.json();

@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
 import type { Runtime } from '@astrojs/cloudflare';
-import { READ_TOOLS, validate } from './agent-tools.mjs';
+import { MCP_TOOLS, validate } from './agent-tools.mjs';
 import { queryCatalog } from './agent-query';
 import { InvalidPattern } from './agent-regex';
 
 export function api(name: 'search' | 'list_posts'): APIRoute {
-  const tool = READ_TOOLS.find(t => t.name === name)!;
+  const tool = MCP_TOOLS.find(t => t.name === name)!;
   return async ({ url, locals }) => {
     const params = url.searchParams;
     const args: Record<string, string | number | boolean> = Object.create(null);

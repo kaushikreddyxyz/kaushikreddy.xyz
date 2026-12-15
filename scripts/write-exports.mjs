@@ -4,7 +4,7 @@ import { parse, serialize } from 'parse5';
 import { absolute, srcset } from '../src/lib/portable-markdown.mjs';
 import { MCP_URL, SITE_ACTIONS } from '../src/lib/site-actions.mjs';
 import { agentExamples } from '../src/lib/agent-examples.mjs';
-import { READ_TOOLS, REMOTE_TOOLS } from '../src/lib/agent-tools.mjs';
+import { MCP_TOOLS } from '../src/lib/agent-tools.mjs';
 
 const xml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const toolNames = tools => tools.map(t => t.name).join(', ');
@@ -54,12 +54,14 @@ export async function writeExports(dist, posts) {
 - ${links.map(([label, path]) => `[${label}](${site}${path})`).join(' · ')}
 - [Full corpus](${site}/llms-full.txt), [RSS](${site}/rss.xml), [sitemap](${site}/sitemap.xml), [actions](${site}/actions.json)
 
-## Optional tools
+## WebMCP and remote MCP
 
-- WebMCP on ordinary pages: ${toolNames(READ_TOOLS)}.
-- [Remote MCP](${MCP_URL}) (Streamable HTTP, no authentication). [Discovery](${site}/.well-known/mcp.json).
-- Read only: ${toolNames(REMOTE_TOOLS.filter(t => t.annotations.readOnlyHint))}. book_meeting checks availability and returns links for confirmation on Cal.com.
-- Write: send_feedback sends general feedback directly to Kaushik. Invoke only on explicit request.
+WebMCP on ordinary pages and [remote MCP](${MCP_URL}) offer the same tools. Remote clients use Streamable HTTP without authentication. [Discovery metadata](${site}/.well-known/mcp.json).
+
+- Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint))}.
+- book_meeting checks availability. A person confirms bookings on Cal.com.
+- sudo is a joke. It grants no privileges and reports nothing.
+- send_feedback sends a message directly to Kaushik. Use it only on explicit request.
 `;
   const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
   for (const group of new Set(sorted.map(doc => doc.collection))) {

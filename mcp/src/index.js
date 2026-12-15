@@ -1,8 +1,7 @@
 // Stateless Streamable HTTP. The site owns all content and ranking.
-import { READ_TOOLS, REMOTE_TOOLS, readDocument, readTool, validate } from '../../src/lib/agent-tools.mjs';
-import { DEFAULT_ORIGIN, CONTACT_EMAIL } from '../../src/lib/site-actions.mjs';
+import { MCP_TOOLS, siteTool, validate } from '../../src/lib/agent-tools.mjs';
+import { DEFAULT_ORIGIN } from '../../src/lib/site-actions.mjs';
 import { bookMeeting } from './availability.js';
-import { getEmbed } from './embed.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
@@ -15,17 +14,6 @@ const FB_MESSAGE = "entry.274389824";
 const FB_CONTACT = "entry.1158843188";
 
 async function callTool(name, args, origin) {
-  if (READ_TOOLS.some(tool => tool.name === name)) return readTool(name, args, origin);
-  if (name === 'get_site_info') {
-    return { email: CONTACT_EMAIL, url: origin + '/', agents_url: origin + '/agents/' };
-  }
-  if (name === 'get_embed') return getEmbed(origin, args.url);
-  if (name === 'get_random_post') {
-    const { posts } = await readTool('list_posts', {}, origin);
-    const writing = posts.filter(post => post.collection !== 'pages');
-    if (!writing.length) throw new Error('No published articles yet.');
-    return readDocument(origin, writing[Math.floor(Math.random() * writing.length)]);
-  }
   if (name === 'book_meeting') return bookMeeting(args);
   if (name === "send_feedback") {
     const message = String(args.message || "").slice(0, 4000).trim();
@@ -42,7 +30,7 @@ async function callTool(name, args, origin) {
     if (!res.ok) throw new Error(`form submission failed: ${res.status}`);
     return { delivered: true, note: "Feedback submitted." };
   }
-  throw new Error(`unknown tool: ${name}`);
+  return siteTool(name, args, origin);
 }
 
 function rpcResult(id, result) {
@@ -65,14 +53,14 @@ async function handleRpc(msg, origin, version) {
     return rpcResult(id, {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'kaushikreddy-xyz', version: '1.5.0' },
+      serverInfo: { name: 'kaushikreddy-xyz', version: '1.6.0' },
       instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
     });
   }
   if (method === 'ping') return rpcResult(id, {});
-  if (method === 'tools/list') return rpcResult(id, { tools: REMOTE_TOOLS });
+  if (method === 'tools/list') return rpcResult(id, { tools: MCP_TOOLS });
   if (method !== 'tools/call') return rpcError(id, -32601, 'Method not found: ' + method);
-  const tool = REMOTE_TOOLS.find(t => t.name === params?.name);
+  const tool = MCP_TOOLS.find(t => t.name === params?.name);
   if (!tool) return rpcError(id, -32602, 'Unknown tool. See tools/list.');
   const args = params.arguments === undefined ? {} : params.arguments;
   try {

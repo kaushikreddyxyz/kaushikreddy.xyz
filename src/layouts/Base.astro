@@ -142,7 +142,7 @@ const structured = JSON.stringify({ "@context": "https://schema.org", "@graph": 
       type Host = { modelContext?: { registerTool?: unknown } };
       const context = (document as Host).modelContext ?? (navigator as Host).modelContext;
       if (typeof context?.registerTool === "function") {
-        void import("../scripts/webmcp.mjs").then(m => m.register(context, location.origin));
+        void import("../scripts/webmcp.mjs").then(m => m.register(context, location.origin, import.meta.env.PUBLIC_MCP_URL));
       }
     </script>
   </body>

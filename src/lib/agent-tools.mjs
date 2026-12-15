@@ -1,4 +1,5 @@
-import { CAL_EVENTS } from './site-actions.mjs';
+import { CAL_EVENTS, CONTACT_EMAIL, SUDO_MESSAGE } from './site-actions.mjs';
+import { getEmbed } from './agent-embed.mjs';
 
 // One public contract for the HTTP handlers, browser, remote server and guide.
 const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'] };
@@ -12,7 +13,7 @@ function tool(name, description, properties = {}, required = []) {
   return { name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false } };
 }
 
-export const READ_TOOLS = [
+export const MCP_TOOLS = [
   tool('list_posts', 'Browse writing and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default. Samples are labeled.', {
     ...filters, sort: { type: 'string', enum: order },
   }),
@@ -26,22 +27,19 @@ export const READ_TOOLS = [
   }, ['query']),
   tool('get_post', 'Read a complete published post or page as portable Markdown.', { collection, slug }, ['collection', 'slug']),
   tool('get_citation', 'Retrieve canonical BibTeX for a published post or page.', { collection, slug }, ['collection', 'slug']),
-];
-
-export const REMOTE_TOOLS = [
-  ...READ_TOOLS,
   tool('get_site_info', 'Get Kaushik Reddy’s public email address, homepage and guide for AI agents.'),
   tool('get_random_post', 'Read one randomly selected blog post, note or research article in Markdown. Excludes standalone pages.'),
   tool('get_embed', 'Get the canonical page URL and responsive iframe HTML for a published page.', {
     url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
   }, ['url']),
+  tool('sudo', 'Request elevated privileges. A harmless Easter egg.', {}),
   tool('book_meeting', 'Get scheduling links or specify an event to check openings. Nothing is reserved. A person confirms the meeting on Cal.com.', {
     event: { type: 'string', enum: CAL_EVENTS, description: 'Required for live availability. Omit all arguments for links only.' },
     start: { type: 'string', description: 'First local date (YYYY-MM-DD), default today.' },
     days: { type: 'integer', minimum: 1, maximum: 7, description: 'Number of calendar days, default 7.' },
     time_zone: { type: 'string', maxLength: 64, description: 'IANA time zone such as America/Los_Angeles. Defaults to UTC.' },
   }),
-  tool('send_feedback', 'Write action. Sends general feedback directly to Kaushik Reddy. Only invoke when explicitly asked to send it. Anonymous unless contact details are supplied.', {
+  tool('send_feedback', 'Sends feedback directly to Kaushik Reddy. Only call when the user explicitly asks to send the message. Anonymous unless contact details are supplied.', {
     message: { type: 'string', maxLength: 4000 },
     sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
     contact: { type: 'string', maxLength: 200, description: 'Optional contact information for a reply.' },
@@ -83,24 +81,27 @@ async function getAsset(origin, path, signal) {
   return response;
 }
 
-export async function readDocument(origin, doc, cite = false, signal) {
+async function readDocument(origin, doc, cite, signal) {
   const response = await getAsset(origin, new URL(cite ? doc.citation_url : doc.raw_url).pathname, signal);
   // Workers treat application/x-bibtex as binary. Both exports are UTF-8.
   const content = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer());
   return { ...doc, [cite ? 'bibtex' : 'markdown']: content };
 }
 
-export async function readTool(name, args, origin, signal, staticFallback) {
-  const definition = READ_TOOLS.find(t => t.name === name);
-  if (!definition) throw new Error('Unknown read tool.');
-  validate(definition, args);
+// Both transports validate inputs against MCP_TOOLS before dispatch.
+export async function siteTool(name, args, origin, signal, fallback) {
+  if (name === 'sudo') return { message: SUDO_MESSAGE };
+  if (name === 'get_site_info') {
+    return { email: CONTACT_EMAIL, url: origin + '/', agents_url: origin + '/agents/' };
+  }
+  if (name === 'get_embed') return getEmbed(origin, args.url, signal, fallback?.embed);
   if (name === 'list_posts' || name === 'search') {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(args)) params.set(k === 'query' ? 'q' : k, String(v));
     const path = name === 'search' ? '/api/search.json' : '/api/posts.json';
     const response = await fetch(new URL(path + '?' + params, origin), { signal });
-    if (response.status === 404 && staticFallback) {
-      return staticFallback(name, args, async asset => {
+    if (response.status === 404 && fallback) {
+      return fallback.query(name, args, async asset => {
         const res = await getAsset(origin, asset, signal);
         return asset.endsWith('.bin') ? res.arrayBuffer() : res.json();
       }, signal);
@@ -113,6 +114,12 @@ export async function readTool(name, args, origin, signal, staticFallback) {
     return response.json();
   }
   const { posts } = await (await getAsset(origin, '/catalog.json', signal)).json();
+  if (name === 'get_random_post') {
+    const writing = posts.filter(post => post.collection !== 'pages');
+    if (!writing.length) throw new Error('No published articles yet.');
+    return readDocument(origin, writing[Math.floor(Math.random() * writing.length)], false, signal);
+  }
+  if (name !== 'get_post' && name !== 'get_citation') throw new Error('Unknown site tool.');
   const doc = posts.find(d => d.collection === args.collection && d.slug === args.slug);
   if (!doc) throw new Error('Post not found. Use the collection and slug returned by list_posts.');
   return readDocument(origin, doc, name === 'get_citation', signal);

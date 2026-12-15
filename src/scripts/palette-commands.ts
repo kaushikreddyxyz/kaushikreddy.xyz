@@ -1,7 +1,7 @@
 import { bibtex } from '../lib/citation';
 import { index } from '../lib/search-engine';
 import type { SearchMode } from '../lib/search-matching';
-import { SITE_ACTIONS, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL, EMBED_COMMAND } from '../lib/site-actions.mjs';
+import { SITE_ACTIONS, FEEDBACK_FORM_URL, CAL_COMMAND, CAL_USERNAME, CONTACT_EMAIL, EMBED_COMMAND, SUDO_MESSAGE } from '../lib/site-actions.mjs';
 import { copyText } from './copy-core';
 import { toast } from './toast';
 import { toggleFontLab } from './fontlab';
@@ -116,7 +116,7 @@ export function createPaletteCommands(switchMode: (mode: SearchMode) => void): P
     '/url': () => copyText(location.href.replace(/[?#].*$/, ''), 'link'),
     '/pattern': () => switchMode('grep'),
     '/semantic': () => switchMode('smart'),
-    '/sudo': () => toast('Nice try. This incident will be reported.'),
+    '/sudo': () => toast(SUDO_MESSAGE),
   };
   if (md) handlers['/md'] = () => window.open(md.href, '_blank', 'noopener');
   if (embed) handlers[EMBED_COMMAND] = () => {

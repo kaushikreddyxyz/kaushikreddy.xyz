@@ -7,6 +7,7 @@ export const CAL_COMMAND = "/calendar";
 export const EMBED_COMMAND = "/embed";
 export const CAL_URL = `https://cal.com/${CAL_USERNAME}`;
 export const CONTACT_EMAIL = "kaushikreddyxyz@gmail.com";
+export const SUDO_MESSAGE = "Nice try. This incident will be reported.";
 
 // Public palette commands. The palette joins these descriptions to its local handlers.
 export const SITE_ACTIONS = [
@@ -22,6 +23,6 @@ export const SITE_ACTIONS = [
   { command: "/md", tool: "get_post", description: "Open this page as Markdown (new tab)" },
   { command: "/pattern", tool: "search", description: "Use pattern search" },
   { command: "/semantic", tool: "search", description: "Use semantic search" },
-  { command: "/sudo", tool: null, description: "Request elevated privileges" },
+  { command: "/sudo", tool: "sudo", description: "Request elevated privileges" },
   { command: EMBED_COMMAND, tool: "get_embed", description: "Copy embed code for this page" },
 ];

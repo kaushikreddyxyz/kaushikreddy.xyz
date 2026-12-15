@@ -197,7 +197,7 @@ test('both guides use working live examples and new tags propagate without confi
   const guide = await read('llms.txt');
   for (const text of [html, guide, await read('llms-full.txt')]) {
     assert.doesNotMatch(text, /list_site_actions|m2v\.bin|vocab\.json|\/search\/index\.json/);
-    assert.match(text, /get_embed/);
+    for (const name of ['get_embed', 'send_feedback', 'sudo']) assert(text.includes(name), name);
   }
   const robots = await read('robots.txt');
   assert.equal(robots.split('\n')[0], '# AI crawlers and retrieval systems are all welcome here :)');
@@ -357,7 +357,6 @@ test('an oversized field fails before matching and cannot silently truncate resu
 test('browser and remote reads agree with HTTP, including legacy MCP text responses', async t => {
   const browser = new Map();
   await register({ registerTool: tool => browser.set(tool.name, tool) }, site);
-  assert.deepEqual([...browser.keys()], ['list_posts', 'search', 'get_post', 'get_citation']);
   const { servers: [server] } = await json('.well-known/mcp.json');
   const rpc = (message, version = '2025-11-25') => worker.fetch(new Request(server.url, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
@@ -369,7 +368,16 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal((await init.json()).result.protocolVersion, '2025-11-25');
   const list = await (await rpc({ id: 1, method: 'tools/list' })).json();
   const names = list.result.tools.map(t => t.name);
-  assert.deepEqual(names, [...browser.keys(), 'get_site_info', 'get_random_post', 'get_embed', 'book_meeting', 'send_feedback']);
+  assert.deepEqual(names, ['list_posts', 'search', 'get_post', 'get_citation', 'get_site_info',
+    'get_random_post', 'get_embed', 'sudo', 'book_meeting', 'send_feedback']);
+  assert.deepEqual([...browser.keys()], names);
+  for (const tool of list.result.tools) {
+    const web = browser.get(tool.name);
+    assert.deepEqual(web.inputSchema, tool.inputSchema);
+    assert.equal(web.description, tool.description);
+    assert.equal(web.annotations.readOnlyHint, tool.annotations.readOnlyHint);
+    assert.equal(web.annotations.consequentialHint, tool.name === 'send_feedback');
+  }
   for (const action of (await json('actions.json')).actions) {
     if (action.tool) assert(names.includes(action.tool), action.command);
   }
@@ -380,6 +388,11 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
     return response.json();
   }
   assert.equal((await call('list_site_actions')).error.code, -32602);
+  const joke = { message: 'Nice try. This incident will be reported.' };
+  assert.deepEqual((await call('sudo')).result.structuredContent, joke);
+  assert.deepEqual(await browser.get('sudo').execute(), joke);
+  await assert.rejects(browser.get('sudo').execute({ command: 'anything' }), /Unknown parameter/);
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
   const links = (await call('book_meeting')).result.structuredContent;
   assert.deepEqual(links.options.map(option => option.slug), ['15min', '30min']);
   assert.equal(links.available_starts, undefined);
@@ -390,6 +403,9 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const random = (await call('get_random_post')).result.structuredContent;
   assert.notEqual(random.collection, 'pages');
   assert.equal(random.markdown, await assets(random.raw_url).then(r => r.text()));
+  const randomWeb = await browser.get('get_random_post').execute();
+  assert.notEqual(randomWeb.collection, 'pages');
+  assert.equal(randomWeb.markdown, await assets(randomWeb.raw_url).then(r => r.text()));
   for (const path of ['/notes/nested/fixture/', '/blog/', '/now/', '/tags/tide-pools/']) {
     const { url, html } = (await call('get_embed', { url: path + '?q=1#section' })).result.structuredContent;
     assert.equal(url, site + path);
@@ -405,6 +421,7 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.match(badRegex.content[0].text, /Invalid RE2/);
   await assert.rejects(browser.get('search').execute({ query: '[', regex: true }), /Invalid RE2/);
   for (const [name, args] of [['list_posts', { sort: 'oldest', limit: 2 }], ['search', { query: 'Bathymetry' }],
+    ['get_site_info', {}], ['get_embed', { url: '/notes/nested/fixture/#a-subsection' }],
     ['search', { query: 'Coast[a-z]+', regex: true, whole_word: true, case_sensitive: true }],
     ['search', { query: 'ocean', mode: 'semantic' }],
     ['search', { query: 'Coastal', case_sensitive: true, whole_word: true }],
@@ -431,6 +448,49 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), { SITE_ORIGIN: site });
   assert.equal((await visit('text/event-stream')).status, 405);
   assert((await (await visit('text/html')).text()).includes(site + '/agents/'));
+});
+
+test('WebMCP uses the configured Worker for availability and one deliberate feedback submission', async t => {
+  const endpoint = 'https://mcp.example.org/';
+  const browser = new Map();
+  const submissions = [];
+  // No external requests. Exercise the real Worker with a fake form and calendar.
+  const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === endpoint) {
+      assert.equal(init.credentials, 'omit');
+      assert.equal(init.redirect, 'error');
+      const req = new Request(endpoint, init);
+      req.headers.set('Origin', site);
+      return worker.fetch(req, { SITE_ORIGIN: site });
+    }
+    if (String(url).startsWith('https://api.cal.com/v2/slots?')) {
+      return Response.json({ status: 'success', data: {} });
+    }
+    assert.equal(new URL(url).hostname, 'docs.google.com');
+    assert.equal(init.method, 'POST');
+    submissions.push([...new URLSearchParams(init.body).values()]);
+    return new Response('OK');
+  });
+  await register({ registerTool: tool => browser.set(tool.name, tool) }, site, endpoint);
+  const send = browser.get('send_feedback').execute;
+  await assert.rejects(send({ message: ' ' }), /nonempty/);
+  await assert.rejects(send({ message: 'cancelled' }, { signal: AbortSignal.abort() }), /abort/i);
+  assert.equal(mock.mock.callCount(), 0);
+  const book = browser.get('book_meeting').execute;
+  assert.deepEqual((await book()).options.map(o => o.slug), ['15min', '30min']);
+  assert.deepEqual((await book({ event: '15min' })).available_starts, []);
+  assert.equal((await send({ message: 'Mock only' })).delivered, true);
+  assert.deepEqual(submissions, [['AI', 'Mock only']]);
+  mock.mock.resetCalls();
+  mock.mock.mockImplementation(async (_, init) => Response.json({
+    id: JSON.parse(init.body).id, result: { content: [{ type: 'text', text: '{"delivered":true}' }] },
+  }));
+  assert.equal((await send({ message: 'Legacy mock' })).delivered, true);
+  assert.equal(mock.mock.callCount(), 1);
+  mock.mock.resetCalls();
+  mock.mock.mockImplementation(async () => new Response('', { status: 503 }));
+  await assert.rejects(send({ message: 'Mock failure' }), /503/);
+  assert.equal(mock.mock.callCount(), 1);
 });
 
 test('portable Markdown preserves code, math and footnotes', () => {

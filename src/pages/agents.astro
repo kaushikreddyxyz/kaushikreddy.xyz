@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { menuPages } from "../lib/embed-pages";
 import { MCP_URL } from "../lib/site-actions.mjs";
-import { READ_TOOLS, REMOTE_TOOLS } from "../lib/agent-tools.mjs";
+import { MCP_TOOLS } from "../lib/agent-tools.mjs";
 import { describe, publishedEntries } from "../lib/catalog";
 import { agentExamples } from "../lib/agent-examples.mjs";
 import { render } from "astro:content";
@@ -58,19 +58,15 @@ const page = menuPages.agents;
         <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>
         or <a href="/sitemap.xml">sitemap</a>.</p>
 
-      <h2>Browser tools</h2>
-      <p>Browsers with WebMCP can discover these read-only tools on any ordinary page.
-        For example, call <code>search</code> with <code>{JSON.stringify({query})}</code>,
+      <h2>WebMCP and remote MCP</h2>
+      <p>Browsers with WebMCP discover these tools on ordinary pages.
+        Remote clients can use the same tools at <a href={MCP_URL}>{MCP_URL}</a>
+        over Streamable HTTP without authentication.
+        See <a href="/.well-known/mcp.json">discovery metadata</a> and
+        the <a href="/actions.json">command palette map</a>.</p>
+      <p>Call <code>search</code> with <code>{JSON.stringify({query})}</code>,
         then pass a result’s <code>collection</code> and <code>slug</code> to <code>get_post</code>.</p>
-      <ul>{READ_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
-
-      <h2>Remote MCP</h2>
-      <p>Connect to <a href={MCP_URL}>{MCP_URL}</a> using Streamable HTTP.
-        No authentication is required. See <a href="/.well-known/mcp.json">discovery metadata</a>
-        and the <a href="/actions.json">command palette map</a>.</p>
-      <p>The remote server also offers these tools.</p>
-      <ul>{REMOTE_TOOLS.filter(t => !READ_TOOLS.some(r => r.name === t.name)).map(t =>
-        <li><code>{t.name}</code> — {t.description}</li>)}</ul>
+      <ul>{MCP_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
     </div>
   </article>
 </Base>

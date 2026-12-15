@@ -149,17 +149,23 @@ alongside titles, tags and section text. The index stores each KaTeX expression
 once as TeX while the article retains its visual layout and MathML.
 Catalog entries and search results include `code_url` (null when absent)
 and `mirrors` (an array of `kind` and
-`url` pairs from `alsoOn`). Neither route calls Workers AI. WebMCP registers four
-read tools and falls back to the static data on hosts without API routes.
-Remote MCP uses Streamable HTTP without credentials. It adds `get_site_info`
-(public email, homepage and agent guide), `get_random_post` (writing only),
-`get_embed` (a page URL or site path), `book_meeting` (availability and links)
-and `send_feedback`. Only the last one sends a message. Avoid invoking it
-during tests. The browser Origin check still applies to cross-origin requests.
+`url` pairs from `alsoOn`). Neither route calls Workers AI.
+
+WebMCP and remote MCP expose the same ten tools from `src/lib/agent-tools.mjs`.
+Remote MCP uses Streamable HTTP without credentials. WebMCP can use static
+files for `list_posts`, `search`, `get_post` and `get_citation` when API routes
+are unavailable. Use `get_site_info` for email and site links, `get_random_post`
+for a random article, and `get_embed` for iframe HTML. The `sudo` joke grants
+no privileges and sends no report.
+
+WebMCP uses the configured MCP endpoint for `book_meeting` and `send_feedback`.
+The browser Origin check applies to cross-origin requests. Only
+`send_feedback` writes externally. It sends feedback directly to Kaushik
+and requires an explicit request.
 
 Use `list_posts` with `limit: 1` for the newest post and `get_post` with
 `collection: "pages", slug: "now"` for the Now page. Results include page URLs.
-`/actions.json` maps the command palette to remote tools.
+`/actions.json` maps the command palette to the shared tools.
 
 Only `query` is required for `search` (use `q` over HTTP). By default it returns
 up to eight keyword matches by relevance. Filter by `collection` or `tag`,
