@@ -20,8 +20,10 @@ const { Content, headings } = await render(post);
   updatedDate={post.data.updatedDate}
   tags={post.data.tags}
   alsoOn={post.data.alsoOn}
+  pdf={post.data.pdf}
   wordCount={countWords(post.body || "")}
   headings={headings}
+  outline={post.data.outline}
   backHref="/notes"
   backLabel="Notes"
 >

@@ -1,3 +1,4 @@
+import { formatWordCount } from '../lib/format';
 import { smartResults } from '../lib/search-engine';
 import {
   excerptsOf, filteredEntries, termRegexes, terms,
@@ -91,7 +92,13 @@ const excerptHTML = (o: string, regexes: RegExp[], max: number) => {
 
 const previewHTML = (text: string) => `<span class="sp-line sp-preview">${esc(text)}</span>`;
 
-const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: string[], indicators: string, expanded: boolean, heading = entry.h) => {
+export function resultLength(entry: Entry, grouped: boolean): number | undefined {
+  return grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0);
+}
+
+const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: string[], indicators: string, expanded: boolean, grouped: boolean) => {
+  const words = resultLength(entry, grouped);
+  const lengthLabel = words == null ? '' : grouped ? formatWordCount(words) : `${words.toLocaleString('en-US')}-word passage`;
   const [preview, ...more] = snippets;
   const excerptsId = `sp-excerpts-${rowIndex}`;
   const moreLabel = `${more.length} more excerpt${more.length === 1 ? '' : 's'}`;
@@ -99,11 +106,11 @@ const resultRow = (rowIndex: number, entry: Entry, href: string, snippets: strin
   <li class="sp-item">
     <a class="sp-item-link" href="${esc(href)}">
       <span class="sp-item-text">
-        <span class="kbar-title">${resultTitle(entry, heading)}</span>
+        <span class="kbar-title">${resultTitle(entry, grouped ? null : entry.h)}</span>
         ${preview}
         ${more.length ? `<span class="sp-more-excerpts" id="${excerptsId}">${more.join('')}</span>` : ''}
       </span>
-      ${resultMeta(entry, indicators)}
+      ${resultMeta(entry, indicators, lengthLabel)}
     </a>
     ${more.length ? `<button type="button" class="sp-excerpt-toggle sp-disclosure"
       aria-expanded="${expanded}" aria-controls="${excerptsId}" data-more-label="${moreLabel}"><span class="ui-text">${expanded ? 'Fewer excerpts' : moreLabel}</span></button>` : ''}
@@ -127,6 +134,6 @@ export function renderPageHits(shown: PageHit[], regexes: RegExp[], text: string
         snippets = text ? excerptHTML(entry.o, regexes, 2) : [previewHTML(entry.o)];
         indicators = matchIndicator(pct);
       }
-      return resultRow(rowIndex, entry, href, snippets, indicators, expanded.has(href), grouped ? null : entry.h);
+      return resultRow(rowIndex, entry, href, snippets, indicators, expanded.has(href), grouped);
     }).join('');
 }

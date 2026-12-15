@@ -256,6 +256,29 @@ test('menu sorting reads the initial order from the URL and keeps the address st
   await expect(page).toHaveURL(initial);
 });
 
+test('each sortable listing displays the word count it sorts by', async ({ page }) => {
+  for (const path of ['/blog/', '/notes/', '/research/', '/tags/demo/']) {
+    await page.goto(path + '?sort=shortest');
+    const rows = page.locator('[data-sort-length]');
+    await expect(rows.first()).toBeVisible();
+    const counts = await rows.evaluateAll(items => items.map(item => Number(item.dataset.sortLength)));
+    await expect(rows.locator('.blog-entry-meta')).toHaveText(counts.toSorted((a, b) => a - b)
+      .map(count => new RegExp(`\\s${count.toLocaleString('en-US')} words?\\s*$`)));
+  }
+});
+
+test('length sorting shows passage counts in Flat and page counts in Grouped', async ({ page }) => {
+  // The longest page has the shortest passage. The indexed text may also be truncated.
+  await page.route('**/search/index.json', route => route.fulfill({ json: {
+    dims: 1, entries: [{ ...entries[0], w: 1200 }, { ...note, w: 40, l: 30 }],
+  } }));
+  await page.goto('/search/?mode=pattern&q=needle&view=flat&sort=shortest');
+  const lengths = page.locator('#sp-results .search-result-length');
+  await expect(lengths).toHaveText(['6-word passage', '30-word passage']);
+  await page.getByRole('button', { name: 'Grouped', exact: true }).click();
+  await expect(lengths).toHaveText(['40 words', '1,200 words']);
+});
+
 test('empty Semantic browses eligible pages and empty Pattern waits for text', async ({ page }) => {
   const initial = '/search/?mode=semantic';
   await page.goto(initial);

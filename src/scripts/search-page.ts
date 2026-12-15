@@ -5,7 +5,7 @@ import {
   wireModeBar, type Chip,
 } from './search-controls';
 import { initPageFilters } from './search-page-filters';
-import { renderPageHits, searchPageResults } from './search-page-results';
+import { renderPageHits, resultLength, searchPageResults } from './search-page-results';
 import { PatternSearch } from './pattern-search';
 import { indexMessage, modelProgressMessage, NO_RESULTS, pageUnitHTML, setSearchMessage, type SearchMessage } from './search-presentation';
 import { findSortOrder, sortRows, wireSortControls } from './sort-controls';
@@ -170,7 +170,7 @@ export function initSearchPage() {
       title: entry.t,
       heading: grouped ? null : entry.h,
       date: entry.d,
-      length: grouped ? entry.w : entry.l ?? (entry.o.match(/\S+/g)?.length ?? 0),
+      length: resultLength(entry, grouped),
     }));
     const shown = resultSlice(sorted, grouped ? 'page' : 'result');
     spResults.innerHTML = renderPageHits(shown, results.regexes, text, grouped, expandedExcerpts);

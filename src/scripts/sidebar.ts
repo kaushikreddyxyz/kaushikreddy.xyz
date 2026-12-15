@@ -3,7 +3,9 @@
 function initOutline(nav: HTMLElement): void {
   const panel = nav.querySelector('details')!;
   const summary = panel.querySelector('summary')!;
-  const titleLink = nav.querySelector<HTMLAnchorElement>('.outline-title')!;
+  const caption = summary.querySelector('.outline-caption')!;
+  const title = caption.textContent;
+  const pinned = nav.hasAttribute('data-pinned');
   const progress = nav.querySelector('progress')!;
   const article = nav.closest('article')!;
   const content = article.querySelector<HTMLElement>('.post-content')!;
@@ -24,7 +26,11 @@ function initOutline(nav: HTMLElement): void {
   }));
   const overrides = new Map<HTMLLIElement, boolean>();
   let current = -1;
-  titleLink.setAttribute('aria-current', 'location');
+
+  function updateCaption(): void {
+    const section = sections[current]?.link.textContent;
+    caption.textContent = !wide.matches && !panel.open && section ? section : title;
+  }
 
   function showBranch(branch: typeof branches[number], open: boolean): void {
     branch.button.setAttribute('aria-expanded', String(open));
@@ -44,9 +50,10 @@ function initOutline(nav: HTMLElement): void {
     if (index === current && !reveal) return;
     const previous = sections[current]?.link;
     const link = sections[index]?.link;
-    (previous ?? titleLink).removeAttribute('aria-current');
-    (link ?? titleLink).setAttribute('aria-current', 'location');
+    previous?.removeAttribute('aria-current');
+    link?.setAttribute('aria-current', 'location');
     current = index;
+    updateCaption();
     for (const branch of branches) {
       const inPath = !!link && branch.item.contains(link);
       if (inPath && (reveal || !previous || !branch.item.contains(previous))) overrides.delete(branch.item);
@@ -68,14 +75,14 @@ function initOutline(nav: HTMLElement): void {
   }
 
   function updateFromScroll(): void {
-    if (nav.hidden) return;
     if (!wide.matches) {
-      const docked = firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
+      const docked = pinned ||
+        firstHeading.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
       nav.toggleAttribute('data-docked', docked);
       if (!docked) panel.open = false;
     }
     const readingTop = parseFloat(getComputedStyle(firstHeading).scrollMarginTop)
-      + (!wide.matches && nav.hasAttribute('data-docked') ? summary.offsetHeight : 0);
+      + (!pinned && nav.hasAttribute('data-docked') ? nav.offsetHeight : 0);
     const body = content.getBoundingClientRect();
     // Start at the first line and finish when the last line enters the viewport.
     const travel = body.height - (window.innerHeight - readingTop);
@@ -115,13 +122,7 @@ function initOutline(nav: HTMLElement): void {
     scheduleUpdate();
   }
 
-  function updateVisibility(): void {
-    const readingHeight = window.innerHeight - parseFloat(getComputedStyle(nav).top);
-    const short = !wide.matches && content.offsetHeight <= 2 * readingHeight;
-    if (nav.hidden !== short) {
-      nav.hidden = short;
-      if (short) panel.open = false;
-    }
+  function updatePosition(): void {
     if (wide.matches) {
       const offset = firstHeading.getBoundingClientRect().top - content.getBoundingClientRect().top;
       nav.style.setProperty('--outline-start', `${offset}px`);
@@ -131,21 +132,30 @@ function initOutline(nav: HTMLElement): void {
 
   function setLayout(): void {
     panel.open = wide.matches;
-    nav.removeAttribute('data-docked');
-    updateVisibility();
+    nav.toggleAttribute('data-docked', !wide.matches && pinned);
+    updateCaption();
+    updatePosition();
     measureHeader();
   }
+
   nav.setAttribute('data-ready', '');
   setLayout();
   followHash();
-  panel.addEventListener('toggle', revealCurrentLink);
+  panel.addEventListener('toggle', () => {
+    // Reopen the current path even if the reader collapsed it last time.
+    if (panel.open && !wide.matches) activate(current, true);
+    else {
+      updateCaption();
+      revealCurrentLink();
+    }
+  });
   wide.addEventListener('change', setLayout);
   window.addEventListener('hashchange', followHash);
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', updateVisibility);
+  window.addEventListener('resize', updatePosition);
   new ResizeObserver(measureHeader).observe(summary);
-  new ResizeObserver(updateVisibility).observe(firstHeading);
-  new ResizeObserver(updateVisibility).observe(content);
+  new ResizeObserver(updatePosition).observe(firstHeading);
+  new ResizeObserver(updatePosition).observe(content);
   document.fonts.ready.then(scheduleUpdate);
 
   nav.addEventListener('click', event => {

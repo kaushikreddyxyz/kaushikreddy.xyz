@@ -2,6 +2,7 @@
 title: "Localizing Factual Recall in Transformer MLP Layers"
 description: "A walkthrough of causal tracing and rank-one model editing for understanding how transformers store and retrieve factual associations."
 pubDate: 2026-02-07
+selected: 1
 tags:
   - mech-interp
   - transformers

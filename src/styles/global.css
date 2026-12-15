@@ -23,7 +23,7 @@
 :root {
   --bg: #ffffff;
   --text: #353535;
-  --muted: #848484;
+  --muted: #656565;
   --accent: #2a7a57;
   --accent-pop: #ff563f;
   --link-highlight: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -105,9 +105,9 @@ textarea {
 /* Scale compact UI text vertically without changing horizontal layout. */
 :where(
   .ui-text, button:not(:has(svg, .ui-text), .sp-facet), input, select, textarea,
-  .site-name, .nav-links > a, .nav-search kbd,
+  .site-name, .nav-links > a,
   .site-footer p,
-  .page-updated, .blog-entry time, .search-result-date, .blog-list > p, .post-meta,
+  .page-updated, .blog-entry-meta, .search-result-date, .search-result-length, .blog-list > p, .post-meta,
   .tag-cloud-item > span:not(.item-count), .sp-facet > span:not(.item-count),
   .post-crossposts > span,
   .kbar-item .kbar-title, .kbar-snippet, .kbar-label:not(.count-heading), .kbar-kind,
@@ -148,7 +148,7 @@ textarea {
 /* ── Headings ── */
 
 h1,
-.outline-title,
+.outline-caption,
 .sp-group-title,
 .notfound-code {
   font-family: var(--heading);
@@ -206,39 +206,29 @@ main > * {
   padding: 0 20px;
   background: var(--accent);
   z-index: 60;
-}
-
-.site-name {
-  font-size: 0.95rem;
-  color: #fff;
-  text-decoration: none;
-  letter-spacing: 0;
-}
-
-.site-name:hover {
-  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
   gap: 1.4rem;
-  font-size: 0.95rem;
 }
 
-.nav-links a,
+.topbar a,
+.topbar a:hover,
 .nav-search {
-  color: rgba(255, 255, 255, 0.92);
+  color: #fff;
   text-decoration: none;
-  transition: color 120ms;
 }
 
-.nav-links a:hover {
-  color: #fff;
-}
-
-.nav-links a[aria-current] {
-  color: #fff;
+.topbar a:is(:hover, :focus-visible, [aria-current]),
+.nav-search:is(:hover, :focus-visible) .ui-text {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
 .site-footer {
@@ -254,8 +244,9 @@ main > * {
   padding: 0 20px;
   margin-top: var(--footer-gap);
   background: var(--accent);
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 0.78rem;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 400;
 }
 
 .site-footer p {
@@ -263,12 +254,8 @@ main > * {
 }
 
 .site-footer p a {
-  color: rgba(255, 255, 255, 0.9);
+  color: inherit;
   text-decoration-thickness: 1px;
-}
-
-.site-footer p a:hover {
-  color: #fff;
 }
 
 /* ── Links ── */
@@ -361,7 +348,7 @@ a:hover {
   }
 
   .home .portrait {
-    width: min(62vw, 18rem, 100%);
+    width: min(49.6vw, 14.4rem, 100%);
     justify-self: center;
   }
 
@@ -417,19 +404,30 @@ a:hover {
 
 .site-footer .icon-link {
   justify-content: center;
-  inline-size: 2.25rem;
-  min-block-size: 2.25rem;
+  inline-size: 2.5rem;
+  min-block-size: 2.5rem;
   border-radius: var(--radius-small);
-  color: rgb(255 255 255 / 90%);
+  color: #fff;
 }
 
-.site-footer .icon-link:not(:hover, :focus-visible) .brand-icon {
-  filter: grayscale(1) invert(1) brightness(1.5);
-  opacity: 0.9;
+/* Square marks carry more weight than circles and open linework. */
+.site-footer :is([aria-label="Cal"], [aria-label="LinkedIn"]) svg { width: 17px; height: 17px; }
+.site-footer [aria-label="Hugging Face"] svg { width: 22px; height: 22px; }
+.site-footer [aria-label="LessWrong"] svg { width: 24px; height: 24px; }
+
+.site-footer .icon-link .brand-icon {
+  filter: none;
+  opacity: 1;
 }
 
-.site-footer :is([aria-label="Hugging Face"], [aria-label="Scholar"]):not(:hover, :focus-visible) .brand-icon {
-  filter: grayscale(1) brightness(1.6);
+.site-footer .icon-link:not(:hover, :focus-visible) .brand-icon path {
+  fill: currentColor;
+}
+
+/* Keep the Cal lettering and Hugging Face features cut out of the white mark. */
+.site-footer [aria-label="Cal"]:not(:hover, :focus-visible) .brand-icon path:last-child,
+.site-footer [aria-label="Hugging Face"]:not(:hover, :focus-visible) .brand-icon :is([fill="#FF9D00"], [fill="#32343D"], [fill="#FFAD03"]) {
+  fill: var(--accent);
 }
 
 .site-footer .icon-link:is(:hover, :focus-visible) {
@@ -469,17 +467,44 @@ a:hover {
 }
 
 .home-quick-links {
-  margin-top: 1rem;
-  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(1rem, 4vw, 1.6rem);
+  margin-top: 0.6rem;
 }
 
-.home-quick-links p {
-  margin: 0 0 0.25rem;
+.home-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
-.home-quick-links ul {
-  margin: 0;
-  padding-inline-start: 1.25em;
+.selected-writing h2 {
+  margin: 1.35rem 0 0.3rem;
+  font: var(--serif-weight) 1.55rem/1.3 var(--heading);
+}
+
+.selected-writing a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.35rem;
+  font-size: 1.08rem;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.selected-writing a:is(:hover, :focus-visible) span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.selected-writing time {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .nav-icon {
@@ -508,10 +533,9 @@ a:hover {
 }
 
 .page-updated {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-family: var(--font);
   color: var(--muted);
-  opacity: 0.75;
   margin: 0;
 }
 
@@ -544,7 +568,6 @@ a:hover {
 }
 
 .blog-entry h2 {
-  order: -1;
   margin: 0;
 }
 
@@ -556,12 +579,12 @@ a:hover {
   line-height: 1.4;
 }
 
-.blog-entry time,
-.search-result-date {
-  font-size: 0.8rem;
+.blog-entry-meta,
+.search-result-date,
+.search-result-length {
+  font-size: 0.9rem;
   font-family: var(--font);
   color: var(--muted);
-  opacity: 0.75;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -650,10 +673,90 @@ a:hover {
   line-height: 1.15;
 }
 
+.article-links {
+  display: inline-flex;
+  gap: 0.85rem;
+}
+
+.paper-resources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0 calc(0.65rem + var(--highlight-rule-width)) 0.6rem;
+  font-size: 0.97rem;
+  overflow-wrap: anywhere;
+}
+
+.paper-byline {
+  margin-bottom: 0.35rem;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.paper-byline details {
+  display: inline;
+  margin-inline-start: 0.65rem;
+  font-size: 0.97rem;
+  color: var(--muted);
+}
+
+.paper-byline summary {
+  display: inline list-item;
+  list-style-position: inside;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.paper-byline p {
+  margin: 0.35rem 0;
+  white-space: pre-line;
+}
+
 .post-meta {
-  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.1rem;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  font-size: 0.97rem;
   font-family: var(--font);
-  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  color: var(--muted);
+}
+
+/* The separator sits in the gap, clipped at the start of each new line. */
+.post-meta > * {
+  position: relative;
+  white-space: nowrap;
+}
+
+.post-meta > * + *::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(-0.55rem - 1px);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.post-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  scale: none;
+}
+
+.post-action:is(:hover, :focus-visible) {
+  color: var(--text);
 }
 
 .post-collection {
@@ -662,25 +765,33 @@ a:hover {
   text-decoration-thickness: 1px;
 }
 
-.tags {
+.post-header .tags {
+  --tag-inset: 0.45rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.7rem;
+  gap: 0.2rem;
+  margin-block-start: 0.2rem;
+  margin-inline-start: calc(-1 * (var(--tag-inset) + var(--highlight-rule-width)));
 }
 
-.tags a {
+.post-header .tags a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: #63746b;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 
-.tags a:is(:hover, :focus-visible) {
-  color: var(--text);
-  text-decoration: underline;
+.post-header .tags span {
+  border-inline-start: var(--highlight-rule-width) solid transparent;
+  padding-inline: var(--tag-inset);
 }
 
-.tags a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@media (max-width: 640px), (pointer: coarse) {
+  .post-header .tags a { min-width: 44px; min-height: 44px; }
+  .post-header .tags { margin-block-start: 0; row-gap: 0; }
 }
 
 /* ── Post content ── */
@@ -757,7 +868,6 @@ a:hover {
 /* Enlarge the text and wrapping width, then undo only the horizontal scaling. */
 :root:not([data-prose-preview]) :is(
   .home-bio > p,
-  .home-quick-links > :is(p, ul),
   .blog-entry-link > p,
   .post-content :where(p, ul, ol, dl, cite):not(:where(ul, ol, dl, p, table, figcaption, .footnotes, [data-footnotes], .sidenote) *),
   .post-content figcaption,
@@ -853,9 +963,14 @@ a:hover {
 
 /* ── Code ── */
 
-.post-content :not(pre)>code {
+.post-content code {
   font-family: var(--mono);
-  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.post-content :not(pre)>code {
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
   padding: 0.12rem 0.3rem;
   background: var(--code-bg);
   border-radius: var(--radius-small);
@@ -867,7 +982,7 @@ a:hover {
   border-radius: var(--radius-medium);
   background-color: var(--bg) !important; /* shiki inlines its own */
   border: 1px solid var(--accent);
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   line-height: 1.55;
   overflow-x: auto;
   margin: 0;
@@ -891,10 +1006,6 @@ a:hover {
   position: relative;
   padding-right: 2.5rem;
   margin: 1.2rem 0;
-}
-
-.post-content pre code {
-  font-family: var(--mono);
 }
 
 /* Sticky rail: zero-height strip that rides the page scroll so the copy
@@ -997,10 +1108,10 @@ a:hover {
 }
 
 .post-content figcaption {
-  --reading-size: 0.8rem;
+  --reading-size: 0.9rem;
   --reading-leading: calc(var(--reading-size) * 1.5);
   font-family: var(--font);
-  font-size: 0.8rem;
+  font-size: var(--reading-size);
   line-height: 1.5;
   color: var(--muted);
   text-align: center;
@@ -1032,6 +1143,16 @@ a:hover {
 }
 
 /* ── Math ── */
+
+/* Keep wide formulas scrollable in place, including in the narrow sidenote rail.
+   An inline grid keeps the equation's own baseline aligned with the prose. */
+.post-content .katex:not(.katex-display > .katex) {
+  display: inline-grid;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: baseline;
+}
 
 .post-content .katex-display {
   position: relative;
@@ -1124,6 +1245,7 @@ a:hover {
 }
 
 .post-content a[data-footnote-ref] {
+  position: relative;
   font-size: 0.75em;
   font-family: var(--font);
   font-weight: 500;
@@ -1140,6 +1262,56 @@ a:hover {
   color: var(--text);
   background-color: var(--ruled-highlight);
   border-block-end-color: var(--accent);
+}
+
+/* Touch browsers can keep :hover set after a tap. */
+@media (hover: none) {
+  .post-content a[data-footnote-ref]:hover:not(:focus-visible, [data-note-active]) {
+    color: inherit;
+    background-color: transparent;
+    border-block-end-color: transparent;
+  }
+}
+
+/* Enlarge the tap target without shifting the surrounding line. */
+.post-content a[data-footnote-ref][aria-expanded]::after {
+  content: "";
+  position: absolute;
+  inset: -0.4rem;
+}
+
+.inline-note {
+  --reading-size: 1rem;
+  --reading-leading: calc(var(--reading-size) * 1.45);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.8rem;
+  margin-block: 1rem;
+  padding: 0.9rem 0.7rem;
+  border-inline-start: var(--highlight-rule-width) solid var(--accent);
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  color: var(--text);
+  font-size: var(--reading-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.inline-note > span {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.inline-note > button {
+  margin: -0.65rem;
+  padding: 0.65rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .post-content sup {
@@ -1173,13 +1345,13 @@ a:hover {
 }
 
 .sidenote {
-  --reading-size: 0.78rem;
+  --reading-size: 0.875rem;
   --reading-leading: calc(var(--reading-size) * 1.5);
   position: absolute;
   left: var(--note-gutter);
   right: var(--note-edge);
   font-family: var(--prose-font);
-  font-size: 0.78rem;
+  font-size: var(--reading-size);
   line-height: 1.5;
   color: var(--muted);
   display: grid;
@@ -1209,15 +1381,11 @@ a:hover {
 }
 
 .sidenote pre {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   padding: 0.4rem;
   margin: 0.3rem 0;
   border-radius: var(--radius-small);
   line-height: 1.4;
-}
-
-.sidenote :not(pre)>code {
-  font-size: 0.7rem;
 }
 
 .sidenote .katex {
@@ -1237,49 +1405,28 @@ a:hover {
   font-family: var(--font);
   font-size: var(--reading-size);
   line-height: 1.45;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.article-outline[hidden] { display: none; }
-.article-outline details { display: contents; }
-.article-outline details::details-content { grid-column: 1 / -1; }
-
-.outline-title,
 .article-outline summary {
-  grid-row: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--outline-bar-height, 44px);
   border-block: 1px solid var(--border);
-  background-color: var(--outline-header-fill, transparent);
-}
-.article-outline:not([data-ready]),
-.article-outline:has(> .outline-title:is([aria-current], :hover, :focus-visible), > details > summary:is(:hover, :focus-visible)) {
-  --outline-header-fill: var(--ruled-highlight);
-  --outline-header-rule: var(--accent);
-}
-.outline-title {
-  grid-column: 1;
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0.35rem 0.5rem;
-  border-inline-start: var(--highlight-rule-width) solid var(--outline-header-rule, transparent);
-  color: var(--text);
-  font-size: 1.43em;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.article-outline summary {
-  grid-column: 2;
-  min-inline-size: 36px;
-  justify-items: center;
+  background: var(--bg);
   cursor: pointer;
   list-style: none;
 }
 
+.outline-caption {
+  min-inline-size: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 1.43em;
+  overflow-wrap: anywhere;
+}
+
 .article-outline summary::-webkit-details-marker { display: none; }
-.article-outline summary svg { flex: none; rotate: 90deg; }
+.article-outline summary svg { justify-self: center; rotate: 90deg; }
 .article-outline details[open] > summary svg { rotate: -90deg; }
 
 .article-outline progress {
@@ -1300,7 +1447,6 @@ a:hover {
 .article-outline progress::-moz-progress-bar { background: var(--accent); }
 
 .outline-scroll {
-  grid-column: 1 / -1;
   max-height: min(50dvh, calc(100dvh - var(--chrome-h) - var(--outline-header-height, 40px)));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1356,7 +1502,6 @@ a:hover {
   color: var(--text);
 }
 .outline-row:is(:hover, :focus-within) a,
-.outline-title:is(:hover, :focus-visible),
 .outline-row a[aria-current] { color: var(--text); }
 .article-outline :is(button, a, summary):focus-visible {
   outline: 1px solid var(--accent);
@@ -1379,9 +1524,14 @@ a:hover {
     margin-block-start: var(--outline-start, 0px);
     top: calc(var(--chrome-h) + 1.5rem);
   }
-  .outline-title, .article-outline summary {
+  .article-outline summary {
+    border-inline-start: var(--highlight-rule-width) solid transparent;
     min-height: 2.1rem;
     border-block-start: 0;
+  }
+  .article-outline summary:is(:hover, :focus-visible) {
+    background: var(--ruled-highlight);
+    border-inline-start-color: var(--accent);
   }
   .outline-scroll {
     position: static;
@@ -1391,8 +1541,7 @@ a:hover {
 }
 
 @media (max-width: 65.999rem) {
-  .article-outline:has(details:not([open])) > .outline-title > span {
-    min-inline-size: 0;
+  .article-outline details:not([open]) .outline-caption {
     white-space: nowrap;
     overflow: hidden;
   }
@@ -1408,17 +1557,19 @@ a:hover {
     inset-block-start: var(--outline-header-height, 40px);
   }
 
-  /* Update height and negative margin together so toggling never moves the prose. */
+  /* The expanded title may wrap. Keep the activation line and anchor offsets
+     at the height of the collapsed bar so the active section stays put. */
+  .post { --outline-bar-height: 44px; }
   .article-outline[data-ready] {
-    align-content: start;
-    grid-template-rows: max-content;
-    block-size: var(--outline-header-height, 40px);
-    margin-block-end: calc(-1 * var(--outline-header-height, 40px));
+    block-size: var(--outline-bar-height);
+    margin-block-end: calc(-1 * var(--outline-bar-height));
   }
+  .article-outline[data-pinned] { margin-block-end: 1rem; }
   .article-outline[data-ready] + .post-content > :first-child { margin-block-start: 0; }
   .article-outline[data-ready]:not([data-docked]) { visibility: hidden; }
-  .article-outline:not([hidden]) + .post-content [id]:not([data-outline-first]) {
-    scroll-margin-top: calc(var(--chrome-h) + var(--outline-header-height, 40px) + 10px);
+  .article-outline + .post-content [id]:not([data-outline-first]),
+  .article-outline[data-pinned] + .post-content [data-outline-first] {
+    scroll-margin-top: calc(var(--chrome-h) + var(--outline-bar-height) + 10px);
   }
   .outline-row a, .outline-row button { min-height: 36px; }
 }
@@ -1431,31 +1582,9 @@ a:hover {
   gap: 0.35rem;
   background: none;
   border: none;
-  font-family: var(--font);
-  font-size: 0.95rem;
+  font-size: inherit;
   padding: 0;
   cursor: pointer;
-}
-
-.nav-search:hover {
-  color: #fff;
-}
-
-.nav-search kbd {
-  font-family: var(--font);
-  font-size: 0.88rem;
-}
-
-.nav-search kbd:empty {
-  display: none;
-}
-
-/* Touch devices: keep the icon (it is the ONLY search entry point on
-   mobile — it opens the palette); hide just the keyboard badge. */
-@media (hover: none), (pointer: coarse) {
-  .nav-search kbd {
-    display: none;
-  }
 }
 
 .kbar-overlay {
@@ -1496,8 +1625,7 @@ a:hover {
 }
 
 .kbar,
-.search-page,
-.tags {
+.search-page {
   --search-input-size: max(16px, 1.125rem);
 }
 
@@ -2159,6 +2287,7 @@ a:hover {
 
 /* Undivided rows and ruled content use a fill with the bar. */
 .ruled-highlight,
+.post-header .tags a:is(:hover, :focus-visible, :active) > span,
 :where(.post-content blockquote),
 .kbar-item.active,
 .sp-facet:is(.prefix-match, .active, :hover, :focus-visible),
@@ -2173,9 +2302,6 @@ a:hover {
 .tag-cloud-item:is(:hover, :focus-visible) .item-count,
 .kbar-item.active :is(.kbar-snippet, .kbar-crumb, .item-count, .kbar-kind, .search-result-date) {
   color: inherit;
-}
-.kbar-item.active .search-result-date {
-  opacity: 1;
 }
 
 .sp-facet.filter-cursor > span:not(.item-count) {
@@ -2677,7 +2803,6 @@ a:hover {
   }
 
   .kbar-item .search-result-date {
-    opacity: 1;
     color: var(--search-muted);
   }
 
@@ -2689,8 +2814,8 @@ a:hover {
 @media (max-width: 560px) {
   .sp-item-link {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 0.65rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     padding-block: 0.75rem;
   }
 
@@ -2715,17 +2840,15 @@ a:hover {
     line-height: 1.4;
   }
 
-  .sp-item-link:not(:has(.search-result-meta)) .kbar-title,
-  .sp-item .sp-line {
-    grid-column: 1 / -1;
-  }
-
   .sp-item .search-result-meta {
-    grid-area: 1 / 2;
+    grid-area: 2 / 1;
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    margin-top: 0.25rem;
   }
 
-  .sp-item .search-result-date {
-    opacity: 1;
+  .sp-item :is(.search-result-date, .search-result-length) {
     color: var(--search-muted);
   }
 
@@ -3067,11 +3190,6 @@ a:hover {
   transform: none;
 }
 
-.meta-dot {
-  opacity: 0.6;
-  margin: 0 0.15rem;
-}
-
 /* ── Arrival highlight (from search) ── */
 
 .flash-target {
@@ -3166,31 +3284,34 @@ a:hover {
 
 @media (max-width: 640px) {
   .topbar {
-    padding-inline: clamp(0.85rem, 4.8vw, 1.5rem);
-    gap: 0.4rem;
-  }
-
-  .site-name,
-  .nav-links {
-    font-size: clamp(0.85rem, 3.5vw, 0.97rem);
-    white-space: nowrap;
+    padding-inline: min(3vw, 1.5rem);
+    gap: 0.5rem;
+    font-size: clamp(0.9rem, 3.95vw, 1.125rem);
   }
 
   .nav-links {
-    gap: 0.65rem;
+    gap: min(2.4vw, 1.25rem);
   }
 
-  .nav-links a[aria-current] {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
+  .nav-search {
+    gap: 0.15rem;
   }
 
-  .nav-search kbd {
-    display: none;
+  @media (max-width: 420px) {
+    .topbar {
+      /* The icon's 44px tap target provides the right inset. */
+      padding-inline-end: 0;
+      font-size: clamp(0.95rem, 4.4vw, 1.125rem);
+    }
+
+    .nav-links { gap: 3.25vw; }
+    .nav-search { margin-inline-start: -0.5rem; }
+    .nav-search svg { width: 20px; height: 20px; }
+    .nav-search .ui-text { display: none; }
   }
 
   .site-footer {
-    padding: 0.75rem clamp(0.85rem, 4.8vw, 1.5rem);
+    padding: 0.75rem min(3vw, 1.5rem);
     flex-direction: column;
     align-items: flex-start;
   }
@@ -3247,24 +3368,9 @@ a:hover {
     overflow-wrap: anywhere;
   }
 
-  .post-content .katex:not(.katex-display > .katex) {
-    /* Use the equation’s text baseline even when it needs horizontal scrolling. */
-    display: inline-grid;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    vertical-align: baseline;
-  }
-
   .blog-entry header {
-    display: flow-root;
-  }
-
-  .blog-entry time {
-    float: right;
-    margin-inline-start: 0.65rem;
-    line-height: 1.65rem;
-    opacity: 1;
+    flex-direction: column;
+    gap: 0.25rem;
   }
 }
 

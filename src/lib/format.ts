@@ -9,6 +9,10 @@ export function formatPageCount(count: number): string {
   return `${count} ${count === 1 ? 'page' : 'pages'}`;
 }
 
+export function formatWordCount(count: number): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? 'word' : 'words'}`;
+}
+
 export function formatDate(d: Date): string {
   return d.toISOString().slice(0, 10); // YYYY-MM-DD, everywhere
 }

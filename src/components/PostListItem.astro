@@ -1,6 +1,8 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { countWords, formatDate } from "../lib/format";
+import { countWords, formatDate, formatWordCount } from "../lib/format";
+import { publication } from "../lib/publication";
+import ArticleLinks from "./ArticleLinks.astro";
 
 type Collection = "blog" | "notes" | "research";
 
@@ -11,21 +13,34 @@ interface Props {
 
 const { collection, post } = Astro.props;
 const { title, pubDate, description } = post.data;
+const wordCount = countWords(post.body ?? "");
 const slug = post.id.replace(/\.mdx?$/, "");
 const titleId = `post-list-${collection}-${encodeURIComponent(slug)}`;
+const href = `/${collection}/${slug}/`;
+const paper = post.collection === "research" ? publication(post.data) : null;
 ---
 
 <article
   class="blog-entry"
   data-sort-title={title}
   data-sort-date={pubDate.toISOString()}
-  data-sort-length={countWords(post.body ?? "")}
+  data-sort-length={wordCount}
 >
-  <a class="blog-entry-link" href={`/${collection}/${slug}/`} aria-labelledby={titleId}>
+  <a class="blog-entry-link" href={href} aria-labelledby={titleId}>
     <header>
-      <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
       <h2 id={titleId}>{title}</h2>
+      <span class="blog-entry-meta">
+        <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+        <span aria-hidden="true"> · </span>
+        {formatWordCount(wordCount)}
+      </span>
     </header>
     {description && <p>{description}</p>}
   </a>
+  {paper && (
+    <div class="paper-resources">
+      <span>{paper.byline}</span>
+      <ArticleLinks path={href} pdf={post.data.pdf} code={paper.code} />
+    </div>
+  )}
 </article>

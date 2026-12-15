@@ -6,6 +6,8 @@ const writing = z.object({
   description: z.string().max(220).optional(),
   pubDate: z.coerce.date(),
   updatedDate: z.coerce.date().optional(),
+  outline: z.boolean().optional(),
+  selected: z.number().int().positive().optional(),
   draft: z.boolean().default(false),
   authors: z.array(z.string().trim().min(1)).nonempty().optional(),
   pdf: z.union([

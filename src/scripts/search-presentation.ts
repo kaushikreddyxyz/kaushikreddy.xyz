@@ -12,11 +12,12 @@ export function resultTitle(entry: Entry, heading = entry.h): string {
   return esc(entry.t) + (heading ? `<span class="kbar-crumb"> ${CHEVRON_RIGHT} ${esc(heading)}</span>` : '');
 }
 
-export function resultMeta(entry: Entry, indicators: string): string {
+export function resultMeta(entry: Entry, indicators: string, lengthLabel = ''): string {
   const date = entry.d ? esc(entry.d) : '';
-  if (!date && !indicators) return '';
+  if (!date && !lengthLabel && !indicators) return '';
   return `<span class="search-result-meta">
     ${date ? `<time class="search-result-date" datetime="${date}">${date}</time>` : ''}
+    ${lengthLabel ? `<span class="search-result-length">${esc(lengthLabel)}</span>` : ''}
     ${indicators ? `<span class="search-result-indicators">${indicators}</span>` : ''}
   </span>`;
 }

@@ -9,9 +9,10 @@ Pass the plain title to the layout so sharing metadata and citations retain it.
 - Inline/display LaTeX via KaTeX (`$...$` and `$$...$$`)
 - Native inline code + syntax-highlighted fenced code blocks (Shiki)
 - Dual footnote + sidenote rendering
-- Hover-expand long sidenotes (desktop) with mobile footnote fallback
-- Expandable article outline with reading progress along the divider beneath the article title. When a mobile article and its endnotes exceed two screens of reading space, the outline appears beneath the site header as you scroll past the first section heading.
-- Linked tag chips on articles open each tag’s page.
+- Hover-expand long sidenotes on desktop or tap a reference on mobile to read it below the paragraph.
+- On phones, the current section appears beneath the site header after you scroll past the first heading. Tap anywhere on that bar to open the outline in place. The current section is highlighted. Tap a heading to jump to it. Tap the article title to collapse the outline without leaving the section.
+- Article tags link to their tag pages. Listings and grouped search show article word counts. Flat search shows the length of each passage.
+- Each published article has a PDF link in its metadata.
 - Figure utilities with captions, alignment, and easy size control
 - Search from the keyboard palette or the full search page. Type `@` for
   sections or `#` for tags, then press Tab or Space to apply a highlighted
@@ -60,7 +61,7 @@ in `src/lib/embed-pages.ts`. Use `SITE` at build time to select the public origi
 ## Run Locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -98,6 +99,30 @@ Build:
 ```bash
 npm run build
 ```
+
+## Article PDFs
+
+`npm run build` installs the lockfile's Playwright Chromium headless shell
+if needed and prints each published blog post, note and research article to
+`article.pdf` beside its HTML. The build machine needs Chromium's system
+libraries. On supported Linux hosts, `npx playwright install-deps chromium`
+installs them. The browser runs only at build time.
+
+Use `npm run preview` to review generated links. The Astro dev server only
+shows explicitly supplied PDFs. After changing just `src/styles/pdf.css`,
+run `npm run build:pdfs` to reprint the existing build. The renderer serves
+assets from `dist` without making external requests. Keep article images
+local. Audio and video become links.
+
+To use a prepared PDF, put the file in `public/papers/` and add
+`pdf: "/papers/my-paper.pdf"` to the article frontmatter. The build checks
+the local file and skips automatic generation for that article. An absolute
+HTTPS URL also works and is left unverified. The separate `alsoOn` list
+controls crosspost icons.
+
+On article pages with a PDF, ⌘P on Apple keyboards or Ctrl+P elsewhere
+opens the same link in a new tab when the browser allows it. The browser's
+Print menu remains available.
 
 ## Working on search
 
@@ -318,7 +343,7 @@ manifest aligned with the public endpoint.
 Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
 `dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, verifies the
 production webfonts from the pinned `private/site-fonts` submodule, and
-rebuilds the search index. A successful build runs
+rebuilds the search index and article PDFs. A successful build runs
 `npx wrangler deploy`. You can follow the Cloudflare check on the GitHub commit.
 
 For a manual dev deployment, run `npm run deploy`. To update a font,
@@ -358,7 +383,7 @@ done
 
 ## Authoring Workflow
 
-1. Add a Markdown file in `src/content/blog`.
+1. Add a Markdown file in `src/content/blog`, `src/content/notes` or `src/content/research`.
 2. Include frontmatter:
 
 ```md
@@ -371,6 +396,36 @@ tags: ["example"]
 ```
 
 3. Write normal Markdown.
+
+### Article outlines
+
+Blog, Notes and Research articles with section headings get an outline at
+400 words or more. Add `outline: true` or `outline: false` to Markdown frontmatter
+to override that default. Articles without section headings omit the outline.
+
+### Selected Writing
+
+Add `selected: 1` to an article's frontmatter to feature it on the homepage.
+Use positive integers to order selections across Blog, Notes and Research.
+Lower numbers appear first. Drafts and unmarked articles stay off this list.
+
+### Research publications
+
+The research index and article header show the authors, PDF and a Code link
+when available. Authors default to Kaushik Reddy. Use `authorNotes` for
+affiliations and contributions behind the optional **Author details** link.
+
+```yaml
+authors: ["Alex Chen", "Sam Rivera"]
+authorNotes: |
+  Alex Chen — Example University. Designed the experiments.
+  Sam Rivera — Example Institute. Analysed the results.
+code: "https://example.com/code"
+```
+
+An explicit `code` URL takes priority over a GitHub link in `alsoOn`.
+Generated PDFs include the byline, author notes and code link. The usual
+`pdf` override still applies.
 
 ## Formatting Rules
 
@@ -395,7 +450,9 @@ Sentence with a note.[^my-note]
 
 On wide screens, hovering or focusing a reference or its margin note highlights
 the pair. Click the reference or the note number to copy its link. The note
-text is selectable. On narrow screens, references jump to endnotes. Click
+text is selectable. On narrow screens, tap a reference to open its note
+below the paragraph. Tap again or use the close button to dismiss it.
+Endnotes remain at the bottom and work without JavaScript. Click
 the numbered chip at the start of an endnote or click its text to return
 to the reference. Links inside the note open their own destinations.
 
