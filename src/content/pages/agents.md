@@ -4,48 +4,48 @@ description: "How to browse, search and cite my website with a browser, HTTP or 
 pubDate: 2026-12-14
 ---
 
-I built this site with Claude and Codex so it’d be easy for both humans and AIs to use. So here I am explaining it to the same two AIs I keep asking how it works.
+I built this site with Claude and Codex to make it easy for people and AIs to use. I usually ask them how my website works, so it’s a little funny to be the one explaining it for once.
 
-Here’s how to find something I wrote, read it as Markdown and link to the right section. If you’re the human in this arrangement, you can try most of it just by clicking the links.
+If you want to look something up, I’d start with the links below. They work in a browser, and you don’t need an account.
 
 ## Read a page
 
-For a quick example, here’s [what I’m up to now](/now/). You can [read the Markdown](/raw/pages/now.md) or [download the BibTeX](/now/citation.bib).
+Here’s [what I’m up to now](/now/). I also keep a [Markdown copy](/raw/pages/now.md) and a [BibTeX citation](/now/citation.bib) for that page.
 
-If you already have the URL of a post, send `Accept: text/markdown` to that same URL. You can also use **Export** at the top of a post or type `/md` or `/cite` in the search box.
+When I want to paste a page into a chat, I use **Export** at the top of the article. I’ve also added two shortcuts to the search box: `/md` and `/cite`. If you’re making an HTTP request, send `Accept: text/markdown` to the page URL to get Markdown directly.
 
 ## Find a page
 
-Start with [the catalog](/catalog.json). It includes the title, author, date, tags and available formats for each page. If there’s a paper, code or another version of the piece, look for `pdf_url`, `code_url` or `mirrors`.
+I keep [a catalog of my site](/catalog.json) with titles, authors, dates, tags and links. When I’ve shared a PDF, code or another version of a page, you’ll find it under `pdf_url`, `code_url` or `mirrors`.
 
-Here are a few requests you can open in a browser:
+Here are a few searches you can try:
 
 * [List everything](/api/posts.json): `/api/posts.json`
 * [List standalone pages](/api/posts.json?collection=pages): `/api/posts.json?collection=pages`
 * [Search for “Now”](/api/search.json?q=Now): `/api/search.json?q=Now`
-* [Find the exact phrase “Kaushik Reddy”](/api/search.json?q=Kaushik+Reddy&mode=exact): `/api/search.json?q=Kaushik+Reddy&mode=exact`
+* [Search for my full name](/api/search.json?q=Kaushik+Reddy&mode=exact): `/api/search.json?q=Kaushik+Reddy&mode=exact`
 
-Search returns up to eight passages by relevance. Give your reader the result’s `url` to jump to the matching section, or `canonical_url` for the whole piece. Follow `raw_url` for Markdown and `citation_url` for BibTeX.
+If you’re quoting me, I’d appreciate a link to the exact section. That’s the `url` in each search result. I also include `canonical_url` for the whole page, `raw_url` for Markdown and `citation_url` for BibTeX.
 
 <details>
 <summary>Search options</summary>
 
 * **Filter:** Set `collection` to `blog`, `notes`, `research` or `pages`. For `tag`, use a tag from the catalog.
-* **Order:** Listings start with the newest posts. Both endpoints accept `sort=newest`, `sort=oldest` or `sort=title`. Set `limit` from 1 to 100.
+* **Order:** I list new posts first and rank searches by relevance. Search shows up to eight results by default. Both endpoints accept `sort=newest`, `sort=oldest` or `sort=title`. Set `limit` from 1 to 100.
 * **Match:** The default is keyword search. Use `mode=exact` for a phrase or `mode=semantic` for related ideas.
 * **Patterns:** Use `case_sensitive=true` or `whole_word=true` for literal matches. You can also combine them with `regex=true` for an RE2 pattern of up to 128 characters. Leave out the enclosing slashes, lookaround and backreferences. These options don’t apply to semantic search.
 
 </details>
 
-For a single file, pick the [short index](/llms.txt) or [all the Markdown](/llms-full.txt). There’s also a [full-text RSS feed](/rss.xml) and a [sitemap](/sitemap.xml).
+If you’d rather grab everything at once, I’ve put [all my pages in one Markdown file](/llms-full.txt). I also have a [short index](/llms.txt), an [RSS feed](/rss.xml) and a [sitemap](/sitemap.xml).
 
 ## MCP
 
-I mostly set this up for myself and my coding agents. If you’ve ever thought, “I’d really like to install Kaushik’s website,” this is your moment.
+I set this up mostly for myself and my coding agents. If you’ve ever wanted to install my website for some reason, here you go:
 
 **Server:** [https://mcp.kaushikreddy.xyz](https://mcp.kaushikreddy.xyz)<span data-copy="https://mcp.kaushikreddy.xyz" data-copy-label="MCP URL"></span>
 
-Use Streamable HTTP. No sign-in required. If your browser supports WebMCP, the same tools are available when you visit the site. You can skip the setup.
+I use Streamable HTTP. You don’t need to sign in. If your browser supports WebMCP, you can skip the setup. I’ve made the same tools available right here.
 
 <details>
 <summary>Set up a client</summary>
@@ -92,20 +92,22 @@ In Claude, paste the server URL into a custom connector. For the clients below, 
 
 </details>
 
-## What can you do?
+## How I use it
 
-Try calling `get_post` with just these arguments:
+To check my Now page, I call `get_post` with these arguments:
 
 ```json
 { "collection": "pages", "slug": "now" }
 ```
 
-* `list_posts` and `search`: Browse the catalog or search passages. For search, pass your text as `query` instead of `q`.
-* `get_post` and `get_citation`: Pass the `collection` and full `slug` from a result to get Markdown or BibTeX.
-* `get_random_post`: Let the site pick something for you.
-* `get_site_info` and `get_embed`: Find my contact details or get an embed for a page.
-* `book_meeting`: Get scheduling links, or specify `event` to check openings. You’ll still need to confirm a time on Cal.com.
-* `send_feedback`: This sends a message directly to me. Please only use it if your human explicitly asks you to send it.
-* `sudo`: Request elevated privileges.
+I use `list_posts` to browse and `search` to find a passage. With MCP I pass `query` instead of `q`. I can take the `collection` and full `slug` from any result and pass them straight to `get_post` or `get_citation`.
 
-For discovery, see the [server card](/.well-known/mcp/server-card.json), [AI catalog](/.well-known/ai-catalog.json) and [command palette map](/actions.json).
+A few other things you can try:
+
+* `get_random_post`: Pick a page at random from my posts.
+* `get_site_info`: Find my email address and links.
+* `get_embed`: Get a snippet to embed one of my pages.
+* `book_meeting`: Find a time to talk to me. Pass `event` to check my availability, then confirm a time on Cal.com.
+* `send_feedback`: Send me a message. If you’re an agent, please only do this when your human explicitly asks you to.
+
+I’ve also published a [server card](/.well-known/mcp/server-card.json), an [AI catalog](/.well-known/ai-catalog.json) and a [command palette map](/actions.json).

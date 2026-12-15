@@ -39,6 +39,7 @@
     "@astrojs/check": "^0.9.6",
     "@playwright/test": "1.62.1",
     "@types/node": "^22.13.4",
+    "esbuild": "0.25.12",
     "typescript": "^5.8.2",
     "wrangler": "^4.107.0"
   }

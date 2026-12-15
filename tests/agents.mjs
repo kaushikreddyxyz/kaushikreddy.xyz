@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
 import worker from '../mcp/src/index.js';
+import landing from '../landing/worker.mjs';
 import { register } from '../src/scripts/webmcp.mjs';
 import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { CONTACT_EMAIL } from '../src/lib/site-actions.mjs';
@@ -128,6 +129,11 @@ test('discovery on both sites leads to the same public, cacheable card and state
   assert.equal(card.description, "Browse Kaushik Reddy's website.");
   assert.equal(card.remotes[0].type, 'streamable-http');
   assert.equal(card.remotes[0].url, process.env.PUBLIC_MCP_URL || manifest.remotes[0].url);
+  assert.equal(card.websiteUrl, process.env.PUBLIC_MCP_URL ? site + '/' : manifest.websiteUrl);
+  const landingHome = await readFile(join(root, 'landing/dist/index.html'), 'utf8');
+  assert(landingHome.includes('href="/agents/"'));
+  assert(landingHome.includes('registerTool'));
+  assert((await readFile(join(root, 'landing/dist/webmcp.js'), 'utf8')).includes(endpoint));
   for (const [directory, url] of [[dist, card.remotes[0].url], [join(root, 'landing/dist'), endpoint]]) {
     const file = path => readFile(join(directory, path), 'utf8');
     assert((await file('index.html')).includes(catalogPath));
@@ -165,6 +171,22 @@ test('discovery on both sites leads to the same public, cacheable card and state
     assert.equal(result.serverInfo.name, published.name);
     assert.equal(result.serverInfo.version, published.version);
     assert.deepEqual(result.capabilities, { tools: {} });
+  }
+});
+
+test('landing forwards only known read routes and preserves search parameters', async () => {
+  const env = { SITE_ORIGIN: site, ASSETS: { fetch: () => new Response('asset') } };
+  const visit = (path, method = 'GET') => landing.fetch(new Request('https://home.example' + path, { method }), env);
+  for (const path of ['/agents/', '/now', '/api/posts.json?limit=1', '/api/search.json?q=foo+bar', '/raw/pages/agents.md']) {
+    const reply = await visit(path);
+    assert.equal(reply.status, 307);
+    assert.equal(reply.headers.get('location'), site + path);
+    assert.equal(reply.headers.get('cache-control'), 'no-store');
+  }
+  assert.equal((await visit('/agents/', 'HEAD')).status, 307);
+  assert.equal(await (await visit('/api/posts.json', 'POST')).text(), 'asset');
+  for (const path of ['/', '/llms.txt', '/random', '/.well-known/mcp.json', '/webmcp.js']) {
+    assert.equal(await (await visit(path)).text(), 'asset');
   }
 });
 
@@ -268,8 +290,12 @@ test('both guides use working live examples and new tags propagate without confi
   const guide = await read('llms.txt');
   for (const text of [html, guide, await read('llms-full.txt')]) {
     assert.doesNotMatch(text, /list_site_actions|m2v\.bin|vocab\.json|\/search\/index\.json/);
-    for (const name of ['get_embed', 'send_feedback', 'sudo']) assert(text.includes(name), name);
+    for (const name of ['get_embed', 'send_feedback']) assert(text.includes(name), name);
   }
+  for (const text of [md, guide, await read('actions.json')]) assert.doesNotMatch(text, /\bsudo\b|easter egg|incident will be reported/i);
+  // Punctuation supplied by the author in a page title must survive verbatim.
+  assert(guide.includes('Café — A & B_1: 50%'));
+  assert.doesNotMatch(guide.replace('Café — A & B_1: 50%', ''), /[·—]/);
   const robots = await read('robots.txt');
   assert.equal(robots.split('\n')[0], '# AI crawlers and retrieval systems are all welcome here :)');
   assert(robots.includes('ai-train=yes'));
@@ -531,6 +557,10 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const welcome = await (await visit('text/html')).text();
   assert(welcome.includes(site + '/agents/'));
   assert(welcome.includes('<title>MCP Server - Kaushik Reddy</title>'));
+  assert(welcome.includes(manifest.title));
+  assert.doesNotMatch(welcome, /\bwriting\b|[·—]|\bsudo\b/i);
+  assert(welcome.includes(manifest.title));
+  assert.doesNotMatch(welcome, /[·—]|\bwriting\b|\bsudo\b/i);
 });
 
 test('WebMCP uses the configured Worker for availability and one deliberate feedback submission', async t => {

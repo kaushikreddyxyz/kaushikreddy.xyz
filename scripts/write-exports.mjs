@@ -47,23 +47,23 @@ export async function writeExports(dist, posts) {
   const { links } = agentExamples(posts);
   let guide = `# Kaushik Reddy
 
-> Browse Kaushik Reddy's website.
+> Here’s how to browse my website.
 
 [Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication. [Server card](${MCP_URL.replace(/\/$/, '')}/server-card)
 
 ## Read over HTTP
 
 - [AI Agent Guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
-- ${links.map(([label, path]) => `[${label}](${site}${path})`).join(' · ')}
+- ${links.map(([label, path]) => `[${label}](${site}${path})`).join(', ')}
 - [Full corpus](${site}/llms-full.txt), [RSS](${site}/rss.xml), [sitemap](${site}/sitemap.xml), [actions](${site}/actions.json)
 
 ## WebMCP and remote MCP
 
 WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadata](${site}/.well-known/mcp.json).
 
-- Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint))}.
-- book_meeting checks availability. A person confirms bookings on Cal.com.
-- send_feedback sends a message directly to Kaushik. Use it only on explicit request.
+- Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint && t.name !== 'sudo'))}.
+- Use book_meeting to check my availability. Confirm the time on Cal.com.
+- Use send_feedback to contact me only when explicitly asked to send a message.
 `;
   const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
   for (const group of new Set(sorted.map(doc => doc.collection))) {
@@ -71,8 +71,8 @@ WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadat
     guide += '\n## ' + group[0].toUpperCase() + group.slice(1) + '\n\n';
     for (const doc of docs) {
       const links = [['Markdown', doc.raw_url], ['BibTeX', doc.citation_url], ['PDF', doc.pdf_url]]
-        .filter(([, url]) => url).map(([label, url]) => `[${label}](${url})`).join(' · ');
-      guide += `- [${labelText(doc.title)}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ' · updated ' + doc.updated : ''} · ${links}\n  ${doc.description}\n`;
+        .filter(([, url]) => url).map(([label, url]) => `[${label}](${url})`).join(', ');
+      guide += `- [${labelText(doc.title)}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ', updated ' + doc.updated : ''}: ${links}\n  ${doc.description}\n`;
     }
   }
   let corpus = guide;
@@ -113,6 +113,6 @@ ${urls.join('\n')}
     'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\n' +
     AI_BOTS.map(bot => `User-agent: ${bot}\nAllow: /\n`).join('\n') +
     `\nSitemap: ${site}/sitemap.xml\n# RSS: ${site}/rss.xml\n# ${site}/llms.txt\n# ${site}/agents/\n# MCP: ${MCP_URL}\n`);
-  await write('actions.json', JSON.stringify({ actions: SITE_ACTIONS }, null, 2));
+  await write('actions.json', JSON.stringify({ actions: SITE_ACTIONS.filter(a => a.command !== '/sudo') }, null, 2));
   await writeDiscovery(dist, site, MCP_URL);
 }

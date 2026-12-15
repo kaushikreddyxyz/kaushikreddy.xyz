@@ -6,6 +6,9 @@ compatibility_date = "2026-06-01"
 # cert are provisioned automatically for Worker custom domains.
 routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
 
+[vars]
+ALLOWED_ORIGINS = "https://kaushikreddy.xyz,https://www.kaushikreddy.xyz"
+
 # Counters are per Cloudflare location. Keep Retry-After in sync with period.
 [[ratelimits]]
 name = "MCP_LIMIT"

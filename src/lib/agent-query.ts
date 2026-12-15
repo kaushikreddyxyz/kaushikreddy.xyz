@@ -43,7 +43,7 @@ function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model:
     .map(e => ({ ...e, x: [e.h, patternText(e)].join('\n').toLowerCase() }));
   for (const [path, doc] of docs) {
     const fields = [doc.title, doc.authors.join(', '), doc.description, ...doc.tags.map(t => '#' + t)];
-    const meta = [...new Set(fields.filter(Boolean))].join(' · ');
+    const meta = [...new Set(fields.filter(Boolean))].join(', ');
     metadata.set(path, meta);
     const intro = intros.get(path) ?? { u: path, t: doc.title, h: null, o: '', v: '', x: '' };
     entries.push({ ...intro, x: (meta + '\n' + patternText(intro)).toLowerCase() });

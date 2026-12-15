@@ -31,7 +31,8 @@ export function discovery(site, endpoint = manifest.remotes[0].url) {
   const remote = { ...manifest.remotes[0], url: endpoint };
   const card = {
     $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
-    ...serverInfo, description, websiteUrl: site + '/',
+    ...serverInfo, description,
+    websiteUrl: endpoint === manifest.remotes[0].url ? manifest.websiteUrl : site + '/',
     remotes: [{ ...remote, supportedProtocolVersions: versions }],
   };
   const catalog = {

@@ -166,7 +166,9 @@ files for `list_posts`, `search`, `get_post` and `get_citation` when API routes
 are unavailable. Use `get_site_info` for email and site links, `get_random_post`
 for a random article, and `get_embed` for iframe HTML.
 
-WebMCP uses the configured MCP endpoint for `book_meeting` and `send_feedback`.
+On the content site, WebMCP uses the configured MCP endpoint for
+`book_meeting` and `send_feedback`. The separate landing page uses it for
+all tools, and only loads its client if the browser supports WebMCP.
 The browser Origin check applies to cross-origin requests. Only
 `send_feedback` writes externally. It sends feedback directly to Kaushik
 and requires an explicit request.
@@ -307,6 +309,11 @@ Run `npm run build:landing` to stage `landing/assets` with the discovery
 documents and a short `llms.txt` in `landing/dist`. This build omits articles.
 `npm run deploy:public` rebuilds and publishes that separate landing page
 at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
+Both domains temporarily redirect known content and API reads to the site
+Worker (`SITE_ORIGIN` or the default content origin). They keep their homepages,
+discovery documents and WebMCP client local. Allow the two exact browser
+origins in the remote Worker's `ALLOWED_ORIGINS`. Keep the official website
+and MCP addresses in `mcp/server.json` independent of this routing.
 
 Each production build stages the WOFF2 files declared in
 `src/styles/fonts.css` from the private submodule. Local builds can also

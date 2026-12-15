@@ -28,7 +28,7 @@ export const MCP_TOOLS = [
   }, ['query']),
   tool('get_post', 'Read a complete published post or page as Markdown. Pass the collection and slug from a search hit.', { collection, slug }, ['collection', 'slug']),
   tool('get_citation', 'Retrieve canonical BibTeX for a published post or page.', { collection, slug }, ['collection', 'slug']),
-  tool('get_site_info', 'Get Kaushik Reddy’s public email address, homepage and guide for AI agents.'),
+  tool('get_site_info', 'Get the public contact address, homepage and AI Agent Guide.'),
   tool('get_random_post', 'Read one randomly selected blog post, note or research article in Markdown. Excludes standalone pages.'),
   tool('get_embed', 'Get the canonical URL and a copyable iframe snippet for embedding a page. For article text use get_post.', {
     url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
@@ -40,7 +40,7 @@ export const MCP_TOOLS = [
     days: { type: 'integer', minimum: 1, maximum: 7, description: 'Number of calendar days, default 7.' },
     time_zone: { type: 'string', maxLength: 64, description: 'IANA time zone such as America/Los_Angeles. Defaults to UTC.' },
   }),
-  tool('send_feedback', 'Sends feedback directly to Kaushik Reddy. Only call when the user explicitly asks to send the message. Anonymous unless contact details are supplied.', {
+  tool('send_feedback', 'Sends feedback directly to the site owner. Only call when the user explicitly asks to send the message. Anonymous unless contact details are supplied.', {
     message: { type: 'string', maxLength: 4000, description: 'Feedback to deliver. Include a page URL if discussing a specific passage.' },
     sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
     contact: { type: 'string', maxLength: 200, description: 'Optional contact information for a reply.' },

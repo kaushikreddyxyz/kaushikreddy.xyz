@@ -97,7 +97,7 @@ async function handleRpc(msg, origin, version) {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
       serverInfo,
-      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
+      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback sends a message to the site owner. Invoke it solely on explicit request.',
     });
   }
   if (method === 'ping') return rpcResult(id, {});
@@ -140,9 +140,9 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers });
     if (request.method !== 'POST') {
       const accept = request.headers.get('Accept') ?? '';
-      const title = 'Kaushik Reddy’s MCP server';
+      const title = serverInfo.title;
       const links = [
-        ['Guide for AI agents', '/agents/#mcp'],
+        ['My AI Agent Guide', '/agents/#mcp'],
         ['Site catalog (JSON)', '/catalog.json'],
         ['Markdown index', '/llms.txt'],
         ['All pages in Markdown', '/llms-full.txt'],
@@ -152,7 +152,7 @@ export default {
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>MCP Server - Kaushik Reddy</title>
 <main style="max-width:36em;margin:10vh auto;padding:1em;font:1.1rem/1.6 system-ui">
 <h1>${title}</h1>
-<p>To browse my website or get a citation, add this URL to your MCP client using Streamable HTTP. You don’t need an account.</p>
+<p>I use this server to give my agents access to my website. You can use it too: add this URL to your MCP client and choose Streamable HTTP. No sign-in required.</p>
 <p><a href="/server-card">Server card</a></p>
 <ul>${links.map(([label, path]) => `<li><a href="${origin}${path}">${label}</a></li>`).join('')}</ul></main></html>`,
           { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
