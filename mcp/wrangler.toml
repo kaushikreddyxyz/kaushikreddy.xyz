@@ -6,5 +6,16 @@ compatibility_date = "2026-06-01"
 # cert are provisioned automatically for Worker custom domains.
 routes = [{ pattern = "mcp.kaushikreddy.xyz", custom_domain = true }]
 
+# Counters are per Cloudflare location. Keep Retry-After in sync with period.
+[[ratelimits]]
+name = "MCP_LIMIT"
+namespace_id = "6183701"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "6183702"
+simple = { limit = 3, period = 60 }
+
 # Defaults to the Astro origin. For a different deployment, set SITE_ORIGIN
 # with --var SITE_ORIGIN:https://example.org to point at that site's catalog.

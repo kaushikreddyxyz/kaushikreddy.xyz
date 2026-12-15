@@ -41,11 +41,39 @@ function rpcError(id, code, message) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-async function handleRpc(msg, origin, version) {
-  if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' ||
-      ('id' in msg && !['number', 'string'].includes(typeof msg.id))) {
-    return rpcError(null, -32600, 'Invalid JSON-RPC request.');
+// The binding reports success, not the exact reset time. Give clients one
+// full window and never dispatch a write if the binding is unavailable.
+async function checkLimit(limiter, key, headers) {
+  let status = 503;
+  try {
+    if ((await limiter.limit({ key })).success) return null;
+    status = 429;
+  } catch {
+    // No client identifiers or request contents in logs or error responses.
   }
+  return Response.json({ error: status === 429 ? 'Too many requests.' : 'Rate limiter unavailable.' }, {
+    status, headers: { ...headers, 'Retry-After': '60', 'Cache-Control': 'no-store' },
+  });
+}
+
+function validMessage(msg) {
+  return msg?.jsonrpc === '2.0' && typeof msg.method === 'string' &&
+    (!('id' in msg) || ['number', 'string'].includes(typeof msg.id));
+}
+
+function submitsFeedback(msg) {
+  if (!validMessage(msg) || msg.id === undefined || msg.method !== 'tools/call' ||
+      msg.params?.name !== 'send_feedback') return false;
+  try {
+    validate(MCP_TOOLS.find(t => t.name === 'send_feedback'), msg.params.arguments);
+    return true;
+  } catch {
+    return false; // handleRpc will return the normal validation error.
+  }
+}
+
+async function handleRpc(msg, origin, version) {
+  if (!validMessage(msg)) return rpcError(null, -32600, 'Invalid JSON-RPC request.');
   const { id, method, params } = msg;
   // Never dispatch a tool from a notification, including in legacy batches.
   if (id === undefined) return null;
@@ -87,6 +115,7 @@ export default {
       'Access-Control-Allow-Origin': browser || '*',
       'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
       'Access-Control-Allow-Headers': 'content-type, mcp-session-id, mcp-protocol-version',
+      'Access-Control-Expose-Headers': 'Retry-After',
       'Vary': 'Origin, Accept',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers });
@@ -115,6 +144,11 @@ export default {
       ].join('\n'),
         { status: 405, headers: { ...headers, Allow: 'POST, OPTIONS' } });
     }
+    // Cloudflare supplies the connecting IP. Missing IPs (e.g. local
+    // previews) share one bucket; never trust a client-supplied forwarded IP.
+    const key = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const blocked = await checkLimit(env.MCP_LIMIT, key, headers);
+    if (blocked) return blocked;
     const version = request.headers.get('MCP-Protocol-Version');
     if (version && !versions.includes(version))
       return new Response('Unsupported MCP protocol version', { status: 400, headers });
@@ -128,8 +162,23 @@ export default {
     if (batch && (!body.length || (version && version !== '2025-03-26'))) {
       return Response.json(rpcError(null, -32600, 'Expected one JSON-RPC message.'), { status: 400, headers });
     }
+    const messages = batch ? body : [body];
+    if (messages.length > 10) {
+      return Response.json(rpcError(null, -32600, 'Maximum batch size is 10.'), { status: 400, headers });
+    }
+    // Reserve the entire batch before any side effects. The first message
+    // was charged above. This Wrangler version lacks weighted limit calls.
+    for (let i = 1; i < messages.length; i++) {
+      const denied = await checkLimit(env.MCP_LIMIT, key, headers);
+      if (denied) return denied;
+    }
+    for (const message of messages) {
+      if (!submitsFeedback(message)) continue;
+      const denied = await checkLimit(env.FEEDBACK_LIMIT, key, headers);
+      if (denied) return denied;
+    }
     const replies = [];
-    for (const message of batch ? body : [body]) {
+    for (const message of messages) {
       const reply = await handleRpc(message, origin, version);
       if (reply) replies.push(reply);
     }

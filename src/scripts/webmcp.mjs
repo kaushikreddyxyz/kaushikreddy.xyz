@@ -36,6 +36,10 @@ async function remoteCall(endpoint, name, args, signal) {
     },
     body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
   });
+  if (response.status === 429) {
+    const wait = response.headers.get('Retry-After') || '60';
+    throw new Error(`Rate limit reached (429). Wait ${wait} seconds before trying again.`);
+  }
   if (!response.ok) throw new Error(`MCP request failed (${response.status}).`);
   const reply = await response.json();
   if (reply.id !== id) throw new Error('Mismatched MCP response.');

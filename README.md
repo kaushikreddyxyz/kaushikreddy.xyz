@@ -163,6 +163,14 @@ The browser Origin check applies to cross-origin requests. Only
 `send_feedback` writes externally. It sends feedback directly to Kaushik
 and requires an explicit request.
 
+The MCP Worker uses Cloudflare rate limit bindings for up to 120 RPC
+messages and three feedback submissions per IP per minute. Each Cloudflare
+location counts separately, so these are approximate limits. Legacy batches
+are capped at ten messages and counted individually. On HTTP 429, wait for
+`Retry-After` (60 seconds). WebMCP never retries feedback automatically.
+Missing bindings return 503. Keep both namespace IDs distinct from other
+limits in this Cloudflare account.
+
 Use `list_posts` with `limit: 1` for the newest post and `get_post` with
 `collection: "pages", slug: "now"` for the Now page. Results include page URLs.
 `/actions.json` maps the command palette to the shared tools.

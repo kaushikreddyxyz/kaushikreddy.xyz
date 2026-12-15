@@ -16,6 +16,8 @@ import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
 import { serveDocument } from '../src/lib/markdown-response.mjs';
 
 const site = 'https://preview.example.org';
+const allow = { limit: async () => ({ success: true }) };
+const testEnv = { SITE_ORIGIN: site, MCP_LIMIT: allow, FEEDBACK_LIMIT: allow };
 const root = await mkdtemp(join(tmpdir(), 'astro-agent-test-'));
 const dist = join(root, 'dist');
 const read = path => readFile(join(dist, path), 'utf8');
@@ -361,7 +363,7 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const rpc = (message, version = '2025-11-25') => worker.fetch(new Request(server.url, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': version },
     body: JSON.stringify({ jsonrpc: '2.0', ...message }),
-  }), { SITE_ORIGIN: site });
+  }), testEnv);
   assert.equal(server.auth, 'none');
   const init = await rpc({ id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
   assert.equal(init.status, 200);
@@ -445,7 +447,7 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   const before = globalThis.fetch.mock.callCount();
   assert.equal((await rpc({ method: 'tools/call', params: { name: 'list_posts' } })).status, 202);
   assert.equal(globalThis.fetch.mock.callCount(), before);
-  const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), { SITE_ORIGIN: site });
+  const visit = accept => worker.fetch(new Request(server.url, { headers: { accept } }), testEnv);
   assert.equal((await visit('text/event-stream')).status, 405);
   assert((await (await visit('text/html')).text()).includes(site + '/agents/'));
 });
@@ -461,7 +463,7 @@ test('WebMCP uses the configured Worker for availability and one deliberate feed
       assert.equal(init.redirect, 'error');
       const req = new Request(endpoint, init);
       req.headers.set('Origin', site);
-      return worker.fetch(req, { SITE_ORIGIN: site });
+      return worker.fetch(req, testEnv);
     }
     if (String(url).startsWith('https://api.cal.com/v2/slots?')) {
       return Response.json({ status: 'success', data: {} });
@@ -490,6 +492,10 @@ test('WebMCP uses the configured Worker for availability and one deliberate feed
   mock.mock.resetCalls();
   mock.mock.mockImplementation(async () => new Response('', { status: 503 }));
   await assert.rejects(send({ message: 'Mock failure' }), /503/);
+  assert.equal(mock.mock.callCount(), 1);
+  mock.mock.resetCalls();
+  mock.mock.mockImplementation(async () => new Response('', { status: 429, headers: { 'Retry-After': '60' } }));
+  await assert.rejects(send({ message: 'Throttled mock' }), /429.*60 seconds/);
   assert.equal(mock.mock.callCount(), 1);
 });
 
