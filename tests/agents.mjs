@@ -12,6 +12,7 @@ import worker from '../mcp/src/index.js';
 import { register } from '../src/scripts/webmcp.mjs';
 import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { CONTACT_EMAIL } from '../src/lib/site-actions.mjs';
+import manifest from '../mcp/server.json' with { type: 'json' };
 import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
 import { serveDocument } from '../src/lib/markdown-response.mjs';
 
@@ -49,9 +50,11 @@ function build() {
 
 after(() => rm(root, { recursive: true, force: true }));
 before(async () => {
-  for (const file of ['astro.config.mjs', 'package.json', 'tsconfig.json', 'src', 'scripts', 'public']) {
+  for (const file of ['astro.config.mjs', 'package.json', 'tsconfig.json', 'src', 'scripts', 'public', 'landing/assets']) {
     await cp(file, join(root, file), { recursive: true });
   }
+  await mkdir(join(root, 'mcp'));
+  for (const file of ['mcp/server.json', 'mcp/discovery.mjs']) await cp(file, join(root, file));
   await symlink(resolve('node_modules'), join(root, 'node_modules'), 'junction');
   await symlink(resolve('private'), join(root, 'private'), 'junction');
   // Replace the entire corpus in the temporary copy. The author's posts,
@@ -107,6 +110,57 @@ before(async () => {
   }
   const embed = await import(pathToFileURL(join(dist, '_worker.js/pages/oembed.astro.mjs')));
   routes.set('/oembed', embed.page().GET);
+});
+
+test('discovery on both sites leads to the same public, cacheable card and stateless RPC server', async () => {
+  const endpoint = 'https://mcp.example.org';
+  const env = { ...testEnv, PUBLIC_MCP_URL: endpoint };
+  execFileSync(process.execPath, ['scripts/build-landing.mjs'], {
+    cwd: root, env: { ...process.env, SITE: site, PUBLIC_MCP_URL: endpoint },
+  });
+  const cardPath = '/.well-known/mcp/server-card.json';
+  const catalogPath = '/.well-known/ai-catalog.json';
+  const card = await json(cardPath);
+  assert.equal(card.name, manifest.name);
+  assert.equal(card.version, manifest.version);
+  assert.equal(card.remotes[0].type, 'streamable-http');
+  assert.equal(card.remotes[0].url, process.env.PUBLIC_MCP_URL || manifest.remotes[0].url);
+  for (const [directory, url] of [[dist, card.remotes[0].url], [join(root, 'landing/dist'), endpoint]]) {
+    const file = path => readFile(join(directory, path), 'utf8');
+    assert((await file('index.html')).includes(catalogPath));
+    assert((await file('llms.txt')).split('\n').slice(0, 6).join('\n').includes(url));
+    const { entries: [entry] } = JSON.parse(await file(catalogPath));
+    assert.equal(entry.type, 'application/mcp-server-card+json');
+    assert.equal(entry.url, url + '/server-card');
+    assert.equal(JSON.parse(await file(cardPath)).remotes[0].url, url);
+    assert.equal(JSON.parse(await file('/.well-known/mcp.json')).servers[0].url, url);
+    assert((await file('_headers')).includes(cardPath + '\n  Content-Type: application/json\n  Access-Control-Allow-Origin: *'));
+  }
+  const fetchCard = (path, method = 'GET', headers = {}) => worker.fetch(new Request(endpoint + path,
+    { method, headers: { Origin: 'https://browser.example', ...headers } }), env);
+  const res = await fetchCard('/server-card');
+  assert.equal(res.headers.get('access-control-allow-origin'), '*');
+  assert.equal(res.headers.get('content-type'), 'application/mcp-server-card+json');
+  const published = await res.json();
+  assert.equal(published.remotes[0].url, endpoint);
+  assert.deepEqual(published, await (await fetchCard(cardPath)).json());
+  assert((await fetchCard('/server-card', 'HEAD')).ok);
+  assert.equal((await fetchCard('/server-card', 'OPTIONS')).status, 204);
+  assert.equal((await fetchCard('/server-card', 'GET', { 'If-None-Match': res.headers.get('etag') })).status, 304);
+  assert.equal((await fetchCard(cardPath, 'POST')).status, 405);
+  assert.equal((await fetchCard('/', 'POST')).status, 403);
+  for (const protocolVersion of published.remotes[0].supportedProtocolVersions) {
+    const response = await worker.fetch(new Request(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion } }),
+    }), env);
+    assert.equal(response.headers.has('Mcp-Session-Id'), false);
+    const { result } = await response.json();
+    assert.equal(result.protocolVersion, protocolVersion);
+    assert.equal(result.serverInfo.name, published.name);
+    assert.equal(result.serverInfo.version, published.version);
+    assert.deepEqual(result.capabilities, { tools: {} });
+  }
 });
 
 test('a draft has no public route, export, tag, search hit or social image', async () => {

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "xyz.kaushikreddy/writing",
+  "title": "Kaushik Reddy’s Writing",
+  "description": "Search, read and cite Kaushik Reddy’s writing on AI safety and mechanistic interpretability.",
+  "version": "1.6.0",
+  "websiteUrl": "https://kaushikreddy.xyz/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.kaushikreddy.xyz"
+    }
+  ]
+}

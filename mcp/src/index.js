@@ -2,8 +2,8 @@
 import { MCP_TOOLS, siteTool, validate } from '../../src/lib/agent-tools.mjs';
 import { DEFAULT_ORIGIN } from '../../src/lib/site-actions.mjs';
 import { bookMeeting } from './availability.js';
-
-const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
+import { serverInfo, versions } from '../discovery.mjs';
+import { discoveryResponse } from './discovery.js';
 
 const FEEDBACK_FORM =
   "https://docs.google.com/forms/d/e/1FAIpQLSeq4Za7B76NJS2ah6FWCes2hw6lSU2WTviFJLtMEqaew5rA8g/formResponse";
@@ -81,7 +81,7 @@ async function handleRpc(msg, origin, version) {
     return rpcResult(id, {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'kaushikreddy-xyz', version: '1.6.0' },
+      serverInfo,
       instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
     });
   }
@@ -108,6 +108,8 @@ async function handleRpc(msg, origin, version) {
 export default {
   async fetch(request, env) {
     const origin = new URL(env.SITE_ORIGIN || DEFAULT_ORIGIN).origin;
+    const metadata = await discoveryResponse(request, origin, env.PUBLIC_MCP_URL);
+    if (metadata) return metadata;
     const browser = request.headers.get('Origin');
     if (browser && ![origin, new URL(request.url).origin, ...(env.ALLOWED_ORIGINS ?? '').split(',')].includes(browser))
       return new Response('Origin not allowed', { status: 403 });
@@ -123,7 +125,7 @@ export default {
       const accept = request.headers.get('Accept') ?? '';
       const title = 'Kaushik Reddy’s MCP server';
       const links = [
-        ['Guide for AI agents', '/agents/'],
+        ['Guide for AI agents', '/agents/#mcp'],
         ['Article catalog (JSON)', '/catalog.json'],
         ['Markdown index', '/llms.txt'],
         ['All my writing in one file', '/llms-full.txt'],
@@ -134,6 +136,7 @@ export default {
 <main style="max-width:36em;margin:10vh auto;padding:1em;font:1.1rem/1.6 system-ui">
 <h1>${title}</h1>
 <p>To search my writing or get a citation, add this URL to your MCP client using Streamable HTTP. You don’t need an account.</p>
+<p><a href="/server-card">Server card</a></p>
 <ul>${links.map(([label, path]) => `<li><a href="${origin}${path}">${label}</a></li>`).join('')}</ul></main></html>`,
           { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
       }

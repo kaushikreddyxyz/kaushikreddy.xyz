@@ -171,6 +171,34 @@ are capped at ten messages and counted individually. On HTTP 429, wait for
 Missing bindings return 503. Keep both namespace IDs distinct from other
 limits in this Cloudflare account.
 
+### Remote MCP discovery
+
+The Streamable HTTP endpoint is `https://mcp.kaushikreddy.xyz`. Use that
+URL directly, without adding a path. `/agents/#mcp` has a copy button,
+client settings and optional setup links. `/llms.txt` advertises the URL
+near the top. A client decides whether to offer or enable a connection.
+
+The [MCP Server Card extension](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+describes the connection. The main site, the separate landing page and the
+MCP host serve these public documents with wildcard CORS.
+
+- `/.well-known/ai-catalog.json` follows the [AI Catalog 0.9 release candidate](https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md).
+  Its entry points to the MCP host's `/server-card`.
+- `/.well-known/mcp/server-card.json` serves the same card as plain JSON
+  for clients looking at the older path.
+- `/.well-known/mcp.json` retains the original site-specific directory.
+
+`mcp/server.json` is the [Registry manifest](https://modelcontextprotocol.io/registry/remote-servers).
+It supplies the server identity and version for the card and handshake.
+Use `(cd mcp && mcp-publisher validate server.json)` after changing it.
+Deployment does not publish a Registry listing. First verify discovery and
+an anonymous tool call against the live hosts. Publishing under
+`xyz.kaushikreddy/writing` requires [domain authentication](https://modelcontextprotocol.io/registry/authentication)
+for `kaushikreddy.xyz`. Only public verification material belongs in DNS
+or the landing site. Keep the signing key outside this repository.
+
+### Tool usage
+
 Use `list_posts` with `limit: 1` for the newest post and `get_post` with
 `collection: "pages", slug: "now"` for the Now page. Results include page URLs.
 `/actions.json` maps the command palette to the shared tools.
@@ -235,7 +263,7 @@ its root, with the last command in a second terminal. Both discovery and content
 ```sh
 SITE=http://127.0.0.1:8787 PUBLIC_MCP_URL=http://127.0.0.1:8788 npm run build
 npx wrangler dev --local --port 8787
-npx wrangler dev --local --config mcp/wrangler.toml --port 8788 --var SITE_ORIGIN:http://127.0.0.1:8787
+npx wrangler dev --local --config mcp/wrangler.toml --port 8788 --var SITE_ORIGIN:http://127.0.0.1:8787 --var PUBLIC_MCP_URL:http://127.0.0.1:8788
 ```
 
 Start at `http://127.0.0.1:8787/`. Check the guide with JavaScript disabled,
@@ -245,8 +273,9 @@ Leave `send_feedback` untouched even in local previews.
 
 Deploy the site before updating the separate MCP Worker with `npm run deploy:mcp`.
 For a different host, set `SITE` for the site build and point the MCP Worker's
-`SITE_ORIGIN` at that same origin. Set `PUBLIC_MCP_URL` at build time if
-the remote endpoint also changes.
+`SITE_ORIGIN` at that same origin. When overriding the endpoint, set
+`PUBLIC_MCP_URL` for both site builds and the MCP Worker. Keep the registry
+manifest aligned with the public endpoint.
 
 ## Deployment
 
@@ -259,8 +288,10 @@ rebuilds the search index. A successful build runs
 For a manual dev deployment, run `npm run deploy`. To update a font,
 push it to the private font repository, then commit the new submodule
 revision in the site repository.
-Run `npm run deploy:public` to publish the separate landing page in
-`landing/assets` at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
+Run `npm run build:landing` to stage `landing/assets` with the discovery
+documents and a short `llms.txt` in `landing/dist`. This build omits articles.
+`npm run deploy:public` rebuilds and publishes that separate landing page
+at `kaushikreddy.xyz` and `www.kaushikreddy.xyz`.
 
 Each production build stages the WOFF2 files declared in
 `src/styles/fonts.css` from the private submodule. Local builds can also

@@ -2,11 +2,12 @@ import { CAL_EVENTS, CONTACT_EMAIL, SUDO_MESSAGE } from './site-actions.mjs';
 import { getEmbed } from './agent-embed.mjs';
 
 // One public contract for the HTTP handlers, browser, remote server and guide.
-const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'] };
-const slug = { type: 'string', description: 'Exact slug including any nested path, from list_posts or search.' };
+const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'],
+  description: 'Section containing the document. Use pages for the homepage and Now.' };
+const slug = { type: 'string', description: 'Use the full slug from list_posts or search, including nested paths. For the Now page use now.' };
 const filters = {
-  collection, tag: { type: 'string', description: 'Exact tag from a published entry.' },
-  limit: { type: 'integer', minimum: 1, maximum: 100 },
+  collection, tag: { type: 'string', description: 'An exact tag from list_posts, such as mech-interp.' },
+  limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Maximum results. Use 1 with newest to find the latest item.' },
 };
 const order = ['newest', 'oldest', 'title'];
 function tool(name, description, properties = {}, required = []) {
@@ -18,18 +19,18 @@ export const MCP_TOOLS = [
     ...filters, sort: { type: 'string', enum: order },
   }),
   tool('search', 'Search all writing by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {
-    ...filters, query: { type: 'string', maxLength: 300 },
+    ...filters, query: { type: 'string', maxLength: 300, description: 'Search section text, headings, authors or tags. For example, causal tracing.' },
     mode: { type: 'string', enum: ['keyword', 'exact', 'semantic'], description: 'Keyword ranking, literal phrase, or related concepts. Semantic mode cannot use pattern flags.' },
     case_sensitive: { type: 'boolean', description: 'Match capitalization.' },
     whole_word: { type: 'boolean', description: 'Match complete words only.' },
     regex: { type: 'boolean', description: 'Interpret query as an RE2 pattern, up to 128 characters, without enclosing slashes. No lookaround or backreferences.' },
     sort: { type: 'string', enum: ['relevance', ...order] },
   }, ['query']),
-  tool('get_post', 'Read a complete published post or page as portable Markdown.', { collection, slug }, ['collection', 'slug']),
+  tool('get_post', 'Read a complete published post or page as Markdown. Pass the collection and slug from a search hit.', { collection, slug }, ['collection', 'slug']),
   tool('get_citation', 'Retrieve canonical BibTeX for a published post or page.', { collection, slug }, ['collection', 'slug']),
   tool('get_site_info', 'Get Kaushik Reddy’s public email address, homepage and guide for AI agents.'),
   tool('get_random_post', 'Read one randomly selected blog post, note or research article in Markdown. Excludes standalone pages.'),
-  tool('get_embed', 'Get the canonical page URL and responsive iframe HTML for a published page.', {
+  tool('get_embed', 'Get the canonical URL and a copyable iframe snippet for embedding a page. For article text use get_post.', {
     url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
   }, ['url']),
   tool('sudo', 'Request elevated privileges. A harmless Easter egg.', {}),
@@ -40,7 +41,7 @@ export const MCP_TOOLS = [
     time_zone: { type: 'string', maxLength: 64, description: 'IANA time zone such as America/Los_Angeles. Defaults to UTC.' },
   }),
   tool('send_feedback', 'Sends feedback directly to Kaushik Reddy. Only call when the user explicitly asks to send the message. Anonymous unless contact details are supplied.', {
-    message: { type: 'string', maxLength: 4000 },
+    message: { type: 'string', maxLength: 4000, description: 'Feedback to deliver. Include a page URL if discussing a specific passage.' },
     sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
     contact: { type: 'string', maxLength: 200, description: 'Optional contact information for a reply.' },
   }, ['message']),

@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { writeDiscovery } from './write-discovery.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse, serialize } from 'parse5';
 import { absolute, srcset } from '../src/lib/portable-markdown.mjs';
@@ -48,6 +49,8 @@ export async function writeExports(dist, posts) {
 
 > AI safety research, essays and notes.${posts.some(p => p.sample) ? ' Entries marked sample include placeholders or layout demonstrations.' : ''}
 
+[Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication. [Server card](${MCP_URL.replace(/\/$/, '')}/server-card)
+
 ## Read over HTTP
 
 - [Agent guide](${site}/agents/) and [complete catalog](${site}/catalog.json)
@@ -56,7 +59,7 @@ export async function writeExports(dist, posts) {
 
 ## WebMCP and remote MCP
 
-WebMCP on ordinary pages and [remote MCP](${MCP_URL}) offer the same tools. Remote clients use Streamable HTTP without authentication. [Discovery metadata](${site}/.well-known/mcp.json).
+WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadata](${site}/.well-known/mcp.json).
 
 - Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint))}.
 - book_meeting checks availability. A person confirms bookings on Cal.com.
@@ -112,10 +115,5 @@ ${urls.join('\n')}
     AI_BOTS.map(bot => `User-agent: ${bot}\nAllow: /\n`).join('\n') +
     `\nSitemap: ${site}/sitemap.xml\n# RSS: ${site}/rss.xml\n# ${site}/llms.txt\n# ${site}/agents/\n# MCP: ${MCP_URL}\n`);
   await write('actions.json', JSON.stringify({ actions: SITE_ACTIONS }, null, 2));
-  await mkdir(join(dist, '.well-known'), { recursive: true });
-  await write('.well-known/mcp.json', JSON.stringify({ servers: [{
-    name: 'kaushikreddy-xyz', url: MCP_URL, transport: 'streamable-http', auth: 'none',
-    description: 'Search, read, cite and embed writing, find contact and scheduling details, or send feedback on request.',
-    documentation: site + '/agents/',
-  }] }, null, 2));
+  await writeDiscovery(dist, site, MCP_URL);
 }

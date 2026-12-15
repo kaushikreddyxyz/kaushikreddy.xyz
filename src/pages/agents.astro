@@ -14,6 +14,16 @@ const entry = entries[posts.indexOf(example)];
 const section = (await render(entry)).headings.find(h => h.depth === 2 && h.slug !== "footnote-label");
 const path = (url: string) => new URL(url).pathname;
 const page = menuPages.agents;
+const name = "kaushik";
+const http = { type: "http", url: MCP_URL };
+const cursor = { url: MCP_URL };
+const clients = [
+  { label: "Claude Code", file: ".mcp.json", config: { mcpServers: { [name]: http } } },
+  { label: "Cursor", file: ".cursor/mcp.json", config: { mcpServers: { [name]: cursor } },
+    link: `cursor://anysphere.cursor-deeplink/mcp/install?name=${name}&config=${encodeURIComponent(btoa(JSON.stringify(cursor)))}` },
+  { label: "VS Code", file: ".vscode/mcp.json", config: { servers: { [name]: http } },
+    link: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name, ...http }))}` },
+];
 ---
 <Base title={page.title + " — Kaushik Reddy"} description={page.description}>
   <article class="page agent-guide">
@@ -58,12 +68,27 @@ const page = menuPages.agents;
         <a href="/llms-full.txt">full corpus</a>, <a href="/rss.xml">full-text RSS feed</a>
         or <a href="/sitemap.xml">sitemap</a>.</p>
 
-      <h2>WebMCP and remote MCP</h2>
-      <p>Browsers with WebMCP discover these tools on ordinary pages.
-        Remote clients can use the same tools at <a href={MCP_URL}>{MCP_URL}</a>
-        over Streamable HTTP without authentication.
-        See <a href="/.well-known/mcp.json">discovery metadata</a> and
-        the <a href="/actions.json">command palette map</a>.</p>
+      <h2 id="mcp">Connect via MCP</h2>
+      <p><a href={MCP_URL}>{MCP_URL}</a><span data-copy={MCP_URL} data-copy-label="MCP URL"></span>
+        · Streamable HTTP · No sign-in required</p>
+      <details>
+        <summary>Set up Claude, Cursor or VS Code</summary>
+        <p>In Claude, add a custom connector and paste the URL above.
+          For an editor, open a setup link or merge the entry below into your configuration file.</p>
+        {clients.map(({ label, file, config, link }) => (
+          <section>
+            <h3>{label}</h3>
+            <p><code>{file}</code>{link && <> · <a href={link} data-astro-prefetch="false">Open in {label}</a></>}
+              <span data-copy={JSON.stringify(config, null, 2)} data-copy-label={label + " configuration"}></span>
+            </p>
+            <pre>{JSON.stringify(config, null, 2)}</pre>
+          </section>
+        ))}
+      </details>
+      <p>WebMCP browsers can discover the same tools directly on this site.
+        See the <a href={MCP_URL.replace(/\/$/, "") + "/server-card"}>server card</a>,
+        <a href="/.well-known/ai-catalog.json">AI catalog</a> and
+        <a href="/actions.json">command palette map</a>.</p>
       <p>Call <code>search</code> with <code>{JSON.stringify({query})}</code>,
         then pass a result’s <code>collection</code> and <code>slug</code> to <code>get_post</code>.</p>
       <ul>{MCP_TOOLS.map(t => <li><code>{t.name}</code> — {t.description}</li>)}</ul>
@@ -73,4 +98,6 @@ const page = menuPages.agents;
 <style>
   .agent-guide { overflow-wrap: anywhere; }
   .agent-guide code { white-space: normal; overflow-wrap: anywhere; }
+  .agent-guide summary { cursor: pointer; color: var(--accent); }
+  .agent-guide pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

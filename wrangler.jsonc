@@ -17,7 +17,7 @@
     "binding": "ASSETS",
     "directory": "dist",
     // Let the Worker negotiate published pages before static HTML is served.
-    "run_worker_first": ["/", "/now", "/now/", "/blog/*", "/notes/*", "/research/*"]
+    "run_worker_first": ["/", "/now", "/now/", "/blog/*", "/notes/*", "/research/*", "/.well-known/*"]
   },
   // Workers AI: cross-encoder reranking for /api/rerank (bge-reranker-base).
   "ai": { "binding": "AI" }

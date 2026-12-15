@@ -1,0 +1,16 @@
+// The apex site is a separate static deployment. Keep its discovery links
+// current without copying any development articles into the landing page.
+import { cp, rm, writeFile } from 'node:fs/promises';
+import { DEFAULT_ORIGIN, MCP_URL } from '../src/lib/site-actions.mjs';
+import { writeDiscovery } from './write-discovery.mjs';
+
+const dist = 'landing/dist';
+const site = new URL(process.env.SITE || DEFAULT_ORIGIN).origin;
+await rm(dist, { recursive: true, force: true });
+await cp('landing/assets', dist, { recursive: true });
+await writeDiscovery(dist, site, MCP_URL);
+await writeFile(dist + '/llms.txt', `# Kaushik Reddy
+
+[Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication.
+[Server card](${MCP_URL.replace(/\/$/, '')}/server-card) · [Agent guide](${site}/agents/)
+`);
