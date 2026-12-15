@@ -51,6 +51,12 @@ the missing scaffolding.
 
 ## Content & launch
 
+- [ ] **Before replacing the sample articles**, preserve the pages the browser
+  tests use (especially `stress-test` and `localizing-factual-recall`) as
+  test-only fixtures. Run `npm run test:search` against those fixtures and
+  keep them out of the public build. `npm run test:agents` already builds
+  its own temporary content.
+
 - [ ] **Retire the temporary landing page when launching Astro on the main domain.**
   - Set the production build and MCP content origin to the final site URL.
   - Move both `kaushikreddy.xyz` and `www.kaushikreddy.xyz` to the full site
