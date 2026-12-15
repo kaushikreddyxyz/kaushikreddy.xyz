@@ -585,6 +585,17 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.doesNotMatch(welcome, /[·—]|\bwriting\b|\bsudo\b/i);
 });
 
+test('WebMCP reports missing routes without fetching a second set of assets', async t => {
+  const tools = new Map();
+  await register({ registerTool: tool => tools.set(tool.name, tool) }, site);
+  const requests = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+  await assert.rejects(tools.get('list_posts').execute(), /404/);
+  await assert.rejects(tools.get('search').execute({ query: 'test' }), /404/);
+  await assert.rejects(tools.get('get_embed').execute({ url: '/' }), /No embed/);
+  assert.deepEqual(requests.mock.calls.map(c => c.arguments[0].pathname),
+    ['/api/posts.json', '/api/search.json', '/oembed']);
+});
+
 test('WebMCP uses the configured Worker for availability and one deliberate feedback submission', async t => {
   const endpoint = 'https://mcp.example.org/';
   const browser = new Map();

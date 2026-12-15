@@ -51,6 +51,15 @@ the missing scaffolding.
 
 ## Content & launch
 
+- [ ] **Retire the temporary landing page when launching Astro on the main domain.**
+  - Set the production build and MCP content origin to the final site URL.
+  - Move both `kaushikreddy.xyz` and `www.kaushikreddy.xyz` to the full site
+    or its canonical redirect. Remove the old `kaushikreddy-landing` routes.
+  - Verify both homepages, `/agents/`, Markdown, search and WebMCP. Confirm
+    `get_site_info` and `get_post` return production links without a detour to `dev.`.
+  - Retire the unused landing Worker and remove `landing/`, its build script,
+    npm commands and landing-only tests and docs. Keep `mcp.kaushikreddy.xyz`.
+
 - Real bio, portrait photo, now page, social URLs sanity check.
 - Bake font choice from the lab into tokens; drop unused font files.
 - OG/social meta, RSS feed, favicon, sitemap.

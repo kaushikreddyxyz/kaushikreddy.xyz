@@ -1,4 +1,4 @@
-// HTTP, MCP and static WebMCP all use the same RE2 syntax. Never pass
+// All agent searches run through the HTTP API. Never pass
 // a visitor's expression to the native RegExp engine on the server.
 export class InvalidPattern extends Error {}
 

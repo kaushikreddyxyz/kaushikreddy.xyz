@@ -161,9 +161,10 @@ and `mirrors` (an array of `kind` and
 `url` pairs from `alsoOn`). Neither route calls Workers AI.
 
 WebMCP and remote MCP expose the same ten tools from `src/lib/agent-tools.mjs`.
-Remote MCP uses Streamable HTTP without credentials. WebMCP can use static
-files for `list_posts`, `search`, `get_post` and `get_citation` when API routes
-are unavailable. Use `get_site_info` for email and site links, `get_random_post`
+Remote MCP uses Streamable HTTP without credentials. On the content site,
+WebMCP uses the site Worker for `list_posts`, `search` and `get_embed`. Run
+`npm run preview` to test these locally. Articles and citations still come
+from static files. Use `get_site_info` for email and site links, `get_random_post`
 for a random article, and `get_embed` for iframe HTML.
 
 Send the negotiated `MCP-Protocol-Version` header on each tool call. For
@@ -245,8 +246,7 @@ per field. Narrow a large search by collection or tag.
 The palette and full search page keep JavaScript regex syntax. A dedicated
 Web Worker runs each pattern, including patterns from shared URLs, and sends
 back counts and offsets for highlighting. A new search cancels the previous
-one. The browser terminates the worker after one second. Static WebMCP
-previews also run their RE2JS fallback in a dedicated worker. On Cloudflare,
+one. The browser terminates the worker after one second. On Cloudflare,
 the safeguards are bounded work and the platform CPU limit. A JavaScript
 timer cannot interrupt a synchronous match.
 
@@ -302,6 +302,13 @@ For a different host, set `SITE` for the site build and point the MCP Worker's
 manifest aligned with the public endpoint.
 
 ## Deployment
+
+> **Full site launch only**
+>
+> Retire the temporary `kaushikreddy-landing` Worker when Astro takes over
+> `kaushikreddy.xyz` and `www.kaushikreddy.xyz`. Follow the
+> [launch checklist](TODO.md#content--launch). Until then, `npm run deploy:public`
+> publishes only the temporary links page.
 
 Every push to `main` triggers Cloudflare Workers Builds to rebuild and deploy
 `dev.kaushikreddy.xyz`. The build runs `npm run build:dev-ci`, verifies the

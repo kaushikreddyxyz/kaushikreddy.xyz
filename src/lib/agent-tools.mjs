@@ -90,23 +90,17 @@ async function readDocument(origin, doc, cite, signal) {
 }
 
 // Both transports validate inputs against MCP_TOOLS before dispatch.
-export async function siteTool(name, args, origin, signal, fallback) {
+export async function siteTool(name, args, origin, signal) {
   if (name === 'sudo') return { message: SUDO_MESSAGE };
   if (name === 'get_site_info') {
     return { email: CONTACT_EMAIL, url: origin + '/', agents_url: origin + '/agents/' };
   }
-  if (name === 'get_embed') return getEmbed(origin, args.url, signal, fallback?.embed);
+  if (name === 'get_embed') return getEmbed(origin, args.url, signal);
   if (name === 'list_posts' || name === 'search') {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(args)) params.set(k === 'query' ? 'q' : k, String(v));
     const path = name === 'search' ? '/api/search.json' : '/api/posts.json';
     const response = await fetch(new URL(path + '?' + params, origin), { signal });
-    if (response.status === 404 && fallback) {
-      return fallback.query(name, args, async asset => {
-        const res = await getAsset(origin, asset, signal);
-        return asset.endsWith('.bin') ? res.arrayBuffer() : res.json();
-      }, signal);
-    }
     if (response.status === 400) {
       const detail = await response.json().catch(() => null);
       throw new Error(detail?.error || 'Invalid search or listing parameters.');

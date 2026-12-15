@@ -90,8 +90,7 @@ function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model:
   return hits.sort((a, b) => compare(a.result, b.result, sort) || b.rank - a.rank).map(h => h.result);
 }
 
-// The Worker and static-only browser previews use the same published assets.
-// The HTTP and tool entry points validate these arguments before calling us.
+// The HTTP handler validates these arguments before querying the published assets.
 export async function queryCatalog(
   name: 'list_posts' | 'search',
   args: Options,

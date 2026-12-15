@@ -49,8 +49,6 @@ function remarkEmDash() {
 }
 
 export default defineConfig({
-  // The static WebMCP worker loads the RE2 matcher on demand.
-  vite: { worker: { format: 'es' } },
   // Keep the content store local even when a test build shares node_modules.
   cacheDir: "./.astro/cache",
   site: process.env.SITE || DEFAULT_ORIGIN,
