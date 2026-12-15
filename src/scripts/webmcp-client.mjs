@@ -1,4 +1,5 @@
 import { MCP_TOOLS, validate } from '../lib/agent-tools.mjs';
+import { versions } from '../../mcp/discovery.mjs';
 
 // Only the stateless MCP Worker talks to Cal.com and the feedback form.
 // Never follow redirects or retry a submission if its outcome is uncertain.
@@ -8,7 +9,7 @@ async function remoteCall(endpoint, name, args, signal) {
     method: 'POST', credentials: 'omit', redirect: 'error', signal,
     headers: {
       'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
-      'MCP-Protocol-Version': '2025-11-25',
+      'MCP-Protocol-Version': versions[0],
     },
     body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
   });

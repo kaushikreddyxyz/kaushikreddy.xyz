@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build --force && node scripts/build-search-index.mjs",
     "build:dev-ci": "node scripts/check-fonts.mjs --require-private && SITE=https://dev.kaushikreddy.xyz npm run build",
-    "preview": "npm run build && wrangler dev",
+    "preview": "SITE=http://127.0.0.1:${PORT:-8787} npm run build && wrangler dev --local --ip 127.0.0.1 --port ${PORT:-8787}",
     "check": "astro check",
     "test:agents": "node --test tests/agents.mjs tests/availability.mjs tests/mcp-limits.mjs tests/exports.mjs",
     "test:search": "playwright test",

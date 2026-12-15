@@ -15,7 +15,7 @@ function tool(name, description, properties = {}, required = []) {
 }
 
 export const MCP_TOOLS = [
-  tool('list_posts', 'Browse posts and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default.', {
+  tool('list_posts', 'Browse posts and pages with authors, dates, tags, downloads, code and publication mirrors. Newest first by default, with standalone pages after posts.', {
     ...filters, sort: { type: 'string', enum: order },
   }),
   tool('search', 'Search the site by keyword. Only query is required. Returns up to eight relevant sections by default. Use regex for patterns or exact for literal phrases.', {

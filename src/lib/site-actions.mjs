@@ -1,5 +1,7 @@
+import manifest from "../../mcp/server.json" with { type: "json" };
+
 export const DEFAULT_ORIGIN = "https://dev.kaushikreddy.xyz";
-export const MCP_URL = typeof process !== "undefined" && process.env.PUBLIC_MCP_URL || "https://mcp.kaushikreddy.xyz";
+export const MCP_URL = typeof process !== "undefined" && process.env.PUBLIC_MCP_URL || manifest.remotes[0].url;
 export const FEEDBACK_FORM_URL = "https://forms.gle/k9dc6qC48kgQvR9y7";
 export const CAL_USERNAME = "kaushikreddyxyz";
 export const CAL_EVENTS = ['15min', '30min'];

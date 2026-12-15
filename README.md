@@ -262,7 +262,9 @@ from published Markdown. The guide uses permanent pages as examples.
 The short index links a current tag when available. New tags need no
 registration. A content edit only requires the site build and deployment.
 Redeploy the separate MCP Worker when its code, shared tools or origin change.
-Use `draft: true` to keep an article out of the site and public exports.
+Use `draft: true` to exclude an article from the site and its exports.
+**Files in `public/` are still published**, even if only a draft links to them.
+Keep unpublished PDFs and images outside `public/` until release.
 
 Optional frontmatter fields include `authors` (a list of names), `pdf`
 (a site-relative path or HTTPS URL) and, for research, `code` (an HTTPS
@@ -275,8 +277,9 @@ articles omit Scholar metadata.
 
 Run `npm run test:agents` for an isolated production build with replacement
 articles, unfamiliar tags, a draft and a nested post. Use `npm run preview`
-to test the full build, including Cloudflare response headers. A static file
-server alone cannot serve filtered HTTP queries.
+to test embeds and Cloudflare response headers at `http://127.0.0.1:8787/`.
+Use `PORT=8790 npm run preview` to change both the listening port and the
+origin in generated links. A static server cannot serve filtered HTTP queries.
 
 For an independent retest, use a separate checkout. Run the following from
 its root, with the last command in a second terminal. Discovery and WebMCP

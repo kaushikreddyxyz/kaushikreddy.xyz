@@ -6,22 +6,23 @@ import { InvalidPattern } from './agent-regex';
 
 export function api(name: 'search' | 'list_posts'): APIRoute {
   const tool = MCP_TOOLS.find(t => t.name === name)!;
+  const fields: Record<string, { type: string }> = tool.inputSchema.properties;
   return async ({ url, locals }) => {
-    const params = url.searchParams;
     const args: Record<string, string | number | boolean> = Object.create(null);
     try {
-      for (const [key, value] of params) {
-        if (params.getAll(key).length > 1 || key === 'query') throw new Error('Use each parameter once and q for the search query.');
-        if (['case_sensitive', 'whole_word', 'regex'].includes(key)) {
-          if (!['true', 'false'].includes(value)) throw new Error(`${key} must be true or false.`);
-          args[key] = value === 'true';
-        } else {
-          args[key === 'q' ? 'query' : key] = key === 'limit' ? Number(value) : value;
-        }
+      for (const [param, value] of url.searchParams) {
+        if (param === 'query') throw new Error('Use q for the search query.');
+        const key = param === 'q' ? 'query' : param;
+        if (Object.hasOwn(args, key)) throw new Error(`Use ${param} only once.`);
+        const type = fields[key]?.type;
+        if (type === 'boolean' && (value === 'true' || value === 'false')) args[key] = value === 'true';
+        else if (type === 'integer' && /^\d+$/.test(value)) args[key] = Number(value);
+        else args[key] = value;
       }
       validate(tool, args);
     } catch (err) {
-      return Response.json({ error: (err as Error).message.replace('query', 'q'), help: '/agents/' }, { status: 400 });
+      const error = (err as Error).message.replace(/^(Missing |Unknown parameter: )?query(?= |$)/, '$1q');
+      return Response.json({ error, help: '/agents/' }, { status: 400 });
     }
     async function load(path: string) {
       const href = new URL(path, url).href;

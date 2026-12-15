@@ -400,8 +400,19 @@ test('rank phrases, tags and long footnotes, returning match-centered snippets a
     const html = await read(decodeURIComponent(path) + 'index.html');
     if (anchor) assert(html.includes('id="' + anchor + '"'), u);
   }
-  for (const bad of ['', 'q=', 'q=x&q=y', 'q=x&mode=regex', 'q=x&limit=0', 'q=x&limit=101', 'q=x&tag=%23']) {
+  for (const bad of ['q=', 'q=x&mode=regex', 'q=x&limit=0', 'q=x&limit=101', 'q=x&limit=0x10', 'q=x&tag=%23']) {
     assert.equal((await request('/api/search.json?' + bad)).status, 400, bad);
+  }
+});
+
+test('HTTP errors use the public parameter names', async () => {
+  for (const [params, expected] of [
+    ['', 'Missing q'], ['q=x&q=y', 'Use q only once.'],
+    ['query=x', 'Use q for the search query.'], ['q=x&subquery=y', 'Unknown parameter: subquery'],
+  ]) {
+    const response = await request('/api/search.json?' + params);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, expected);
   }
 });
 
