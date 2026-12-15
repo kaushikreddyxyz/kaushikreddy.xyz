@@ -1,3 +1,5 @@
+import { CAL_EVENTS } from './site-actions.mjs';
+
 // One public contract for the HTTP handlers, browser, remote server and guide.
 const collection = { type: 'string', enum: ['blog', 'notes', 'research', 'pages'] };
 const slug = { type: 'string', description: 'Exact slug including any nested path, from list_posts or search.' };
@@ -32,7 +34,12 @@ export const REMOTE_TOOLS = [
   tool('get_embed', 'Get the canonical page URL and responsive iframe HTML for a published page.', {
     url: { type: 'string', description: 'A URL on this site or a path starting with /, such as /notes/.' },
   }, ['url']),
-  tool('book_meeting', 'Return scheduling links only. A person chooses and confirms a time on Cal.com.'),
+  tool('book_meeting', 'Get scheduling links or specify an event to check openings. Nothing is reserved. A person confirms the meeting on Cal.com.', {
+    event: { type: 'string', enum: CAL_EVENTS, description: 'Required for live availability. Omit all arguments for links only.' },
+    start: { type: 'string', description: 'First local date (YYYY-MM-DD), default today.' },
+    days: { type: 'integer', minimum: 1, maximum: 7, description: 'Number of calendar days, default 7.' },
+    time_zone: { type: 'string', maxLength: 64, description: 'IANA time zone such as America/Los_Angeles. Defaults to UTC.' },
+  }),
   tool('send_feedback', 'Write action. Sends general feedback directly to Kaushik Reddy. Only invoke when explicitly asked to send it. Anonymous unless contact details are supplied.', {
     message: { type: 'string', maxLength: 4000 },
     sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },

@@ -58,7 +58,7 @@ export async function writeExports(dist, posts) {
 
 - WebMCP on ordinary pages: ${toolNames(READ_TOOLS)}.
 - [Remote MCP](${MCP_URL}) (Streamable HTTP, no authentication). [Discovery](${site}/.well-known/mcp.json).
-- Read only: ${toolNames(REMOTE_TOOLS.filter(t => t.annotations.readOnlyHint))}. book_meeting returns scheduling links.
+- Read only: ${toolNames(REMOTE_TOOLS.filter(t => t.annotations.readOnlyHint))}. book_meeting checks availability and returns links for confirmation on Cal.com.
 - Write: send_feedback sends general feedback directly to Kaushik. Invoke only on explicit request.
 `;
   const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');

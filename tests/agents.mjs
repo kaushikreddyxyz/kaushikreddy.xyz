@@ -344,6 +344,11 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
     return response.json();
   }
   assert.equal((await call('list_site_actions')).error.code, -32602);
+  const links = (await call('book_meeting')).result.structuredContent;
+  assert.deepEqual(links.options.map(option => option.slug), ['15min', '30min']);
+  assert.equal(links.available_starts, undefined);
+  assert((await call('book_meeting', { days: 3 })).result.isError);
+  assert((await call('book_meeting', { event: '15min', days: 8 })).result.isError);
   assert.deepEqual((await call('get_site_info')).result.structuredContent,
     { email: CONTACT_EMAIL, url: site + '/', agents_url: site + '/agents/' });
   const random = (await call('get_random_post')).result.structuredContent;

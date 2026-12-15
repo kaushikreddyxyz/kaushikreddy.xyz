@@ -1,6 +1,7 @@
 // Stateless Streamable HTTP. The site owns all content and ranking.
 import { READ_TOOLS, REMOTE_TOOLS, readDocument, readTool, validate } from '../../src/lib/agent-tools.mjs';
-import { DEFAULT_ORIGIN, CAL_URL as CAL_BASE, CONTACT_EMAIL } from '../../src/lib/site-actions.mjs';
+import { DEFAULT_ORIGIN, CONTACT_EMAIL } from '../../src/lib/site-actions.mjs';
+import { bookMeeting } from './availability.js';
 import { getEmbed } from './embed.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -25,27 +26,7 @@ async function callTool(name, args, origin) {
     if (!writing.length) throw new Error('No published articles yet.');
     return readDocument(origin, writing[Math.floor(Math.random() * writing.length)]);
   }
-  if (name === "book_meeting") {
-    // Probe candidate event slugs so renames on Cal.com are picked up
-    // automatically. No meeting is booked.
-    const candidates = ["chat", "15min", "30min", "book-meeting"];
-    const checks = await Promise.all(
-      candidates.map(async (s) => {
-        try {
-          const r = await fetch(`${CAL_BASE}/${s}`, { method: "HEAD" });
-          return r.ok ? { slug: s, url: `${CAL_BASE}/${s}` } : null;
-        } catch {
-          return null;
-        }
-      })
-    );
-    const options = checks.filter(Boolean);
-    return {
-      booking_page: CAL_BASE,
-      options: options.length ? options : [{ slug: "all", url: CAL_BASE }],
-      note: "Open the url to pick a time slot; booking completes on Cal.com.",
-    };
-  }
+  if (name === 'book_meeting') return bookMeeting(args);
   if (name === "send_feedback") {
     const message = String(args.message || "").slice(0, 4000).trim();
     if (!message) throw new Error("empty message");
@@ -84,7 +65,7 @@ async function handleRpc(msg, origin, version) {
     return rpcResult(id, {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'kaushikreddy-xyz', version: '1.4.0' },
+      serverInfo: { name: 'kaushikreddy-xyz', version: '1.5.0' },
       instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback writes to Kaushik. Invoke it solely on explicit request.',
     });
   }

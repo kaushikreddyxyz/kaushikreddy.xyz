@@ -153,7 +153,7 @@ and `mirrors` (an array of `kind` and
 read tools and falls back to the static data on hosts without API routes.
 Remote MCP uses Streamable HTTP without credentials. It adds `get_site_info`
 (public email, homepage and agent guide), `get_random_post` (writing only),
-`get_embed` (a page URL or site path), `book_meeting` (scheduling links)
+`get_embed` (a page URL or site path), `book_meeting` (availability and links)
 and `send_feedback`. Only the last one sends a message. Avoid invoking it
 during tests. The browser Origin check still applies to cross-origin requests.
 
@@ -168,6 +168,14 @@ or set `limit` (1–100). Use `mode: "exact"` for a phrase. Enabling
 concepts use `mode: "semantic"` without those flags. It loads the local model
 on demand and returns keyword matches with a warning if the model is missing.
 Regex remains a browser UI option only.
+
+Calling `book_meeting` without arguments returns links. To check public
+availability, pass an event, for example
+`{"event":"15min","days":3,"time_zone":"America/Los_Angeles"}`.
+The optional `start` is a local YYYY-MM-DD date. Defaults are today, seven
+days and UTC. `available_starts` contains ISO timestamps, an empty array if
+there are no slots, or null if Cal.com is unavailable. A person must confirm
+on Cal.com. No calendar credentials or booking writes are involved.
 
 The normal `npm run build` (including the CI build) regenerates these assets
 and the examples in both guides from published Markdown. New tags need no
