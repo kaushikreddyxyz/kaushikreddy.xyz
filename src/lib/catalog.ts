@@ -38,7 +38,6 @@ export function describe(entry: PublishedEntry, origin: string) {
   const url = new URL(path, origin).href;
   const tags = [...new Set(article?.tags.map(t => t.toLowerCase()) ?? [])];
   const updated = entry.collection === 'pages' ? entry.data.updated : entry.data.updatedDate;
-  const sample = data.sample;
   const authors = article?.authors ?? ['Kaushik Reddy'];
   const pdf = article?.pdf;
   const code = entry.collection === 'research' ? publication(entry.data).code : undefined;
@@ -47,12 +46,12 @@ export function describe(entry: PublishedEntry, origin: string) {
   }));
   const rawPath = article ? articleMarkdownPath(path) : `/raw/pages/${encoded}.md`;
   // Scholar is for explicitly identified papers with a locally checked, authored PDF.
-  const scholarly = collection === 'research' && !sample && !!article?.scholarly &&
+  const scholarly = collection === 'research' && !!article?.scholarly &&
     !!article.pdf?.startsWith('/') && new URL(article.pdf, origin).pathname.startsWith(path);
   return {
     collection, slug, title: data.title, description: data.description ?? '',
     authors, date: article?.pubDate.toISOString().slice(0, 10) ?? null,
-    updated: updated?.toISOString().slice(0, 10) ?? null, tags, sample, scholarly,
+    updated: updated?.toISOString().slice(0, 10) ?? null, tags, scholarly,
     url, raw_url: new URL(rawPath, origin).href,
     citation_url: url + 'citation.bib', pdf_url: pdf ? new URL(pdf, origin).href : null,
     code_url: code ? new URL(code, url).href : null, mirrors,

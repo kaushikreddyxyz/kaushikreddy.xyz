@@ -1,5 +1,4 @@
 ---
-sample: true
 title: "Now"
 description: "What I'm focused on these days."
 updated: 2026-07-04

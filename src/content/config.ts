@@ -13,7 +13,6 @@ const writing = z.object({
     z.string().url().startsWith("https://"),
   ]).optional(),
   tags: z.array(z.string()).default([]),
-  sample: z.boolean().default(false),
   scholarly: z.boolean().default(false),
   // Mirrors of this piece elsewhere, rendered as small icons below the post.
   alsoOn: z
@@ -43,7 +42,6 @@ const pages = defineCollection({
     title: z.string(),
     description: z.string().optional(),
     draft: z.boolean().default(false),
-    sample: z.boolean().default(false),
     updated: z.coerce.date().optional(),
     name: z.string().optional(),
     portrait: z.string().optional(),

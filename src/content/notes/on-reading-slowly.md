@@ -1,5 +1,4 @@
 ---
-sample: true
 title: "On Reading Slowly"
 description: "A short note on why I stopped speed-reading papers."
 pubDate: 2026-05-02

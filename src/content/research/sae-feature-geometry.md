@@ -1,5 +1,4 @@
 ---
-sample: true
 title: "[Filler] Sparse Autoencoder Feature Geometry in Small Transformers"
 description: "How SAE features arrange themselves across layers, and what that implies for circuit-level interpretability."
 pubDate: 2026-04-11

@@ -264,7 +264,9 @@ test('both guides use working live examples and new tags propagate without confi
   assert(paths.some(path => path.includes('mode=exact')));
   for (const path of paths) {
     const data = await get(path);
-    assert((data.posts ?? data.results).some(doc => doc.slug === 'voyage' && !doc.sample), path);
+    const docs = data.posts ?? data.results;
+    assert(docs.some(doc => doc.slug === 'voyage'), path);
+    assert(docs.every(doc => !Object.hasOwn(doc, 'sample')), path);
   }
   assert((await read('sitemap.xml')).includes(site + '/tags/tide-pools/'));
   assert((await read('tags/tide-pools/index.html')).includes('/blog/voyage/'));

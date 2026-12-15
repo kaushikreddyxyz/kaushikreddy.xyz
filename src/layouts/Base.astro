@@ -40,7 +40,7 @@ const graph: object[] = [person, {
   "@type": "WebSite", "@id": publicOrigin + "/#site", name: person.name,
   url: person.url, author: { "@id": person["@id"] },
 }];
-if (published && doc && !doc.sample) graph.push({
+if (published && doc) graph.push({
   "@type": doc.scholarly ? "ScholarlyArticle" : "Article", headline: doc.title, description,
   url: doc.url, mainEntityOfPage: doc.url, datePublished: doc.date, dateModified: doc.updated ?? doc.date,
   author: doc.authors.map(name => name === person.name ? { "@id": person["@id"] } : { "@type": "Person", name }),

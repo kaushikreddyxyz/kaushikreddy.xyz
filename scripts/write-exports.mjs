@@ -47,7 +47,7 @@ export async function writeExports(dist, posts) {
   const { links } = agentExamples(posts);
   let guide = `# Kaushik Reddy
 
-> AI safety research, essays and notes.${posts.some(p => p.sample) ? ' Entries marked sample include placeholders or layout demonstrations.' : ''}
+> AI safety research, essays and notes.
 
 [Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication. [Server card](${MCP_URL.replace(/\/$/, '')}/server-card)
 
@@ -73,7 +73,7 @@ WebMCP on ordinary pages and remote MCP offer the same tools. [Discovery metadat
     for (const doc of docs) {
       const links = [['Markdown', doc.raw_url], ['BibTeX', doc.citation_url], ['PDF', doc.pdf_url]]
         .filter(([, url]) => url).map(([label, url]) => `[${label}](${url})`).join(' · ');
-      guide += `- [${labelText(doc.title)}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ' · updated ' + doc.updated : ''}${doc.sample ? ' · sample' : ''} · ${links}\n  ${doc.description}\n`;
+      guide += `- [${labelText(doc.title)}](${doc.url})${doc.date ? ' (' + doc.date + ')' : ''}${doc.updated ? ' · updated ' + doc.updated : ''} · ${links}\n  ${doc.description}\n`;
     }
   }
   let corpus = guide;

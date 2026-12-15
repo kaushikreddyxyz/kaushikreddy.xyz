@@ -78,10 +78,8 @@ function search(posts: DocumentInfo[], index: SearchIndex, args: Options, model:
       if (!conf) continue;
       snippet = body.length > 220 ? body.slice(0, 220) + '…' : body || heading || meta;
     }
-    // A strong concept match can outweigh the sample penalty, even when
-    // the best passage uses entirely different wording.
     const rank = (literal ? 4 : 0) + (inHeading ? 0.6 : 0) + (metaMatch ? 0.4 : 0)
-      + score * (doc.sample && !model ? 0.65 : 1) + (conf ?? 0) - (doc.sample ? 0.25 : 0);
+      + score + (conf ?? 0);
     hits.push({ rank, result: {
       ...doc, canonical_url: doc.url, url: new URL(entry.u, doc.url).href,
       heading: entry.h, snippet,

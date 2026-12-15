@@ -1,5 +1,4 @@
 ---
-sample: true
 title: "Tools I Actually Use"
 description: "The short list, after a year of pruning."
 pubDate: 2026-03-18
