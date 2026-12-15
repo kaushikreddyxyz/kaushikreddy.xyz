@@ -72,9 +72,10 @@ before(async () => {
   }
   await writeFile(join(root, 'src/content/blog/voyage.md'), [
     '---', 'title: "Voyage & currents [revisited]"', 'pubDate: 2026-02-01',
-    'tags: ["Tide-Pools", "Demo"]', '---', '## Field notes', 'Coastal survey.[^1]',
+    'tags: ["Tide-Pools", "Demo"]', '---', '## Field notes', 'Coastal survey.[^1][^chart]',
     '', 'Depth $\\ell$ metres.', '', '$$', 'a < b + \\alpha', '$$',
     '', '[^1]: ' + 'An observation. '.repeat(120) + ' Bathymetry',
+    '', '[^chart]: Intertidal map.',
   ].join('\n'));
   const dir = join(root, 'src/content/notes/nested');
   await mkdir(dir, { recursive: true });
@@ -360,7 +361,7 @@ test('index inline and display math as TeX once, preserving the accessible HTML'
   assert.match(html, /class="katex-html"/);
   const { entries } = await json('search/index.json');
   const entry = entries.find(e => e.u === '/blog/voyage/#field-notes');
-  assert.equal(entry.o, 'Coastal survey. 1 Depth $\\ell$ metres. $a < b + \\alpha$');
+  assert.equal(entry.o, 'Coastal survey. 1 2 Depth $\\ell$ metres. $a < b + \\alpha$');
   const { results } = await get('/api/search.json?mode=exact&q=' + encodeURIComponent('a < b + \\alpha'));
   assert.equal(results.length, 1);
   assert.equal(results[0].snippet, entry.o);
@@ -380,7 +381,13 @@ test('rank phrases, tags and long footnotes, returning match-centered snippets a
   assert.match(foot.snippet, /Bathymetry/);
   assert.equal(foot.canonical_url, tag.url);
   assert.equal(foot.raw_url, tag.raw_url);
-  assert.equal(foot.url, tag.url + '#footnote-label');
+  assert.equal(foot.url, tag.url + '#user-content-fn-1');
+  assert.doesNotMatch(foot.snippet, /Intertidal/);
+  assert.deepEqual(await search('Bathymetry+Intertidal&mode=exact'), []);
+  const [chart] = await search('Intertidal+map&mode=exact');
+  assert.equal(chart.url, tag.url + '#user-content-fn-chart');
+  assert.equal(chart.heading, 'Footnote 2');
+  assert.equal(chart.snippet, 'Intertidal map.');
   assert.equal((await search('Bathymetry&collection=notes')).length, 0);
   assert.equal((await search('coastal+survey&mode=exact&tag=tide-pools&limit=1')).length, 1);
   assert.equal((await search('nestedprobe'))[0].url, site + '/notes/nested/fixture/#a-subsection');
@@ -423,7 +430,8 @@ test('opt-in RE2 search respects boundaries, filters, metadata and section ancho
   const search = async (q, extra = {}) => (await get('/api/search.json?' +
     new URLSearchParams({ q, regex: true, ...extra }))).results;
   const [foot] = await search('bath(y|i)metry', { collection: 'blog', tag: 'tide-pools' });
-  assert.equal(foot.url, site + '/blog/voyage/#footnote-label');
+  assert.equal(foot.url, site + '/blog/voyage/#user-content-fn-1');
+  assert.deepEqual(await search('Bathymetry.*Intertidal'), []);
   assert.match(foot.snippet, /Bathymetry/);
   assert.deepEqual(await search('bath(y|i)metry', { case_sensitive: true }), []);
   assert.deepEqual(await search('coast', { whole_word: true }), []);

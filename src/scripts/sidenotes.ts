@@ -76,7 +76,7 @@ function initSidenotes(): void {
   rail.hidden = true;
   content.append(rail);
 
-  const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement }[] = [];
+  const sidenotes: { ref: HTMLAnchorElement; aside: HTMLElement; footnote: HTMLElement; clone: HTMLElement }[] = [];
 
   function buildSidenotes(content: HTMLElement): void {
     const fragment = document.createDocumentFragment();
@@ -127,7 +127,7 @@ function initSidenotes(): void {
 
       linkHighlight(ref, aside);
       fragment.appendChild(aside);
-      sidenotes.push({ ref, aside });
+      sidenotes.push({ ref, aside, footnote, clone });
     });
     rail.appendChild(fragment);
   }
@@ -141,7 +141,13 @@ function initSidenotes(): void {
     rail.hidden = !isWide;
     if (isWide !== content!.classList.contains('has-sidenotes')) {
       content!.classList.toggle('has-sidenotes', isWide);
-      for (const { ref, aside } of sidenotes) {
+      for (const { ref, aside, footnote, clone } of sidenotes) {
+        // Native fragment links should land on the visible copy in either layout.
+        const [from, to] = isWide ? [footnote, clone] : [clone, footnote];
+        if (from.id) {
+          to.id = from.id;
+          from.removeAttribute('id');
+        }
         if (isWide && aside.id) {
           ref.title = 'Click to copy a link to this note';
           ref.setAttribute('aria-details', aside.id);

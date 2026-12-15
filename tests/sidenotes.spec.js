@@ -1,5 +1,20 @@
 import { expect, test } from '@playwright/test';
 
+for (const width of [390, 1440]) {
+  test(`individual footnote links land on the visible note at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    const path = '/blog/localizing-factual-recall/';
+    for (const [id, phrase] of [['tracing-passes', 'Gaussian noise'], ['memit', 'Mass-Editing Memory']]) {
+      const hash = '#user-content-fn-' + id;
+      await page.goto(path + hash);
+      const target = page.locator(hash);
+      await expect(target).toHaveCount(1);
+      await expect(target).toBeInViewport();
+      await expect(target).toContainText(phrase);
+    }
+  });
+}
+
 test('hover and focus pair each margin note with its own reference', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/blog/stress-test/');

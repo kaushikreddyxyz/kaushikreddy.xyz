@@ -5,7 +5,7 @@
 //   public/search/index.json (dev-server copy; gitignored)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { parse, parseFragment, serialize } from "parse5";
+import { parse, parseFragment, serialize, serializeOuter } from "parse5";
 import { embed, parseModelBin } from "../src/lib/m2v.js";
 import { writeExports } from "./write-exports.mjs";
 
@@ -52,7 +52,7 @@ const strip = html => searchText(parseFragment(html)).replace(/\s+/g, " ").trim(
 function contentRegion(node) {
   const classes = node.attrs?.find(a => a.name === "class")?.value.split(/\s+/);
   if (classes?.some(cls => ["post-content", "page-content", "home-bio", "blog-list"].includes(cls))) {
-    return serialize(node);
+    return node;
   }
   for (const child of node.childNodes ?? []) {
     const region = contentRegion(child);
@@ -61,7 +61,24 @@ function contentRegion(node) {
   return null;
 }
 
-function chunks(region) {
+function chunks(content) {
+  // Each rendered endnote has its own anchor. Keep its whole body together
+  // (including nested lists) and omit the shared screen-reader heading.
+  const notes = [];
+  let region = "";
+  for (const node of content.childNodes) {
+    if (!node.attrs?.some(a => a.name === "data-footnotes")) {
+      region += serializeOuter(node);
+      continue;
+    }
+    const list = node.childNodes.find(child => child.tagName === "ol");
+    for (const item of list?.childNodes ?? []) {
+      if (item.tagName !== "li") continue;
+      const anchor = item.attrs.find(a => a.name === "id")?.value;
+      notes.push({ anchor, heading: `Footnote ${notes.length + 1}`, body: serialize(item) });
+    }
+  }
+
   // Split on h2/h3 with ids; the intro (before the first heading) is its
   // own chunk with no anchor.
   const parts = [];
@@ -76,7 +93,7 @@ function chunks(region) {
     last = re.lastIndex;
   }
   parts.push({ anchor: prev?.anchor ?? null, heading: prev?.heading ?? null, body: region.slice(last) });
-  return parts
+  return parts.concat(notes)
     .map((p) => {
       const text = strip(p.body);
       return {
@@ -106,7 +123,7 @@ for (const doc of posts) {
   const region = contentRegion(parse(html));
   if (region === null) throw new Error("Missing searchable content: " + url);
   const wordCount = html.match(/<div class="post-content"[^>]*\bdata-word-count="(\d+)"/);
-  const length = wordCount ? Number(wordCount[1]) : strip(region).match(/\S+/g)?.length ?? 0;
+  const length = wordCount ? Number(wordCount[1]) : strip(serialize(region)).match(/\S+/g)?.length ?? 0;
   for (const c of chunks(region)) {
     // Title and heading are repeated to weight them in the mean-pooled
     // embedding — cheap and measurably improves section-level retrieval.
