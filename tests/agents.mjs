@@ -13,6 +13,7 @@ import { register } from '../src/scripts/webmcp.mjs';
 import { agentExamples } from '../src/lib/agent-examples.mjs';
 import { CONTACT_EMAIL } from '../src/lib/site-actions.mjs';
 import { portableMarkdown } from '../src/lib/portable-markdown.mjs';
+import { serveDocument } from '../src/lib/markdown-response.mjs';
 
 const site = 'https://preview.example.org';
 const root = await mkdtemp(join(tmpdir(), 'astro-agent-test-'));
@@ -181,6 +182,11 @@ test('authors and descriptions return a single article with its code and mirrors
 
 test('both guides use working live examples and new tags propagate without configuration', async () => {
   const html = await read('agents/index.html');
+  // Text-only fetchers may discard href attributes.
+  const text = html.replace(/<[^>]*>/g, '');
+  assert(text.includes('Accept: text/markdown'));
+  assert(text.includes('/raw/blog/voyage.md'));
+  assert(text.includes('/blog/voyage/citation.bib'));
   const paths = [];
   function collect(node) {
     const href = node.attrs?.find(a => a.name === 'href')?.value;
@@ -214,6 +220,38 @@ test('both guides use working live examples and new tags propagate without confi
   for (const [, path] of links) {
     const data = await get(path);
     assert((data.posts ?? data.results).some(doc => doc.collection === 'pages'), path);
+  }
+});
+
+test('document URLs prefer HTML unless Markdown is explicitly preferred', async () => {
+  const url = site + '/notes/nested/fixture/?ref=reader';
+  const raw = '/raw/notes/nested/fixture.md';
+  const store = {
+    async fetch(request) {
+      const markdown = request.url === site + raw;
+      if (!markdown) assert.equal(request.url, url);
+      const body = await read(markdown ? raw : 'notes/nested/fixture/index.html');
+      return new Response(request.method === 'HEAD' ? null : body, {
+        headers: { Vary: 'Accept-Encoding', 'Content-Type': markdown ? 'text/markdown' : 'text/html' },
+      });
+    },
+  };
+  for (const [accept, md] of [
+    ['', false], ['*/*', false], ['text/*', false], ['text/html, */*;q=0.8', false],
+    ['text/markdown;q=0', false], ['text/markdown;q=0.5, text/html', false],
+    ['text/html, text/markdown', false], ['text/markdown', true],
+    ['text/markdown, */*', true], ['text/html;q=0.2, TEXT/MARKDOWN; q=0.8', true],
+  ]) {
+    for (const method of ['GET', 'HEAD']) {
+      const req = new Request(url, { method, headers: accept ? { Accept: accept } : {} });
+      const response = await serveDocument(req, raw, store);
+      assert.equal(response.headers.get('Vary'), 'Accept-Encoding, Accept');
+      assert.equal(response.headers.get('Content-Type'), md ? 'text/markdown' : 'text/html', accept);
+      if (md) assert.equal(response.headers.get('Content-Location'), raw);
+      else assert.equal(response.headers.get('Link'), `<${raw}>; rel="alternate"; type="text/markdown"`);
+      const expected = md ? raw : 'notes/nested/fixture/index.html';
+      assert.equal(await response.text(), method === 'HEAD' ? '' : await read(expected));
+    }
   }
 });
 

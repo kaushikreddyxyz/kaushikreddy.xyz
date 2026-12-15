@@ -127,11 +127,28 @@ already being served, set `SEARCH_TEST_URL` to its local origin. Set
 ## Agent interfaces
 
 Start at `/agents/` or use the palette command `/agents` (alias `/mcp`).
+On the site Worker, GET and HEAD requests for articles, the homepage and
+`/now/` default to HTML. Send `Accept: text/markdown` to request Markdown
+at the same URL. HTML wins ties with an explicit `text/html`.
+HTML responses advertise the raw URL via a `Link` header, and both formats
+send `Vary: Accept`. Run `npm run preview` to try both formats locally.
+
+```sh
+curl -I http://127.0.0.1:8787/now/
+curl -H 'Accept: text/markdown' http://127.0.0.1:8787/now/
+```
+
+The Worker uses the published catalog to identify these pages. Keep
+`assets.run_worker_first` in `wrangler.jsonc` in sync with new content routes.
+On static hosts or the Astro dev server, use the direct `raw_url` instead.
+
 The catalog, portable Markdown, BibTeX, feed, sitemap and section index are
 static. The site Worker handles `/api/posts.json` and `/api/search.json`
 using those assets. Search matches authors and descriptions once per article
-alongside titles, tags and section text. Catalog entries and search results
-include `code_url` (null when absent) and `mirrors` (an array of `kind` and
+alongside titles, tags and section text. The index stores each KaTeX expression
+once as TeX while the article retains its visual layout and MathML.
+Catalog entries and search results include `code_url` (null when absent)
+and `mirrors` (an array of `kind` and
 `url` pairs from `alsoOn`). Neither route calls Workers AI. WebMCP registers four
 read tools and falls back to the static data on hosts without API routes.
 Remote MCP uses Streamable HTTP without credentials. It adds `get_site_info`

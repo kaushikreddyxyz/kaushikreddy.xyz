@@ -39,12 +39,14 @@ const page = menuPages.agents;
         <a href={path(example.url) + "#" + section.slug}>{section.text}</a>.</p>}
 
       <h2>Read and cite</h2>
-      <p>Follow <code>raw_url</code> for Markdown, <code>citation_url</code> for BibTeX
-        and <code>pdf_url</code> for a PDF when available. For example,
-        <a href={path(example.url)}>{example.title}</a> is available as
-        <a href={path(example.raw_url)}>Markdown</a>,
-        {example.pdf_url && <><a href={example.pdf_url}>PDF</a>, </>}
-        and <a href={path(example.citation_url)} download>BibTeX</a>.</p>
+      <p>Request a published page with <code>Accept: text/markdown</code> or follow
+        <code>raw_url</code> directly. Use <code>citation_url</code> for BibTeX and
+        <code>pdf_url</code> for a PDF when available.</p>
+      <ul>
+        <li><a href={path(example.url)}>{example.title}</a>{example.pdf_url && <> · <a href={example.pdf_url}>PDF</a></>}</li>
+        <li>Markdown · <a href={path(example.raw_url)}><code>{path(example.raw_url)}</code></a></li>
+        <li>BibTeX · <a href={path(example.citation_url)} download><code>{path(example.citation_url)}</code></a></li>
+      </ul>
       <p>Listings and search results include <code>code_url</code> for research code
         when available and <code>mirrors</code> for other versions of the work.
         Each mirror has a <code>kind</code> and a <code>url</code>.</p>
