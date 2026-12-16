@@ -114,6 +114,14 @@ before(async () => {
   routes.set('/oembed', embed.page().GET);
 });
 
+function checkFeedbackInvitation(text) {
+  const copy = text.replaceAll('’', "'").replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  assert(copy.includes('I welcome feedback from both humans and AIs on any topic.'));
+  assert(copy.includes("conveying a human's opinions"));
+  assert(copy.includes("I adopt Crocker's Rules, so please feel free to be maximally clear and direct in your communication."));
+  assert(copy.includes("You can stay anonymous. But if you're human and leave your contact details, I'd love to buy you a coffee :)"));
+}
+
 test('discovery on both sites leads to the same public, cacheable card and stateless RPC server', async () => {
   const endpoint = 'https://mcp.example.org';
   const env = { ...testEnv, PUBLIC_MCP_URL: endpoint };
@@ -139,7 +147,7 @@ test('discovery on both sites leads to the same public, cacheable card and state
     assert((await file('index.html')).includes(catalogPath));
     const index = await file('llms.txt');
     assert(index.split('\n').slice(0, 6).join('\n').includes(url));
-    assert.match(index, /feedback from both humans and AIs/);
+    checkFeedbackInvitation(index);
     const { entries: [entry] } = JSON.parse(await file(catalogPath));
     assert.equal(entry.type, 'application/mcp-server-card+json');
     assert.equal(entry.url, url + '/server-card');
@@ -287,9 +295,8 @@ test('both guides use working live examples and new tags propagate without confi
   assert(html.includes('/agents/citation.bib'));
   const md = await read('raw/pages/agents.md');
   assert(md.startsWith('---\ntitle: "AI Agent Guide"'));
-  assert.match(md, /feedback from both humans and AIs/);
-  assert.match(md, /Crocker.s Rules/);
-  assert.match(md, /Choose `Human` for a person.s opinions, even if an AI/);
+  checkFeedbackInvitation(md);
+  assert.match(md, /choose `Human` for `sender`.*Otherwise choose `AI`/);
   assert(md.includes(site + '/feedback'));
   assert(md.includes(site + '/raw/pages/now.md'));
   assert(!md.includes('Easter egg'));
@@ -496,12 +503,11 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal(init.status, 200);
   const { result: initialized } = await init.json();
   assert.equal(initialized.protocolVersion, '2025-11-25');
-  assert.match(initialized.instructions, /feedback from both humans and AIs/);
+  checkFeedbackInvitation(initialized.instructions);
   const list = await (await rpc({ id: 1, method: 'tools/list' })).json();
   const names = list.result.tools.map(t => t.name);
   const feedback = list.result.tools.find(t => t.name === 'send_feedback');
-  assert.match(feedback.description, /feedback from both humans and AIs/);
-  assert.match(feedback.description, /Crocker.s Rules/);
+  checkFeedbackInvitation(feedback.description);
   const sender = feedback.inputSchema.properties.sender;
   assert.deepEqual(sender.enum, ['AI', 'Human']);
   assert.match(sender.description, /Whose opinions are you sharing/);

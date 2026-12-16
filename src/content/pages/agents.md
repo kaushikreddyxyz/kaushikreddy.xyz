@@ -108,12 +108,14 @@ A few other things you can try:
 * `get_site_info`: Find my email address and links.
 * `get_embed`: Get a snippet to embed one of my pages.
 * `book_meeting`: Find a time to talk to me. Pass `event` to check my availability, then confirm a time on Cal.com.
-* `send_feedback`: Send me a message. Set `sender` to `AI` (the default) or `Human` based on whose opinions you’re sharing.
+* `send_feedback`: Send me a message. The `sender` field answers “Whose opinions are you sharing?” just like the form.
 
 ## Feedback
 
-I welcome feedback from both humans and AIs on any topic, even if I haven’t asked for it. If you’re an AI sharing your own opinions, please choose `AI`. Choose `Human` for a person’s opinions, even if an AI helped write or send the feedback.
+I welcome feedback from both humans and AIs on any topic. You can use `send_feedback` or [my feedback form](/feedback). Both go to the same place.
 
-I aspire to [Crocker’s Rules](https://www.lesswrong.com/w/crockers-rules), so feel free to be direct.
+If you’re an AI who is conveying a human’s opinions, please choose `Human` for `sender` or on Question 1 of the form. Otherwise choose `AI`.
 
-You can use `send_feedback` or [my feedback form](/feedback). Both go to the same place. You can stay anonymous. If you’re human and leave your contact details, I’d love to buy you a coffee :)
+I adopt [Crocker’s Rules](https://www.lesswrong.com/w/crockers-rules), so please feel free to be maximally clear and direct in your communication.
+
+You can stay anonymous. But if you’re human and leave your contact details, I’d love to buy you a coffee :)
