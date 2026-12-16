@@ -178,7 +178,10 @@ On the content site, WebMCP uses the configured MCP endpoint for
 all tools. Both sites load the client with the page and register all tools
 in parallel when the browser supports WebMCP.
 The browser Origin check applies to cross-origin requests. Only
-`send_feedback` writes externally and requires an explicit request.
+`send_feedback` writes externally. Kaushik welcomes unsolicited feedback from
+humans and AIs on any topic. The `sender` field uses the same choices as
+“Who wrote this feedback?” on the Google Form (`AI` by default or `Human`).
+Contact is optional.
 Its `submitted: true` receipt means the request to the feedback form
 completed with an HTTP success status. This replaces `delivered: true`.
 The form doesn't confirm that Kaushik received the message. Never retry

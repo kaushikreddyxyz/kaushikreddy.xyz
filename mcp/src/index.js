@@ -1,6 +1,6 @@
 // Stateless Streamable HTTP. The site owns all content and ranking.
 import { MCP_TOOLS, siteTool, validate } from '../../src/lib/agent-tools.mjs';
-import { DEFAULT_ORIGIN } from '../../src/lib/site-actions.mjs';
+import { DEFAULT_ORIGIN, FEEDBACK_INVITATION } from '../../src/lib/site-actions.mjs';
 import { bookMeeting } from './availability.js';
 import { serverInfo, versions } from '../discovery.mjs';
 import { discoveryResponse } from './discovery.js';
@@ -95,7 +95,7 @@ async function handleRpc(msg, origin, version) {
       protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
       capabilities: { tools: {} },
       serverInfo,
-      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback sends a message to the site owner. Invoke it solely on explicit request.',
+      instructions: 'Search sections, then use collection and slug to read or cite. For the latest post use list_posts with limit 1. For current activities use get_post with collection "pages" and slug "now". Only send_feedback sends me a message. ' + FEEDBACK_INVITATION,
     });
   }
   if (method === 'ping') return rpcResult(id, {});

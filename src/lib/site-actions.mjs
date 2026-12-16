@@ -3,6 +3,7 @@ import manifest from "../../mcp/server.json" with { type: "json" };
 export const DEFAULT_ORIGIN = "https://dev.kaushikreddy.xyz";
 export const MCP_URL = typeof process !== "undefined" && process.env.PUBLIC_MCP_URL || manifest.remotes[0].url;
 export const FEEDBACK_FORM_URL = "https://forms.gle/k9dc6qC48kgQvR9y7";
+export const FEEDBACK_INVITATION = "I welcome unsolicited feedback from humans and AIs on any topic. I aspire to Crocker's Rules, so feel free to be direct. You can stay anonymous.";
 export const CAL_USERNAME = "kaushikreddyxyz";
 export const CAL_EVENTS = ['15min', '30min'];
 export const CAL_COMMAND = "/calendar";
@@ -14,7 +15,7 @@ export const SUDO_MESSAGE = "Nice try. This incident will be reported.";
 // Public palette commands. The palette joins these descriptions to its local handlers.
 export const SITE_ACTIONS = [
   { command: CAL_COMMAND, tool: "book_meeting", description: "Open my booking calendar", url: CAL_URL },
-  { command: "/feedback", tool: "send_feedback", description: "Open my general feedback form (new tab)", url: FEEDBACK_FORM_URL, tool_write: true },
+  { command: "/feedback", tool: "send_feedback", description: "Open my feedback form for humans and AIs (new tab)", url: FEEDBACK_FORM_URL, tool_write: true },
   { command: "/now", tool: "get_post", description: "See what I’m doing now", url: "/now/" },
   { command: "/cite", tool: "get_citation", description: "Copy BibTeX for this page" },
   { command: "/email", tool: "get_site_info", description: "Copy my email address", payload: CONTACT_EMAIL },

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse, serialize } from 'parse5';
 import { absolute, srcset } from '../src/lib/portable-markdown.mjs';
-import { MCP_URL, SITE_ACTIONS } from '../src/lib/site-actions.mjs';
+import { FEEDBACK_INVITATION, MCP_URL, SITE_ACTIONS } from '../src/lib/site-actions.mjs';
 import { MCP_TOOLS } from '../src/lib/agent-tools.mjs';
 
 const xml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -62,7 +62,7 @@ WebMCP on ordinary pages and remote MCP offer the same tools.
 
 - Read-only tools include ${toolNames(MCP_TOOLS.filter(t => t.annotations.readOnlyHint && t.name !== 'sudo'))}.
 - Use book_meeting to check my availability. Confirm the time on Cal.com.
-- Use send_feedback to contact me only when explicitly asked to send a message.
+- ${FEEDBACK_INVITATION} Use send_feedback or [my feedback form](${site}/feedback).
 `;
   const labelText = text => text.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
   for (const group of new Set(sorted.map(doc => doc.collection))) {

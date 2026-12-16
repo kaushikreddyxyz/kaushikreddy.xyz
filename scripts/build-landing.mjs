@@ -2,7 +2,7 @@
 // current without copying any development articles into the landing page.
 import { cp, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { DEFAULT_ORIGIN, MCP_URL } from '../src/lib/site-actions.mjs';
+import { DEFAULT_ORIGIN, FEEDBACK_INVITATION, FEEDBACK_FORM_URL, MCP_URL } from '../src/lib/site-actions.mjs';
 import { writeDiscovery } from './write-discovery.mjs';
 
 const dist = 'landing/dist';
@@ -24,4 +24,6 @@ await writeFile(dist + '/llms.txt', `# Kaushik Reddy
 
 [Remote MCP](${MCP_URL}) uses Streamable HTTP without authentication.
 [Server card](${MCP_URL.replace(/\/$/, '')}/server-card), [AI Agent Guide](${site}/agents/)
+
+${FEEDBACK_INVITATION} Use send_feedback or [my feedback form](${FEEDBACK_FORM_URL}).
 `);

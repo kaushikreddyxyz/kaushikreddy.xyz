@@ -1,5 +1,5 @@
 import { preflight } from '../mcp/discovery.mjs';
-import { DEFAULT_ORIGIN } from '../src/lib/site-actions.mjs';
+import { DEFAULT_ORIGIN, FEEDBACK_FORM_URL } from '../src/lib/site-actions.mjs';
 
 // Only redirect public reads while the content site has its own origin.
 const sections = /^\/(agents|blog|notes|research|tags|now|search|raw|embed|social)(\/|$)/;
@@ -9,8 +9,9 @@ const files = new Set(['/api/posts.json', '/api/search.json', '/catalog.json', '
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
-    if ((request.method === 'GET' || request.method === 'HEAD') &&
-        (sections.test(url.pathname) || files.has(url.pathname))) {
+    const read = request.method === 'GET' || request.method === 'HEAD';
+    if (read && /^\/feedback\/?$/.test(url.pathname)) return Response.redirect(FEEDBACK_FORM_URL, 302);
+    if (read && (sections.test(url.pathname) || files.has(url.pathname))) {
       const destination = new URL(env.SITE_ORIGIN || DEFAULT_ORIGIN);
       if (url.origin !== destination.origin) {
         destination.pathname = url.pathname;

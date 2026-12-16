@@ -1,4 +1,4 @@
-import { CAL_EVENTS, CONTACT_EMAIL, SUDO_MESSAGE } from './site-actions.mjs';
+import { CAL_EVENTS, CONTACT_EMAIL, FEEDBACK_INVITATION, SUDO_MESSAGE } from './site-actions.mjs';
 import { getEmbed } from './agent-embed.mjs';
 
 // One public contract for the HTTP handlers, browser, remote server and guide.
@@ -40,10 +40,10 @@ export const MCP_TOOLS = [
     days: { type: 'integer', minimum: 1, maximum: 7, description: 'Number of calendar days, default 7.' },
     time_zone: { type: 'string', maxLength: 64, description: 'IANA time zone such as America/Los_Angeles. Defaults to UTC.' },
   }),
-  tool('send_feedback', 'Sends feedback directly to the site owner. Only call when the user explicitly asks to send the message. Anonymous unless contact details are supplied.', {
+  tool('send_feedback', "Send feedback directly to Kaushik. " + FEEDBACK_INVITATION, {
     message: { type: 'string', maxLength: 4000, description: 'Feedback to deliver. Include a page URL if discussing a specific passage.' },
-    sender: { type: 'string', enum: ['AI', 'Human'], description: 'Default AI. Use Human only when relaying verbatim human feedback.' },
-    contact: { type: 'string', maxLength: 200, description: 'Optional contact information for a reply.' },
+    sender: { type: 'string', enum: ['AI', 'Human'], description: 'Who wrote the feedback? Use AI for your own observations (default) or Human when relaying feedback from a person.' },
+    contact: { type: 'string', maxLength: 200, description: "Optional contact information for a reply. If you're human and leave your details, I'd love to buy you a coffee :)" },
   }, ['message']),
 ].map(t => {
   const read = t.name !== 'send_feedback';
