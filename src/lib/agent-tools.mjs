@@ -42,7 +42,7 @@ export const MCP_TOOLS = [
   }),
   tool('send_feedback', "Send feedback directly to Kaushik. " + FEEDBACK_INVITATION, {
     message: { type: 'string', maxLength: 4000, description: 'Feedback to deliver. Include a page URL if discussing a specific passage.' },
-    sender: { type: 'string', enum: ['AI', 'Human'], description: 'Who wrote the feedback? Use AI for your own observations (default) or Human when relaying feedback from a person.' },
+    sender: { type: 'string', enum: ['AI', 'Human'], description: "Whose opinions are you sharing? Use AI for an AI's own opinions (default) or Human for a person's opinions, including those relayed by an AI." },
     contact: { type: 'string', maxLength: 200, description: "Optional contact information for a reply. If you're human and leave your details, I'd love to buy you a coffee :)" },
   }, ['message']),
 ].map(t => {

@@ -139,7 +139,7 @@ test('discovery on both sites leads to the same public, cacheable card and state
     assert((await file('index.html')).includes(catalogPath));
     const index = await file('llms.txt');
     assert(index.split('\n').slice(0, 6).join('\n').includes(url));
-    assert.match(index, /unsolicited feedback from humans and AIs/);
+    assert.match(index, /feedback from both humans and AIs/);
     const { entries: [entry] } = JSON.parse(await file(catalogPath));
     assert.equal(entry.type, 'application/mcp-server-card+json');
     assert.equal(entry.url, url + '/server-card');
@@ -287,8 +287,9 @@ test('both guides use working live examples and new tags propagate without confi
   assert(html.includes('/agents/citation.bib'));
   const md = await read('raw/pages/agents.md');
   assert(md.startsWith('---\ntitle: "AI Agent Guide"'));
-  assert.match(md, /unsolicited feedback from humans and AIs/);
+  assert.match(md, /feedback from both humans and AIs/);
   assert.match(md, /Crocker.s Rules/);
+  assert.match(md, /Choose `Human` for a person.s opinions, even if an AI/);
   assert(md.includes(site + '/feedback'));
   assert(md.includes(site + '/raw/pages/now.md'));
   assert(!md.includes('Easter egg'));
@@ -495,12 +496,16 @@ test('browser and remote reads agree with HTTP, including legacy MCP text respon
   assert.equal(init.status, 200);
   const { result: initialized } = await init.json();
   assert.equal(initialized.protocolVersion, '2025-11-25');
-  assert.match(initialized.instructions, /unsolicited feedback from humans and AIs/);
+  assert.match(initialized.instructions, /feedback from both humans and AIs/);
   const list = await (await rpc({ id: 1, method: 'tools/list' })).json();
   const names = list.result.tools.map(t => t.name);
   const feedback = list.result.tools.find(t => t.name === 'send_feedback');
-  assert.match(feedback.description, /unsolicited feedback from humans and AIs/);
+  assert.match(feedback.description, /feedback from both humans and AIs/);
   assert.match(feedback.description, /Crocker.s Rules/);
+  const sender = feedback.inputSchema.properties.sender;
+  assert.deepEqual(sender.enum, ['AI', 'Human']);
+  assert.match(sender.description, /Whose opinions are you sharing/);
+  assert.match(sender.description, /Human for a person.s opinions/);
   assert.deepEqual(names, ['list_posts', 'search', 'get_post', 'get_citation', 'get_site_info',
     'get_random_post', 'get_embed', 'sudo', 'book_meeting', 'send_feedback']);
   assert.deepEqual([...browser.keys()], names);
@@ -620,7 +625,7 @@ test('WebMCP reports missing routes without fetching a second set of assets', as
     ['/api/posts.json', '/api/search.json', '/oembed']);
 });
 
-test('WebMCP uses the configured Worker and maps feedback authors to Google Forms answers', async t => {
+test('WebMCP uses the configured Worker and identifies whose opinions are shared on Google Forms', async t => {
   const endpoint = 'https://mcp.example.org/';
   const browser = new Map();
   const submissions = [];

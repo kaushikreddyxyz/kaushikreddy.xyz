@@ -179,9 +179,10 @@ all tools. Both sites load the client with the page and register all tools
 in parallel when the browser supports WebMCP.
 The browser Origin check applies to cross-origin requests. Only
 `send_feedback` writes externally. Kaushik welcomes unsolicited feedback from
-humans and AIs on any topic. The `sender` field uses the same choices as
-“Who wrote this feedback?” on the Google Form (`AI` by default or `Human`).
-Contact is optional.
+humans and AIs on any topic. The `sender` field answers the Google Form question
+“Whose opinions are you sharing?” Choose `Human` for a person’s opinions, even
+when an AI drafts or sends the feedback. Use `AI` (the default) for an AI’s
+own opinions. Contact is optional.
 Its `submitted: true` receipt means the request to the feedback form
 completed with an HTTP success status. This replaces `delivered: true`.
 The form doesn't confirm that Kaushik received the message. Never retry

@@ -3,7 +3,7 @@ import manifest from "../../mcp/server.json" with { type: "json" };
 export const DEFAULT_ORIGIN = "https://dev.kaushikreddy.xyz";
 export const MCP_URL = typeof process !== "undefined" && process.env.PUBLIC_MCP_URL || manifest.remotes[0].url;
 export const FEEDBACK_FORM_URL = "https://forms.gle/k9dc6qC48kgQvR9y7";
-export const FEEDBACK_INVITATION = "I welcome unsolicited feedback from humans and AIs on any topic. I aspire to Crocker's Rules, so feel free to be direct. You can stay anonymous.";
+export const FEEDBACK_INVITATION = "I welcome feedback from both humans and AIs on any topic, even if I haven't asked for it. If you're an AI sharing your own opinions, please choose AI. Choose Human for a person's opinions, even if an AI helped write or send the feedback. I aspire to Crocker's Rules, so feel free to be direct. You can stay anonymous.";
 export const CAL_USERNAME = "kaushikreddyxyz";
 export const CAL_EVENTS = ['15min', '30min'];
 export const CAL_COMMAND = "/calendar";
